@@ -71,6 +71,29 @@
   color-scheme: dark;
 }
 
+/* M20 20.1: Learn mode's calm, soft palette (Build keeps the palette above until 20.5). Only the
+   UI changes with the theme; the 3D room keeps its colours. Checked for contrast in theme.test. */
+.shell[data-mode="learn"] {
+  --bg: #f3f5f2;
+  --surface-2: #edf1ee;
+  --accent: #2f7a6d;
+  --accent-hover: #276a5e;
+  --accent-ink: #24675b;
+  --accent-soft: #e4f1ed;
+  --info-bg: #e7f2ee;
+  --shadow-primary: 0 6px 18px -6px rgb(47 122 109 / 0.5);
+}
+:root[data-theme="dark"] .shell[data-mode="learn"] {
+  --bg: #0c100f;
+  --surface-2: #1a2120;
+  --accent: #2f7f71;
+  --accent-hover: #36897a;
+  --accent-ink: #8fd3c4;
+  --accent-soft: #15302b;
+  --info-bg: #142b27;
+  --shadow-primary: 0 6px 20px -6px rgb(47 127 113 / 0.6);
+}
+
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body {
@@ -622,3 +645,61 @@ pre.code.numbered .ln-error { background: var(--bad-bg); outline: 1px solid var(
 .report-card .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .report-note { width: 100%; min-height: 0; font: inherit; font-size: 0.85rem; }
 .report-warn { color: var(--bad); font-weight: 600; }
+
+/* M20 20.1: Learn | Build, top centre of the stage. */
+.mode-switch { pointer-events: auto; display: inline-flex; gap: 2px; padding: 3px; align-self: flex-start; background: var(--glass); backdrop-filter: blur(14px) saturate(1.3); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-btn); }
+.mode-switch button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 14px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.mode-switch button:hover { color: var(--text); }
+.mode-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); box-shadow: var(--shadow-btn); }
+.mode-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The whiteboard's text. Pinned: laid out at 1000 x 607 px (WHITEBOARD_PX) and moved/scaled onto the
+   3D whiteboard every frame. The board is part of the room, so it keeps marker-on-white colours in
+   both themes. Docked: a panel beside the view while the camera is at the table. */
+.whiteboard-panel { position: absolute; z-index: 4; overflow: auto; }
+/* The lesson on the whiteboard is painted on the 3D board (boardTexture.ts); this real copy is
+   invisible, laid exactly over it, and takes clicks only while the camera rests on the board. */
+.whiteboard-panel.board-twin { opacity: 0; pointer-events: none; }
+.whiteboard-panel.board-twin[data-active] :is(button, a, input, select, textarea) { pointer-events: auto; }
+/* The lesson card beside the practising table (a .step-pop): comes in gently once the camera has
+   stopped there. */
+.lesson-pop { animation: lesson-in 0.22s ease-out; }
+@keyframes lesson-in { from { opacity: 0; translate: 10px 0; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .lesson-pop { animation: none; } }
+.lesson-pop .task { margin: 0 0 8px; }
+.lesson-pop .feedback { font-size: 0.84rem; }
+.lesson-bottom .step-pop { position: static; transform: none; width: min(680px, 100%); max-height: 40vh; }
+.whiteboard-panel.pinned {
+  left: 0; top: 0; width: 1000px; height: 607px; transform-origin: 0 0; overflow: hidden;
+  padding: 36px 48px; font-size: 20px; line-height: 1.45;
+  --text: #1c2430; --muted: #4f5868; --surface-2: transparent; --border: rgb(28 36 48 / 0.14); --info-bg: #e4f1ed; --accent: #2f7a6d; --accent-hover: #276a5e; --accent-ink: #24675b; --accent-text: #ffffff; --surface-3: #ffffff;
+  color: var(--text);
+}
+.whiteboard-panel.pinned .panel { flex-direction: row; gap: 40px; padding: 0; height: 100%; }
+.whiteboard-panel.pinned .panel > nav { flex: 0 0 290px; }
+.whiteboard-panel.pinned .step-card { flex: 1; border: 0; padding: 0; background: transparent; }
+.whiteboard-panel.pinned .step-card h2 { font-size: 1.6rem; }
+.whiteboard-panel.pinned .chapters button { font-size: 0.8rem; color: var(--text); }
+
+/* A lesson picture, or its placeholder until the file exists. */
+.image-slot { margin: 0; }
+.image-slot img, .image-slot-empty { display: block; width: 100%; border-radius: var(--r-md); }
+.image-slot-empty { display: grid; place-items: center; border: 2px dashed var(--border-strong); background: var(--surface-2); color: var(--muted); font-size: 0.85rem; }
+.image-slot figcaption { margin-top: 6px; font-size: 0.8rem; color: var(--muted); }
+
+/* 20.2c: kept mounted while another mode is shown. */
+.stage-bottom.is-hidden { visibility: hidden; }
+
+/* M20 20.2a: performance numbers (Settings → General). */
+.check-row { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 0.88rem; }
+.perf-overlay { position: absolute; left: 12px; bottom: 12px; z-index: 6; width: min(380px, calc(100% - 24px)); max-height: 60%; overflow: auto; padding: 10px 12px; background: var(--glass); backdrop-filter: blur(14px) saturate(1.3); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); font-size: 0.78rem; color: var(--text); }
+.perf-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.perf-overlay dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 10px; margin: 0 0 8px; }
+.perf-overlay dt { color: var(--muted); }
+.perf-overlay dd { margin: 0; font-variant-numeric: tabular-nums; }
+.perf-roles { display: block; color: var(--muted); }
+.perf-actions { display: flex; gap: 8px; }
+.perf-report { margin: 8px 0 0; padding: 8px; background: var(--code-bg); border-radius: var(--r-sm); font-size: 0.7rem; white-space: pre-wrap; }
+
+/* 20.2d: a small label above a setting group. */
+.settings-label { margin: 12px 0 6px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }

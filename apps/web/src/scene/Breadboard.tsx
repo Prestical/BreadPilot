@@ -1,3 +1,4 @@
+import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Color, InstancedMesh, Object3D } from "three";
 import type { ThreeEvent } from "@react-three/fiber";
@@ -37,6 +38,7 @@ export function connectedKeys(t: Target): string[] {
 const dummy = new Object3D();
 
 function useInstances(ref: React.RefObject<InstancedMesh | null>, positions: Vec3[], y: number) {
+  const invalidate = useThree((s) => s.invalidate);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -49,7 +51,9 @@ function useInstances(ref: React.RefObject<InstancedMesh | null>, positions: Vec
     mesh.count = positions.length;
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [ref, positions, y]);
+    // Changed straight in the GPU buffer: ask for a frame (drawing on demand, 20.2b).
+    invalidate();
+  }, [ref, positions, y, invalidate]);
 }
 
 export interface BreadboardProps {

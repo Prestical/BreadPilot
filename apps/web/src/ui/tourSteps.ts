@@ -10,6 +10,7 @@ export interface TourStep {
 
 /** Short on purpose: one idea per stop. */
 export const TOUR: TourStep[] = [
+  { target: "mode", title: "Learn and Build", text: "Learn has lessons at the whiteboard and a table to practise on. Build is where the AI makes your own project. The camera turns between them." },
   { target: "stage", title: "Your workbench", text: "Your circuit is built here on a 3D breadboard. Drag to turn it, scroll to zoom, hover a hole to see what it's connected to." },
   { target: "prompt", title: "Describe your idea", text: "Type a project in plain words, like “an LED that blinks when I press a button”, and press Enter. BreadPilot plans it, checks the wiring and writes the code." },
   { target: "model", title: "Pick the AI", text: "Local AI is free and private; OpenAI is stronger at code. The dot shows if it's ready: green is ready, yellow needs a look." },

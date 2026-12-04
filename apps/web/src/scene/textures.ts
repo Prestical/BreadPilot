@@ -99,20 +99,22 @@ export function boardTopTexture(): CanvasTexture {
   return boardTop;
 }
 
-const woods = new Map<boolean, CanvasTexture>();
+let wood: CanvasTexture | null = null;
 
-/** Desk top: wooden planks with grain. Light oak, or dark walnut for the dark theme. */
-export function woodTexture(dark: boolean): CanvasTexture {
-  const hit = woods.get(dark);
-  if (hit) return hit;
+/**
+ * Desk top: light oak planks with grain. The same in both themes (M20, user 27/11/2026: the theme
+ * changes only the UI, never the room's colours).
+ */
+export function woodTexture(): CanvasTexture {
+  if (wood) return wood;
   const size = 1024;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d")!;
-  const rnd = seeded(dark ? 7 : 3);
-  const base = dark ? [74, 52, 38] : [203, 166, 120];
-  const grain = dark ? "24, 14, 8" : "120, 82, 44";
+  const rnd = seeded(3);
+  const base = [203, 166, 120];
+  const grain = "120, 82, 44";
   const planks = 5;
   const ph = size / planks;
   for (let p = 0; p < planks; p++) {
@@ -144,7 +146,7 @@ export function woodTexture(dark: boolean): CanvasTexture {
   tex.colorSpace = SRGBColorSpace;
   tex.wrapS = tex.wrapT = RepeatWrapping;
   tex.anisotropy = 8;
-  woods.set(dark, tex);
+  wood = tex;
   return tex;
 }
 

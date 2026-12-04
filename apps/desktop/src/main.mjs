@@ -153,6 +153,14 @@ async function startEngine() {
   pipeToLog(api.stdout);
   pipeToLog(api.stderr);
   const child = api;
+  // The engine asks for BreadPilot's process list (memory readout in the performance overlay):
+  // process kinds and numbers only.
+  child.on("message", (m) => {
+    if (m?.type !== "metrics?") return;
+    // The engine is told apart by its process id (its service name doesn't always come through).
+    const list = app.getAppMetrics().map((p) => ({ type: p.type, serviceName: p.serviceName, isEngine: p.pid === child.pid, workingSetKB: p.memory.workingSetSize, cpuPercent: p.cpu.percentCPUUsage }));
+    child.postMessage({ type: "metrics", id: m.id, list });
+  });
   return new Promise((ok) => {
     child.once("message", ok);
     child.once("exit", (code) => ok({ type: "error", kind: "exit", message: `The engine stopped while starting (code ${code}).` }));

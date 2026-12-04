@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { PowerMode, Wire } from "@breadpilot/circuit-core";
 import type { HoverInfo } from "./scene/Workbench";
+import type { LearnView } from "./scene/room/layout";
 import type { Target } from "./scene/targets";
 import { CHAPTERS } from "./tutorial/chapters";
 import { checkClick, checkWire, type Feedback } from "./tutorial/engine";
@@ -14,7 +15,11 @@ import type { AiChoice, ApiProject, LlmOptions, ProgressEvent, ProjectSummary } 
 import { projectView, type BuildView } from "./projects/view";
 import { editKey, loadEdit } from "./steps/codeEdits";
 
-export type Mode = "tutorial" | "build";
+/**
+ * Which area of the room the camera is in (M20 20.1): Learn (the whiteboard and the learning table,
+ * where the app always opens) or Build (the AI builder's table). Playground comes with 20.6.
+ */
+export type Mode = "learn" | "build";
 /** What the Build tab shows: a built-in example or a project made by the agent. */
 export type Source = { kind: "demo"; id: string } | { kind: "agent"; id: string };
 
@@ -45,6 +50,8 @@ export interface TutorialState {
 
 interface AppState {
   mode: Mode;
+  /** In Learn: looking at the whiteboard or at the learning table. */
+  learnView: LearnView;
   showLabels: boolean;
   resetSignal: number;
   hover: HoverInfo | null;
@@ -80,6 +87,7 @@ interface AppState {
   tut: TutorialState;
 
   setMode(mode: Mode): void;
+  setLearnView(view: LearnView): void;
   toggleLabels(): void;
   resetCamera(): void;
   setHover(h: HoverInfo | null): void;
@@ -270,7 +278,9 @@ export const useApp = create<AppState>((set, get) => {
   };
 
   return {
-  mode: loadCompleted().length >= CHAPTERS.length ? "build" : "tutorial",
+  // Always opens in Learn (user, 27/11/2026); a remembered project still loads on the build table.
+  mode: "learn",
+  learnView: "board",
   // Pin labels on from the start: beginners need the pin names to follow the steps.
   showLabels: true,
   resetSignal: 0,
@@ -295,6 +305,7 @@ export const useApp = create<AppState>((set, get) => {
   tut: { chapter: 0, step: 0, ...freshStep, completed: loadCompleted(), finished: false },
 
   setMode: (mode) => set({ mode, hover: null }),
+  setLearnView: (learnView) => set({ learnView, hover: null }),
   toggleLabels: () => set((s) => ({ showLabels: !s.showLabels })),
   resetCamera: () => set((s) => ({ resetSignal: s.resetSignal + 1 })),
   setHover: (hover) => set({ hover }),

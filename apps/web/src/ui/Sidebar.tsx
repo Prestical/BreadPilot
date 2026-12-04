@@ -59,9 +59,9 @@ export function Sidebar() {
         <button
           type="button"
           data-tour="tutorial"
-          className={`nav-item${mode === "tutorial" ? " current" : ""}`}
+          className={`nav-item${mode === "learn" ? " current" : ""}`}
           onClick={() => {
-            setMode("tutorial");
+            setMode("learn");
             setOpen(false);
           }}
         >

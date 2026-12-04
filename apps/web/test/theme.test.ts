@@ -49,7 +49,7 @@ describe("theme choice", () => {
 });
 
 /** The colour tokens of :root (light) and :root[data-theme="dark"]. */
-function tokens(): { light: Record<string, string>; dark: Record<string, string> } {
+function tokens(): Record<"light" | "dark" | "learn-light" | "learn-dark", Record<string, string>> {
   const css = readFileSync(resolve(import.meta.dirname, "../src/styles.css"), "utf8");
   const block = (selector: string) => {
     const start = css.indexOf(`${selector} {`);
@@ -57,7 +57,9 @@ function tokens(): { light: Record<string, string>; dark: Record<string, string>
     return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1]!, m[2]!.toLowerCase()]));
   };
   const light = block(":root");
-  return { light, dark: { ...light, ...block(':root[data-theme="dark"]') } };
+  const dark = { ...light, ...block(':root[data-theme="dark"]') };
+  // M20 20.1: Learn mode's own palette on top of each theme.
+  return { light, dark, "learn-light": { ...light, ...block('.shell[data-mode="learn"]') }, "learn-dark": { ...dark, ...block(':root[data-theme="dark"] .shell[data-mode="learn"]') } };
 }
 
 function luminance(hex: string): number {
@@ -81,7 +83,7 @@ const TEXT_ON: Record<string, string[]> = {
 };
 
 describe("text contrast in both themes", () => {
-  for (const theme of ["light", "dark"] as const) {
+  for (const theme of ["light", "dark", "learn-light", "learn-dark"] as const) {
     it(`${theme}: every text colour is at least 4.5:1 on its surfaces`, () => {
       const t = tokens()[theme];
       const low: string[] = [];

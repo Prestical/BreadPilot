@@ -4,6 +4,7 @@ import { CurvePath, LatheGeometry, LineCurve3, QuadraticBezierCurve3, TubeGeomet
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { ResolvedPart, ViewSpec } from "@breadpilot/circuit-core";
 import { labelTexture } from "./labels";
+import { useKeepAnimating } from "./animate";
 import { Rod } from "./Rod";
 import type { Vec3 } from "./coords";
 import { partShapes, viewShapes, type Geometry, type ItemState, type Material, type ShapeNode } from "./shapes";
@@ -22,6 +23,8 @@ export interface PartViewProps {
 /** Pulses the current item so beginners can spot it. */
 function usePulse(state: ItemState) {
   const ref = useRef<MeshStandardMaterial>(null);
+  // Drawing on demand (20.2b): while it pulses, it asks for frames.
+  useKeepAnimating(state === "current");
   useFrame(({ clock }) => {
     if (ref.current) ref.current.emissiveIntensity = state === "current" ? 0.35 + 0.35 * Math.sin(clock.elapsedTime * 4) : 0;
   });

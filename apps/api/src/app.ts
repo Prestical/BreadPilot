@@ -6,6 +6,7 @@ import { registerCircuitRoutes } from "./circuit";
 import { registerAgentRoutes } from "./agent/routes";
 import type { AgentDeps } from "./agent/pipeline";
 import { runHealthChecks, type HealthDeps } from "./health";
+import { registerMemoryRoute, type MemoryDeps } from "./memory";
 import { registerRagRoutes } from "./rag/routes";
 import type { RagService } from "./rag/service";
 
@@ -22,6 +23,8 @@ export interface AppDeps {
   logLevel?: string;
   /** Log every request (development). The desktop app's log keeps only the app's own messages. */
   requestLogs?: boolean;
+  /** Memory use for the performance overlay (GET /api/debug/memory). */
+  memory?: MemoryDeps;
 }
 
 export interface ApiError {
@@ -196,6 +199,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerCircuitRoutes(app);
   if (deps.rag) registerRagRoutes(app, deps.rag);
   if (deps.agent) registerAgentRoutes(app, deps.agent);
+  registerMemoryRoute(app, deps.memory ?? {});
 
   return app;
 }

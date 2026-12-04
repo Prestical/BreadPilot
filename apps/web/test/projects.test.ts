@@ -271,6 +271,26 @@ describe("power wiring (breadboard rails ↔ direct to Pico)", () => {
 });
 
 describe("store: new layout behaviour", () => {
+  it("M20 20.1: opens in Learn at the whiteboard; an example switches to Build; the Learn view can be changed", async () => {
+    vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
+    try {
+      const { useApp } = await import("../src/store");
+      const start = useApp.getInitialState();
+      expect(start.mode).toBe("learn");
+      expect(start.learnView).toBe("board");
+      useApp.setState({ mode: "learn" });
+      useApp.getState().setLearnView("table");
+      expect(useApp.getState().learnView).toBe("table");
+      expect(useApp.getState().mode).toBe("learn");
+      useApp.getState().openDemo((await import("../src/demos")).DEMOS[0]!.id);
+      expect(useApp.getState().mode).toBe("build");
+      useApp.getState().setMode("learn");
+      expect(useApp.getState().mode).toBe("learn");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("a finished build keeps the Code panel closed (it would cover the steps); starting an idea switches to build mode", async () => {
     vi.stubGlobal("EventSource", FakeEventSource);
     vi.stubGlobal("fetch", async (url: string) =>
@@ -278,7 +298,7 @@ describe("store: new layout behaviour", () => {
     );
     try {
       const { useApp } = await import("../src/store");
-      useApp.setState({ mode: "tutorial", codeOpen: false });
+      useApp.setState({ mode: "learn", codeOpen: false });
       useApp.getState().setDraft("LED and button");
       expect(useApp.getState().draft).toBe("LED and button");
       await useApp.getState().startIdea("LED and button");

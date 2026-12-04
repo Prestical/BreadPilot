@@ -8,6 +8,11 @@ import { buildScene } from "./scene/model";
 import { activeBuild, rememberedProject, useApp } from "./store";
 import { TutorialPanel } from "./tutorial/TutorialPanel";
 import { tutorialScene } from "./tutorial/scene";
+import { CHAPTERS } from "./tutorial/chapters";
+import { learnViewForStep } from "./tutorial/views";
+import { ModeSwitch } from "./ui/ModeSwitch";
+import { PerfOverlay } from "./ui/PerfOverlay";
+import { useShowPerf } from "./perf/perfSetting";
 import { CodeSide } from "./ui/CodeSide";
 import { ReportCard } from "./ui/ReportCard";
 import { PromptBar } from "./ui/PromptBar";
@@ -40,7 +45,8 @@ function useNarrow(): boolean {
 
 export function App() {
   const mode = useApp((s) => s.mode);
-  const setMode = useApp((s) => s.setMode);
+  const learnView = useApp((s) => s.learnView);
+  const setLearnView = useApp((s) => s.setLearnView);
   const showLabels = useApp((s) => s.showLabels);
   const toggleLabels = useApp((s) => s.toggleLabels);
   const resetCamera = useApp((s) => s.resetCamera);
@@ -59,11 +65,23 @@ export function App() {
   const sidebarOpen = useApp((s) => s.sidebarOpen);
   const setSidebarOpen = useApp((s) => s.setSidebarOpen);
   const narrow = useNarrow();
+  const showPerf = useShowPerf();
   const popupRef = useRef<HTMLDivElement>(null);
+  const lessonRef = useRef<HTMLDivElement>(null);
+  // The lesson's real text, invisible and at the whiteboard's size: painted onto the 3D board and
+  // laid over it to take clicks while the camera rests there (Workbench).
+  const [boardEl, setBoardEl] = useState<HTMLDivElement | null>(null);
+  // The whiteboard's text docks beside the view while the board is off screen or too small to read.
+  const [boardDocked, setBoardDocked] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const allSteps = useApp((s) => s.allSteps);
   const viewVersion = useApp((s) => s.viewVersion);
-  const view = mode === "build" ? activeBuild({ source, agent, power, allSteps, viewVersion }) : null;
+  // The build table always shows the open project or example (M20 20.1: a remembered project loads
+  // there while the app opens in Learn); the build tools only show in Build.
+  // Recomputed only when what it shows changes (20.2c): before, every render of the app (a hover,
+  // a mode switch) rebuilt it, and with it every part's shapes on the build table.
+  const agentProject = agent.project;
+  const view = useMemo(() => activeBuild({ source, agent: { project: agentProject } as typeof agent, power, allSteps, viewVersion }), [source, agentProject, power, allSteps, viewVersion]);
   const project = source.kind === "agent" && agent.project?.id === source.id ? agent.project : null;
   // An example has its code too (25/11/2026): the Code view, Try it and Build for Pico work for it.
   const example = mode === "build" && source.kind === "demo" ? exampleAsProject(source.id, power) : null;
@@ -72,11 +90,17 @@ export function App() {
   const hasCode = mode === "build" && !!codeProject?.build?.code && !agent.busy && viewVersion === null;
   const showCode = hasCode && codeOpen;
 
-  const { model, resolved } = useMemo(() => {
-    if (mode === "tutorial") return tutorialScene(tut, showLabels);
+  const buildTable = useMemo(() => {
     if (!view) return { model: buildScene(emptyResolved(), [], [], 0, showLabels), resolved: emptyResolved() };
     return { model: buildScene(view.resolved, view.build.wires, view.steps, stepIndex, showLabels, view.removed), resolved: view.resolved };
-  }, [mode, tut, showLabels, view, stepIndex]);
+  }, [showLabels, view, stepIndex]);
+  const learnTable = useMemo(() => tutorialScene(tut, showLabels), [tut, showLabels]);
+
+  // In Learn the camera follows the lesson: a chapter's introduction at the whiteboard, the hands-on
+  // steps at the table. The user can still switch views with the buttons.
+  useEffect(() => {
+    setLearnView(learnViewForStep(CHAPTERS[tut.chapter]?.steps[tut.step], tut.step, tut.finished));
+  }, [tut.chapter, tut.step, tut.finished, setLearnView]);
 
   // Reopen the last project after a reload, and load the project list and the model options.
   useEffect(() => {
@@ -110,16 +134,16 @@ export function App() {
   }, [mode, codeOpen, stepIndex, setStep, lastStep, hasCode, setCodeOpen]);
 
   // While a run is in progress or a plan waits, the overlay card has the stage, not the step.
-  const showSteps = !!view && !agent.busy && project?.state !== "AWAIT_APPROVAL";
+  const showSteps = mode === "build" && !!view && !agent.busy && project?.state !== "AWAIT_APPROVAL";
   const need = useMemo(() => (view ? partsNeeded(view.build) : undefined), [view]);
   // After a change, "what you need" would list the whole board: the change steps say what to add.
-  const stepCard = showSteps ? <StepCard steps={view.steps} docked={narrow} need={view.change?.showing === "changes" ? undefined : need} hasCode={hasCode} change={view.change} /> : null;
+  const stepCard = showSteps && view ? <StepCard steps={view.steps} docked={narrow} need={view.change?.showing === "changes" ? undefined : need} hasCode={hasCode} change={view.change} /> : null;
   // What's open, so the 3D view isn't anonymous: the project's title and goal, or the example's.
   const demo = source.kind === "demo" ? DEMOS.find((d) => d.id === source.id) : undefined;
   const head = mode !== "build" ? null : project ? { title: project.title, goal: project.plans.at(-1)?.goal } : demo ? { title: demo.title, goal: demo.description } : null;
 
   return (
-    <div className={`shell${mode === "tutorial" ? " with-right" : ""}`}>
+    <div className="shell" data-mode={mode}>
       <a className="skip-link" href="#stage">
         Skip to the build
       </a>
@@ -130,7 +154,7 @@ export function App() {
       <Tour />
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
-      <main className="stage" id="stage" data-tour="stage" tabIndex={-1} aria-label="3D workbench">
+      <main className="stage" id="stage" data-tour="stage" tabIndex={-1} aria-label={mode === "learn" ? "3D room: learning table and whiteboard" : "3D workbench"}>
         {!sceneReady && (
           <div className="loading scene-loading" role="status">
             Loading the 3D workbench…
@@ -138,14 +162,19 @@ export function App() {
         )}
         <Suspense fallback={null}>
           <Workbench
-            model={model}
-            resolved={resolved}
+            mode={mode}
+            learnView={learnView}
+            build={buildTable}
+            learn={learnTable}
             resetSignal={resetSignal}
             onHover={setHover}
             onTarget={(t) => {
-              if (mode === "tutorial") tutTarget(t);
+              if (mode === "learn") tutTarget(t);
             }}
             popupTarget={!narrow && stepCard ? popupRef : undefined}
+            whiteboardEl={boardEl}
+            onWhiteboardDock={setBoardDocked}
+            lessonPopupTarget={!narrow && mode === "learn" && boardDocked ? lessonRef : undefined}
             onReady={() => setSceneReady(true)}
           />
         </Suspense>
@@ -163,6 +192,16 @@ export function App() {
               <Icon name="menu" />
             </button>
             {mode === "build" && <PowerToggle />}
+            {mode === "learn" && (
+              <div className="power-toggle" role="group" aria-label="Look at">
+                <button type="button" aria-pressed={learnView === "board"} onClick={() => setLearnView("board")}>
+                  <Icon name="book" /> Whiteboard
+                </button>
+                <button type="button" aria-pressed={learnView === "table"} onClick={() => setLearnView("table")}>
+                  <Icon name="chip" /> Table
+                </button>
+              </div>
+            )}
             <button type="button" data-tour="view" onClick={toggleLabels} aria-pressed={showLabels}>
               <Icon name="tag" /> {showLabels ? "Hide pin labels" : "Show pin labels"}
             </button>
@@ -177,12 +216,8 @@ export function App() {
               {head.goal && <p>{head.goal}</p>}
             </div>
           )}
+          <ModeSwitch />
           <div className="view-tools right">
-            {mode === "tutorial" && (
-              <button type="button" onClick={() => setMode("build")}>
-                <Icon name="arrow-left" /> Back to building
-              </button>
-            )}
             {/* M11: the whole project (every version) as a file, to keep or to open on another computer. */}
             {mode === "build" && project && !agent.busy && !codeOpen && (
               <a className="tool-btn" href={exportUrl(project.id)} download title="Save this project as a file you can open again in BreadPilot">
@@ -197,8 +232,9 @@ export function App() {
           </div>
         </div>
 
-        {mode === "build" && (
-          <div className="stage-bottom">
+        {/* Kept mounted and hidden in Learn (20.2c): building it on every switch cost a frame mid-move. */}
+        {(
+          <div className={`stage-bottom${mode === "build" ? "" : " is-hidden"}`} inert={mode !== "build"}>
             <StageOverlay />
             {narrow && stepCard}
             {showSteps && <StepStrip steps={view.steps} />}
@@ -209,8 +245,33 @@ export function App() {
           </div>
         )}
 
+        {/* M20 20.1: the lesson's text, laid over the whiteboard (PinWhiteboard), or docked beside the
+            view while the camera is at the table. */}
+        {/* Always mounted (20.2c): remounting it on the way back to Learn re-painted and re-uploaded
+            the whole board picture in the middle of the move. Inert unless the camera rests on the board. */}
+        {(
+          <div ref={setBoardEl} className="whiteboard-panel pinned board-twin" aria-label="Whiteboard" inert>
+            <TutorialPanel />
+          </div>
+        )}
+        {/* At rest with the whiteboard out of view (the table): the current step as one card beside
+            the board, like the builder's step pop-up (user, 28/11/2026); docked at the bottom on
+            narrow windows. The chapter list stays on the whiteboard. */}
+        {mode === "learn" && boardDocked && !narrow && (
+          <div ref={lessonRef} className="step-anchor">
+            <TutorialPanel compact />
+          </div>
+        )}
+        {mode === "learn" && boardDocked && narrow && (
+          <div className="stage-bottom lesson-bottom">
+            <TutorialPanel compact />
+          </div>
+        )}
+
         {/* Slides over the whole stage from the right; stays mounted so it can slide back out. */}
         {hasCode && codeProject && <CodeSide p={codeProject} open={showCode} />}
+
+        {showPerf && <PerfOverlay />}
 
         {hover && (
           <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }} role="tooltip">
@@ -223,11 +284,6 @@ export function App() {
         )}
       </main>
 
-      {mode === "tutorial" && (
-        <aside className="code-side" aria-label="Tutorial">
-          <TutorialPanel />
-        </aside>
-      )}
     </div>
   );
 }

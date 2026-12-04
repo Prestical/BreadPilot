@@ -2,6 +2,7 @@
 // (desktop.ts). Migrates the database, wires the AI and documentation search from the settings
 // (rebuilt when they change), listens on 127.0.0.1 and indexes new documentation in the background.
 
+import type { ProcessMetric } from "./memory";
 import { behaviourCheck } from "./agent/behaviour";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -38,6 +39,8 @@ export interface StartOptions {
   logger?: boolean;
   /** Also log every request (development; off in the desktop app, whose page polls often). */
   requestLogs?: boolean;
+  /** The desktop app's list of its processes and their memory (asks Electron's main process). */
+  appMetrics?: () => Promise<ProcessMetric[] | null>;
   /** The desktop app (data in its app-data folder, key kept by the operating system). */
   desktop?: boolean;
   /** M11: the desktop app's version (update check, exported files); missing in development. */
@@ -168,7 +171,7 @@ export async function startApi(opts: StartOptions): Promise<RunningApi> {
     },
   };
 
-  const app = buildApp({ logLevel: opts.logger ? config.LOG_LEVEL : undefined, requestLogs: opts.requestLogs, webDir: opts.webDir, accessToken: opts.accessToken, rag, agent, health });
+  const app = buildApp({ logLevel: opts.logger ? config.LOG_LEVEL : undefined, requestLogs: opts.requestLogs, webDir: opts.webDir, accessToken: opts.accessToken, rag, agent, health, memory: { appMetrics: opts.appMetrics } });
   log = (m) => app.log.info(m);
   const pair = (base: string) => (opts.accessToken ? `${base}pair?t=${opts.accessToken}` : base);
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CatmullRomCurve3, TubeGeometry, Vector3, type MeshStandardMaterial } from "three";
 import type { Vec3 } from "./coords";
+import { useKeepAnimating } from "./animate";
 
 export type JumperState = "done" | "current" | "ghost" | "blocked" | "ok";
 
@@ -44,6 +45,8 @@ export function Jumper({ from, to, color, state, lift: given }: { from: Vec3; to
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   const material = useRef<MeshStandardMaterial>(null);
+  // Drawing on demand (20.2b): while it pulses, it asks for frames.
+  useKeepAnimating(state === "current" || state === "blocked");
   useFrame(({ clock }) => {
     if (!material.current) return;
     material.current.emissiveIntensity = state === "current" || state === "blocked" ? 0.4 + 0.4 * Math.sin(clock.elapsedTime * 5) : state === "ok" ? 0.5 : 0;

@@ -23,6 +23,8 @@ PLAN.md
 PLAN-part-packs.md
 CLAUDE.md
 .claude/
+# Private curriculum planning (may hold future content)
+docs/learning/curriculum.md
 
 # Local data (exported projects, eval results)
 .local/

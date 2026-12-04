@@ -5,6 +5,8 @@
 // main → here:  { type: "start", dataDir, key (hex), token, webDir, repoDir, migrationsDir, template?, weakKeyStorage?, appVersion? }
 //               { type: "stop" }
 // here → main:  { type: "ready", url, pairingUrl }   { type: "error", kind, message }   { type: "stopped" }
+//               { type: "metrics?", id }  (the process list for the memory readout)
+// main → here:  { type: "metrics", id, list }
 // Browser access is a setting (PUT /api/settings), saved in settings.enc.
 
 import { join } from "node:path";
@@ -14,6 +16,7 @@ import { defaultSettings, fileSettings, SettingsFileError } from "./settings";
 import { SnapshotError } from "./snapshot";
 import { startApi, type RunningApi } from "./start";
 import type { EncryptedDb } from "./snapshot";
+import type { ProcessMetric } from "./memory";
 
 interface ParentPort {
   on(event: "message", listener: (e: { data: unknown }) => void): void;
@@ -36,7 +39,28 @@ async function settingsLocked(file: string, key: Buffer): Promise<boolean> {
   }
 }
 
+/** Process-list requests waiting for main's answer, by id. */
+const waiting = new Map<number, (list: ProcessMetric[] | null) => void>();
+let nextId = 1;
+
+/** Asks Electron's main process for its process list (null after 1 s without an answer). */
+function appMetrics(): Promise<ProcessMetric[] | null> {
+  const id = nextId++;
+  return new Promise((done) => {
+    const timer = setTimeout(() => {
+      waiting.delete(id);
+      done(null);
+    }, 1000);
+    waiting.set(id, (list) => {
+      clearTimeout(timer);
+      done(list);
+    });
+    parent!.postMessage({ type: "metrics?", id });
+  });
+}
+
 type Message =
+  | { type: "metrics"; id: number; list: ProcessMetric[] }
   | { type: "start"; dataDir: string; key: string; token: string; webDir: string; repoDir: string; migrationsDir: string; template?: string; weakKeyStorage?: boolean; appVersion?: string }
   | { type: "stop" };
 
@@ -48,6 +72,11 @@ const kindOf = (err: unknown) =>
 
 parent.on("message", async ({ data: raw }) => {
   const msg = raw as Message;
+  if (msg.type === "metrics") {
+    waiting.get(msg.id)?.(Array.isArray(msg.list) ? msg.list : null);
+    waiting.delete(msg.id);
+    return;
+  }
   try {
     if (msg.type === "start" && !api) {
       // Only the folders come from outside: AI settings and the OpenAI key live in settings.enc
@@ -60,7 +89,7 @@ parent.on("message", async ({ data: raw }) => {
       const keyRefused = msg.weakKeyStorage ? WEAK_KEY_STORAGE : null;
       const settings = await fileSettings({ file: join(msg.dataDir, "settings.enc"), key, defaults: defaultSettings(config, { withKey: false }), keyRefused });
       // Messages go to stdout, which the desktop app writes to its log file (no request logs).
-      api = await startApi({ config, db: data.db, settings, port: 0, webDir: msg.webDir, accessToken: msg.token, logger: true, requestLogs: false, desktop: true, appVersion: msg.appVersion });
+      api = await startApi({ config, db: data.db, settings, port: 0, webDir: msg.webDir, accessToken: msg.token, logger: true, requestLogs: false, desktop: true, appVersion: msg.appVersion, appMetrics });
       parent.postMessage({ type: "ready", url: api.url, pairingUrl: api.pairingUrl });
     } else if (msg.type === "stop") {
       await api?.close();

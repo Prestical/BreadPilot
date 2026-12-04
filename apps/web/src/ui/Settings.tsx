@@ -1,3 +1,5 @@
+import { requestPerfCheck, setShowPerf, useShowPerf } from "../perf/perfSetting";
+import { QUALITIES, QUALITY_LABEL, setQualityChoice, useQuality } from "../perf/quality";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "./theme";
 import * as api from "../projects/api";
@@ -117,6 +119,7 @@ export function SettingsDialog() {
             <>
               <AppearanceSection />
               {view.updates?.version && <UpdatesSection view={view} onChange={changed} />}
+              <PerformanceSection onRun={() => setOpen(false)} />
               <Section title="Tour" intro="A short walk through the app, one part at a time.">
                 <button type="button" className="btn small-btn tour-again" onClick={() => setTourOpen(true)}>
                   Show the tour again
@@ -172,9 +175,32 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
   { id: "dark", label: "Dark" },
 ];
 
-/** M11 11.5: light or dark; saved on this computer only. */
+/** M20 20.2a: frame times, drawing and memory on screen, and a performance check to copy. */
+function PerformanceSection({ onRun }: { onRun(): void }) {
+  const on = useShowPerf();
+  return (
+    <Section title="Performance" intro="Numbers for checking how smoothly the 3D view runs on this computer and how much memory BreadPilot uses. They stay on this computer.">
+      <label className="check-row">
+        <input type="checkbox" checked={on} onChange={(e) => setShowPerf(e.target.checked)} /> Show performance numbers
+      </label>
+      <button
+        type="button"
+        className="btn small-btn"
+        onClick={() => {
+          onRun();
+          requestPerfCheck();
+        }}
+      >
+        Run performance check
+      </button>
+    </Section>
+  );
+}
+
+/** M11 11.5: light or dark; M20 20.2d: 3D quality. Both saved on this computer only. */
 function AppearanceSection() {
   const choice = useThemeChoice();
+  const quality = useQuality();
   return (
     <Section title="Appearance">
       <div className="view-switch theme-switch" role="group" aria-label="Colour theme">
@@ -184,6 +210,15 @@ function AppearanceSection() {
           </button>
         ))}
       </div>
+      <p className="settings-label">3D quality</p>
+      <div className="view-switch theme-switch" role="group" aria-label="3D quality">
+        {QUALITIES.map((q) => (
+          <button key={q} type="button" aria-pressed={quality === q} onClick={() => setQualityChoice(q)}>
+            {QUALITY_LABEL[q].name}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">{QUALITY_LABEL[quality].hint}</p>
     </Section>
   );
 }
