@@ -112,3 +112,23 @@ describe("parts and wires being removed in the 3D view (M9, the user's report 11
     expect(buildScene(resolved, after.build.wires, steps, 0).parts.map((x) => x.part.ref)).toEqual(["BTN1"]);
   });
 });
+
+describe("a floating card in the free band (narrow windows, 04/12/2026)", () => {
+  const size = { width: 700, height: 600 };
+  const insets = { top: 110, bottom: 150 };
+  it("keeps a tall card's top and bottom edges clear, not only its middle", () => {
+    const card = { width: 340, height: 300 };
+    const [, low] = clampPopup(400, 590, size, card, insets);
+    expect(low + card.height / 2).toBeLessThanOrEqual(size.height - insets.bottom);
+    const [, high] = clampPopup(400, 0, size, card, insets);
+    expect(high - card.height / 2).toBeGreaterThanOrEqual(insets.top);
+  });
+  it("a wider card (a lesson's) is kept inside on the right", () => {
+    const [x] = clampPopup(9999, 300, size, { width: 460, height: 200 }, insets);
+    expect(x + POPUP.offset + 460).toBeLessThanOrEqual(size.width - POPUP.margin);
+  });
+  it("a card taller than the band sits at its top (CSS limits it to the band)", () => {
+    const [, y] = clampPopup(300, 300, size, { width: 340, height: 500 }, insets);
+    expect(y - 250).toBe(insets.top);
+  });
+});

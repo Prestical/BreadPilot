@@ -95,6 +95,11 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
   useEffect(() => {
     if (running) setFolded(true);
   }, [running]);
+  // On a narrow stage the code card and this one would cover the whole board: opening the code folds
+  // this card to its title (unfold it any time). 820 px: the stage width the cards dock at (App.tsx).
+  useEffect(() => {
+    if (codeOpen && (document.querySelector(".stage")?.clientWidth ?? Infinity) <= 820) setFolded(true);
+  }, [codeOpen]);
   const result = useMemo(() => check(build), [build]);
   const roles = useMemo(() => pinRoles(build), [build]);
   const empty = !build.parts.length && !build.wires.length;

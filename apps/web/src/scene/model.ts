@@ -175,16 +175,29 @@ export function popupAnchor(focus: SceneModel["focus"]): [number, number, number
 /** Step pop-up size in px (matches .step-pop in styles.css) and the stage areas it must avoid. */
 export const POPUP = { width: 340, offset: 30, top: 190, bottom: 260, margin: 16 };
 
+/** The stage's free band for a floating card: the room under the tool buttons and above the bottom bar. */
+export interface Insets {
+  top: number;
+  bottom: number;
+}
+
 /**
  * Keeps the pop-up inside the stage: clear of the tool buttons at the top and the step strip +
  * prompt at the bottom. When the board's edge leaves the screen (zoomed in), the card stays at the
  * right edge instead of disappearing. (x, y) is the anchor's screen position; the card's left edge
  * is POPUP.offset to its right and it is centered on y.
+ *
+ * With the card's real size and the measured `insets` (user, 04/12/2026: narrow windows broke the
+ * layout), the whole card stays in the free band: a tall card is moved up or down so its top and
+ * bottom edges stay clear, not only its middle. Without them: the fixed POPUP margins, as before.
  */
-export function clampPopup(x: number, y: number, size: { width: number; height: number }): [number, number] {
-  const maxX = size.width - POPUP.width - POPUP.offset - POPUP.margin;
-  const maxY = Math.max(POPUP.top, size.height - POPUP.bottom);
+export function clampPopup(x: number, y: number, size: { width: number; height: number }, card?: { width: number; height: number }, insets?: Insets): [number, number] {
+  const w = card?.width ?? POPUP.width;
+  const half = (card?.height ?? 0) / 2;
+  const top = (insets?.top ?? POPUP.top) + half;
+  const bottom = Math.max(top, size.height - (insets?.bottom ?? POPUP.bottom) - half);
+  const maxX = size.width - w - POPUP.offset - POPUP.margin;
   const cx = Number.isFinite(x) ? x : maxX;
-  const cy = Number.isFinite(y) ? y : POPUP.top;
-  return [Math.max(POPUP.margin, Math.min(maxX, cx)), Math.max(POPUP.top, Math.min(maxY, cy))];
+  const cy = Number.isFinite(y) ? y : top;
+  return [Math.max(POPUP.margin, Math.min(maxX, cx)), Math.max(top, Math.min(bottom, cy))];
 }

@@ -6,7 +6,7 @@ import type { Resolved } from "@breadpilot/circuit-core";
 import { BenchArea, boardKey } from "./BenchArea";
 import { BOARD } from "./coords";
 import { describePart, describeTarget } from "./describe";
-import { clampPopup, popupAnchor, type SceneModel } from "./model";
+import { clampPopup, POPUP, popupAnchor, type Insets, type SceneModel } from "./model";
 import { DESK, ROOM_RIG, RoomKeyLights, RoomLights, ShadowsOnChange } from "./Studio";
 import { PerfProbe, perfEnabled } from "./PerfProbe";
 import { useRun } from "../run/runStore";
@@ -218,6 +218,27 @@ function CameraRig({ mode, learnView, focus, resetSignal, onSettled, moving }: {
  * empty (and left the first frame undrawn) when the canvas mounted with a step already open,
  * e.g. after a page reload.
  */
+/**
+ * The band of the stage a floating card may use: below the tool buttons (and the project title)
+ * and above whatever sits at the bottom (step strip + prompt, the run bar), with a small gap.
+ */
+function freeBand(anchor: HTMLElement): Insets {
+  const stage = anchor.closest(".stage");
+  if (!stage) return { top: POPUP.top, bottom: POPUP.bottom };
+  const s = stage.getBoundingClientRect();
+  let top = 12;
+  for (const e of stage.querySelectorAll<HTMLElement>(".stage-top, .project-head")) {
+    const r = e.getBoundingClientRect();
+    if (r.height > 0) top = Math.max(top, r.bottom - s.top + 12);
+  }
+  let bottom = 12;
+  for (const e of stage.querySelectorAll<HTMLElement>(".stage-bottom:not(.is-hidden) > *, .run-bar")) {
+    const r = e.getBoundingClientRect();
+    if (r.height > 0 && getComputedStyle(e).visibility !== "hidden") bottom = Math.max(bottom, s.bottom - r.top + 12);
+  }
+  return { top, bottom };
+}
+
 function PinToScreen({ anchor, target, keepVisible = false }: { anchor: [number, number, number]; target: RefObject<HTMLDivElement | null>; keepVisible?: boolean }) {
   const v = useMemo(() => new Vector3(), []);
   useFrame(({ camera, size }) => {
@@ -227,8 +248,13 @@ function PinToScreen({ anchor, target, keepVisible = false }: { anchor: [number,
     camera.updateMatrixWorld();
     v.set(...anchor).project(camera);
     const behind = v.z > 1;
+    // The card's real size and the stage's free band (measured: the tools wrap on narrow stages).
+    const card = el.firstElementChild as HTMLElement | null;
+    const box = card ? { width: card.offsetWidth, height: card.offsetHeight } : undefined;
+    const insets = freeBand(el);
+    el.style.setProperty("--pop-room", `${Math.max(160, Math.round(size.height - insets.top - insets.bottom))}px`);
     // `keepVisible`: an anchor behind the camera keeps the card at the right edge instead of hiding it.
-    const [x, y] = behind && keepVisible ? clampPopup(Infinity, NaN, size) : clampPopup((v.x + 1) * (size.width / 2), (1 - v.y) * (size.height / 2), size);
+    const [x, y] = behind && keepVisible ? clampPopup(Infinity, NaN, size, box, insets) : clampPopup((v.x + 1) * (size.width / 2), (1 - v.y) * (size.height / 2), size, box, insets);
     el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
     el.style.visibility = behind && !keepVisible ? "hidden" : "visible"; // behind the camera
   });

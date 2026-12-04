@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DEMOS, exampleAsProject } from "./demos";
 import { exportUrl } from "./projects/api";
 import { partsNeeded } from "./projects/parts";
@@ -38,17 +38,41 @@ import { Icon } from "./ui/Icon";
 // three.js is big: load the 3D view separately so the page shell paints first.
 const Workbench = lazy(() => import("./scene/Workbench"));
 
-/** Below this width the step pop-up docks above the prompt instead of floating in 3D. */
-const NARROW = "(max-width: 900px)";
+/**
+ * Below this STAGE width the step and lesson cards dock under the 3D view instead of floating
+ * beside the board (styles.css uses the same number in its `@container stage` rules). The stage's
+ * own width, not the window's: the sidebar takes part of the window (user, 04/12/2026: narrow
+ * windows broke the layout between 900 and 1100 px).
+ */
+const NARROW_STAGE = 820;
 
-function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => typeof matchMedia !== "undefined" && matchMedia(NARROW).matches);
+/**
+ * Where the tool bar ends, as `--tools-bottom` on the stage: panels pinned under it (the
+ * Playground's cards, a lesson's bench) start there, so a tool bar that wraps onto a second row on a
+ * narrow stage never ends up under them.
+ */
+function useToolsBand(stage: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    const mq = matchMedia(NARROW);
-    const on = () => setNarrow(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
+    const el = stage.current;
+    const top = el?.querySelector<HTMLElement>(".stage-top");
+    if (!el || !top || typeof ResizeObserver === "undefined") return;
+    const set = () => el.style.setProperty("--tools-bottom", `${Math.round(top.offsetTop + top.offsetHeight)}px`);
+    const ro = new ResizeObserver(set);
+    ro.observe(top);
+    set();
+    return () => ro.disconnect();
+  }, [stage]);
+}
+
+function useNarrowStage(stage: RefObject<HTMLElement | null>): boolean {
+  const [narrow, setNarrow] = useState(() => typeof innerWidth === "number" && innerWidth - 296 <= NARROW_STAGE);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setNarrow((e?.contentRect.width ?? el.clientWidth) <= NARROW_STAGE));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [stage]);
   return narrow;
 }
 
@@ -73,7 +97,9 @@ export function App() {
   const setCodeOpen = useApp((s) => s.setCodeOpen);
   const sidebarOpen = useApp((s) => s.sidebarOpen);
   const setSidebarOpen = useApp((s) => s.setSidebarOpen);
-  const narrow = useNarrow();
+  const stageRef = useRef<HTMLElement>(null);
+  const narrow = useNarrowStage(stageRef);
+  useToolsBand(stageRef);
   const showPerf = useShowPerf();
   const popupRef = useRef<HTMLDivElement>(null);
   const lessonRef = useRef<HTMLDivElement>(null);
@@ -221,7 +247,7 @@ export function App() {
       <Tour />
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
-      <main className="stage" id="stage" data-tour="stage" tabIndex={-1} aria-label={mode === "learn" ? "3D room: learning table and whiteboard" : playing ? "3D room: the Playground at the learning table" : "3D workbench"}>
+      <main ref={stageRef} className="stage" id="stage" data-tour="stage" tabIndex={-1} aria-label={mode === "learn" ? "3D room: learning table and whiteboard" : playing ? "3D room: the Playground at the learning table" : "3D workbench"}>
         {!sceneReady && (
           <div className="loading scene-loading" role="status">
             Loading the 3D workbench…
