@@ -25,6 +25,10 @@ CLAUDE.md
 .claude/
 # Private curriculum planning (may hold future content)
 docs/learning/curriculum.md
+# Private 3D rendering notes (used when working on the scene)
+docs/3d-rendering.md
+# The built-in course's lessons ship inside the app only, not in the repository
+data/lessons/course-1/
 
 # Local data (exported projects, eval results)
 .local/

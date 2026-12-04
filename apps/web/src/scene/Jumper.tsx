@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { CatmullRomCurve3, TubeGeometry, Vector3, type MeshStandardMaterial } from "three";
 import type { Vec3 } from "./coords";
 import { useKeepAnimating } from "./animate";
@@ -23,7 +23,8 @@ export const PLUG_TOP = 7;
  * hole, the black moulded grip and the short sleeve where the wire comes out. `lift`: arc height
  * (wireLifts); the whole arc starts at the top of the plugs.
  */
-export function Jumper({ from, to, color, state, lift: given }: { from: Vec3; to: Vec3; color: string; state: JumperState; lift?: number }) {
+/** `onClick`: the wire itself can be clicked (the learning table explains it, 20.4e); otherwise clicks pass through to the holes. */
+export function Jumper({ from, to, color, state, lift: given, onClick }: { from: Vec3; to: Vec3; color: string; state: JumperState; lift?: number; onClick?: () => void }) {
   const geometry = useMemo(() => {
     const a = new Vector3(...from);
     const b = new Vector3(...to);
@@ -60,7 +61,18 @@ export function Jumper({ from, to, color, state, lift: given }: { from: Vec3; to
 
   return (
     <group>
-      <mesh geometry={geometry} raycast={() => null} castShadow={solid}>
+      <mesh
+        geometry={geometry}
+        castShadow={solid}
+        {...(onClick
+          ? {
+              onClick: (e: ThreeEvent<MouseEvent>) => {
+                e.stopPropagation();
+                onClick();
+              },
+            }
+          : { raycast: () => null })}
+      >
         <meshStandardMaterial ref={material} color={hex} emissive={emissive} roughness={0.45} transparent={!solid} opacity={opacity} />
       </mesh>
       {[from, to].map((p, i) => (

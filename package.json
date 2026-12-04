@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "gen:pinout": "npm run gen:pinout -w @breadpilot/circuit-core",
     "gen:parts": "npm run gen:parts -w @breadpilot/circuit-core",
+    "check:lessons": "npm run check:lessons -w @breadpilot/lessons",
     "pretest": "npm run gen:parts"
   },
   "devDependencies": {

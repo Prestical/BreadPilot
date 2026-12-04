@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 // In dev, /api is proxied to the API running on the host (npm run dev:api).
 // In the desktop app the API serves the built page itself (apps/api/src/app.ts).
@@ -9,11 +9,15 @@ import { readFileSync } from "node:fs";
 // The app's version (the desktop package's), shown next to the logo.
 const { version } = JSON.parse(readFileSync(new URL("../desktop/package.json", import.meta.url), "utf8")) as { version: string };
 
+// The built-in course (data/lessons/course-1) is kept out of the repository and ships inside the
+// app only. A checkout without it (CI) builds with the example course instead (src/lessons/course.ts).
+const hasCourse1 = existsSync(new URL("../../data/lessons/course-1/course.json", import.meta.url));
+
 const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 
 export default defineConfig({
   plugins: [react()],
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __HAS_COURSE_1__: JSON.stringify(hasCourse1) },
   // The 3D chunk (three.js + drei, ~265 kB gzipped) is lazy-loaded after the page shell.
   build: { chunkSizeWarningLimit: 1100 },
   server: {

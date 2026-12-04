@@ -37,6 +37,7 @@ export function Sidebar() {
   const setOpen = useApp((s) => s.setSidebarOpen);
   const setSettingsOpen = useApp((s) => s.setSettingsOpen);
   const setPartsOpen = useApp((s) => s.setPartsOpen);
+  const setLessonsOpen = useApp((s) => s.setLessonsOpen);
   const importProjectFile = useApp((s) => s.importProjectFile);
   const fileRef = useRef<HTMLInputElement>(null);
   const building = mode === "build";
@@ -60,12 +61,9 @@ export function Sidebar() {
           type="button"
           data-tour="tutorial"
           className={`nav-item${mode === "learn" ? " current" : ""}`}
-          onClick={() => {
-            setMode("learn");
-            setOpen(false);
-          }}
+          onClick={() => setLessonsOpen(true)}
         >
-          <Icon name="book" /> Breadboard &amp; Pico 101
+          <Icon name="book" /> Lessons
         </button>
         <button type="button" className="nav-item" onClick={() => setPartsOpen(true)}>
           <Icon name="chip" /> Supported parts

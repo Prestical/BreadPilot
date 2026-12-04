@@ -6,10 +6,10 @@ import { PowerToggle } from "./projects/PowerToggle";
 import { emptyResolved } from "./projects/view";
 import { buildScene } from "./scene/model";
 import { activeBuild, rememberedProject, useApp } from "./store";
-import { TutorialPanel } from "./tutorial/TutorialPanel";
+import { LessonPanel } from "./tutorial/LessonPanel";
 import { tutorialScene } from "./tutorial/scene";
-import { CHAPTERS } from "./tutorial/chapters";
-import { learnViewForStep } from "./tutorial/views";
+import { learnViewFor } from "./tutorial/player";
+import { COURSES } from "./lessons/course";
 import { ModeSwitch } from "./ui/ModeSwitch";
 import { PerfOverlay } from "./ui/PerfOverlay";
 import { useShowPerf } from "./perf/perfSetting";
@@ -24,6 +24,7 @@ import { StageOverlay } from "./ui/StageOverlay";
 import { StepCard, StepStrip } from "./ui/StepCard";
 import { VersionMenu } from "./ui/VersionMenu";
 import { PartsDialog } from "./ui/PartsDialog";
+import { LessonTree } from "./ui/LessonTree";
 import { Icon } from "./ui/Icon";
 
 // three.js is big: load the 3D view separately so the page shell paints first.
@@ -47,6 +48,7 @@ export function App() {
   const mode = useApp((s) => s.mode);
   const learnView = useApp((s) => s.learnView);
   const setLearnView = useApp((s) => s.setLearnView);
+  const setLessonsOpen = useApp((s) => s.setLessonsOpen);
   const showLabels = useApp((s) => s.showLabels);
   const toggleLabels = useApp((s) => s.toggleLabels);
   const resetCamera = useApp((s) => s.resetCamera);
@@ -60,6 +62,7 @@ export function App() {
   const setStep = useApp((s) => s.setStep);
   const tut = useApp((s) => s.tut);
   const tutTarget = useApp((s) => s.tutTarget);
+  const tutExplain = useApp((s) => s.tutExplain);
   const codeOpen = useApp((s) => s.codeOpen);
   const setCodeOpen = useApp((s) => s.setCodeOpen);
   const sidebarOpen = useApp((s) => s.sidebarOpen);
@@ -96,11 +99,12 @@ export function App() {
   }, [showLabels, view, stepIndex]);
   const learnTable = useMemo(() => tutorialScene(tut, showLabels), [tut, showLabels]);
 
-  // In Learn the camera follows the lesson: a chapter's introduction at the whiteboard, the hands-on
-  // steps at the table. The user can still switch views with the buttons.
+  // In Learn the camera follows the lesson: reading and questions at the whiteboard, hands-on pages
+  // at the table (player.ts learnViewFor). The user can still switch views with the buttons.
+  const learnPage = tut.intro ? undefined : COURSES[tut.course]!.lessons[tut.lesson]!.lesson.pages[tut.page];
   useEffect(() => {
-    setLearnView(learnViewForStep(CHAPTERS[tut.chapter]?.steps[tut.step], tut.step, tut.finished));
-  }, [tut.chapter, tut.step, tut.finished, setLearnView]);
+    setLearnView(learnViewFor(learnPage, tut.step, tut.intro, tut.finished));
+  }, [learnPage, tut.step, tut.intro, tut.finished, setLearnView]);
 
   // Reopen the last project after a reload, and load the project list and the model options.
   useEffect(() => {
@@ -150,6 +154,7 @@ export function App() {
       <Sidebar />
       <SettingsDialog />
       <PartsDialog />
+      <LessonTree />
       <SetupDialog />
       <Tour />
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
@@ -171,6 +176,8 @@ export function App() {
             onTarget={(t) => {
               if (mode === "learn") tutTarget(t);
             }}
+            onLearnPart={(ref) => tutExplain({ kind: "part", ref })}
+            onLearnWire={(index) => tutExplain({ kind: "wire", index })}
             popupTarget={!narrow && stepCard ? popupRef : undefined}
             whiteboardEl={boardEl}
             onWhiteboardDock={setBoardDocked}
@@ -201,6 +208,11 @@ export function App() {
                   <Icon name="chip" /> Table
                 </button>
               </div>
+            )}
+            {mode === "learn" && (
+              <button type="button" onClick={() => setLessonsOpen(true)}>
+                <Icon name="menu" /> Lessons
+              </button>
             )}
             <button type="button" data-tour="view" onClick={toggleLabels} aria-pressed={showLabels}>
               <Icon name="tag" /> {showLabels ? "Hide pin labels" : "Show pin labels"}
@@ -251,7 +263,7 @@ export function App() {
             the whole board picture in the middle of the move. Inert unless the camera rests on the board. */}
         {(
           <div ref={setBoardEl} className="whiteboard-panel pinned board-twin" aria-label="Whiteboard" inert>
-            <TutorialPanel />
+            <LessonPanel />
           </div>
         )}
         {/* At rest with the whiteboard out of view (the table): the current step as one card beside
@@ -259,12 +271,12 @@ export function App() {
             narrow windows. The chapter list stays on the whiteboard. */}
         {mode === "learn" && boardDocked && !narrow && (
           <div ref={lessonRef} className="step-anchor">
-            <TutorialPanel compact />
+            <LessonPanel compact />
           </div>
         )}
         {mode === "learn" && boardDocked && narrow && (
           <div className="stage-bottom lesson-bottom">
-            <TutorialPanel compact />
+            <LessonPanel compact />
           </div>
         )}
 

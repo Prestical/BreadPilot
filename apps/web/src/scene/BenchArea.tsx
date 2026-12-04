@@ -30,6 +30,9 @@ export interface BenchAreaProps {
   onHoverTarget(t: Target | null, e?: ThreeEvent<PointerEvent>): void;
   onHoverPart(ref: string | null, e?: ThreeEvent<PointerEvent>): void;
   onTarget(t: Target): void;
+  /** Clicks on a part or a wire (the learning table explains them, 20.4e). */
+  onPart?(ref: string): void;
+  onWire?(index: number): void;
 }
 
 const ignoreTarget = () => {};
@@ -40,7 +43,7 @@ const SHADOW_SIZE: [number, number] = [(BOARD.maxX - BOARD.minX) * 1.45, (BOARD.
 /** The learning table's desk lamp, back left. */
 const LAMP_AT: [number, number, number] = [-DESK.width / 2 + 120, DESK.topY, DESK.centerZ - DESK.depth / 2 + 110];
 
-export function BenchArea({ area, model, active, shown, rig, onHoverTarget, onHoverPart, onTarget }: BenchAreaProps) {
+export function BenchArea({ area, model, active, shown, rig, onHoverTarget, onHoverPart, onTarget, onPart, onWire }: BenchAreaProps) {
   const { offset, rotY } = AREAS[area];
   const hoverT = active ? onHoverTarget : ignoreTarget;
   const hoverP = active ? onHoverPart : ignoreTarget;
@@ -62,10 +65,10 @@ export function BenchArea({ area, model, active, shown, rig, onHoverTarget, onHo
       <Breadboard highlights={model.highlights} onHover={hoverT} onClick={click} />
       {model.pico !== "hidden" && <Pico showLabels={model.showLabels} highlights={model.highlights} ghost={model.pico === "ghost"} onHover={hoverT} onClick={click} />}
       {model.parts.map((p) => (
-        <PartView key={p.key ?? p.part.ref} part={p.part} state={p.state} lit={p.lit ?? false} onHover={hoverP} />
+        <PartView key={p.key ?? p.part.ref} part={p.part} state={p.state} lit={p.lit ?? false} onHover={hoverP} {...(active && onPart ? { onClick: onPart } : {})} />
       ))}
       {model.wires.map((w) => (
-        <Jumper key={w.id} from={w.from} to={w.to} color={w.color} state={w.state} lift={w.lift} />
+        <Jumper key={w.id} from={w.from} to={w.to} color={w.color} state={w.state} lift={w.lift} {...(active && onWire && /^w\d+$/.test(w.id) ? { onClick: () => onWire(Number(w.id.slice(1))) } : {})} />
       ))}
       </group>
     </group>

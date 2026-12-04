@@ -41,6 +41,9 @@ export interface WorkbenchProps {
   onHover(info: HoverInfo | null): void;
   /** A hole or pin clicked on the learning table (the tutorial's answers). */
   onTarget(target: Target): void;
+  /** Learn: a part or a wire on the learning table was clicked (20.4e explain). */
+  onLearnPart?(ref: string): void;
+  onLearnWire?(index: number): void;
   /**
    * The step pop-up (a normal DOM element in the stage). Every frame it is moved to the screen
    * position of the current step's anchor, just right of the board.
@@ -382,7 +385,7 @@ function WarmUp({ warmKey }: { warmKey: string }) {
   return null;
 }
 
-export default function Workbench({ mode, learnView, build, learn, resetSignal, onHover, onTarget, popupTarget, whiteboardEl, onWhiteboardDock, onSettled, lessonPopupTarget, onReady }: WorkbenchProps) {
+export default function Workbench({ mode, learnView, build, learn, resetSignal, onHover, onTarget, onLearnPart, onLearnWire, popupTarget, whiteboardEl, onWhiteboardDock, onSettled, lessonPopupTarget, onReady }: WorkbenchProps) {
   const moving = useRef(false);
   const showPerf = useShowPerf();
   // 3D quality preset (Settings → Appearance), live.
@@ -464,7 +467,7 @@ export default function Workbench({ mode, learnView, build, learn, resetSignal, 
       </group>
 
       <BenchArea area="build" model={build.model} active={mode === "build"} shown={shown("build")} rig={rig} onHoverTarget={hoverTarget} onHoverPart={hoverPart} onTarget={clickBuild} />
-      <BenchArea area="learn" model={learn.model} active={mode === "learn"} shown={shown("learn")} rig={rig} onHoverTarget={hoverTarget} onHoverPart={hoverPart} onTarget={onTarget} />
+      <BenchArea area="learn" model={learn.model} active={mode === "learn"} shown={shown("learn")} rig={rig} onHoverTarget={hoverTarget} onHoverPart={hoverPart} onTarget={onTarget} {...(onLearnPart ? { onPart: onLearnPart } : {})} {...(onLearnWire ? { onWire: onLearnWire } : {})} />
 
       {anchor && popupTarget && <PinToScreen anchor={anchor} target={popupTarget} />}
       {mode === "learn" && lessonPopupTarget && <PinToScreen anchor={lessonAnchor} target={lessonPopupTarget} keepVisible />}

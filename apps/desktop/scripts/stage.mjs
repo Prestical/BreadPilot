@@ -104,6 +104,11 @@ async function lockedVersion(rootLock, pkg) {
 async function main() {
   const desktopPkg = JSON.parse(await readFile(join(DESKTOP, "package.json"), "utf8"));
   await checkElectron(desktopPkg);
+  // The built-in course isn't in the repository (it ships inside the app only); a web build made
+  // without it falls back to the example course, which must never be released.
+  await stat(join(REPO, "data/lessons/course-1/course.json")).catch(() => {
+    throw new Error("data/lessons/course-1 is missing: the app would ship the example course instead of Course 1. Put the course files back and rebuild the web app.");
+  });
   for (const built of ["apps/api/dist/desktop.js", "apps/web/dist/index.html"]) {
     await stat(join(REPO, built)).catch(() => {
       throw new Error(`${built} is missing: run npm run build -w @breadpilot/api and -w @breadpilot/web first.`);

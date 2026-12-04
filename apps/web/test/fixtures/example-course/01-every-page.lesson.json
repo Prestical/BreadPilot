@@ -1,0 +1,206 @@
+{
+  "id": "01-every-page",
+  "title": "Every page kind",
+  "summary": "An LED, its resistor and a blink program.",
+  "minutes": 10,
+  "goals": {
+    "explain": [
+      "Why the LED needs a resistor."
+    ],
+    "do": [
+      "Wire an LED to GP16."
+    ]
+  },
+  "circuits": {
+    "c1": {
+      "parts": [
+        {
+          "ref": "R1",
+          "type": "resistor",
+          "legs": {
+            "a": "26h",
+            "b": "30h"
+          },
+          "props": {
+            "ohms": 330
+          }
+        },
+        {
+          "ref": "LED1",
+          "type": "led-5mm",
+          "legs": {
+            "anode": "30g",
+            "cathode": "31g"
+          }
+        }
+      ],
+      "wires": [
+        "#21(GP16) -> #26j(R1.a)",
+        "#33(GND) -> #31j(LED1.cathode)"
+      ],
+      "gpioModes": {
+        "GP16": "out"
+      }
+    }
+  },
+  "code": {
+    "blink": {
+      "circuit": "c1",
+      "source": "from machine import Pin\nimport time\n\nled = Pin(16, Pin.OUT)\nwhile True:\n    led.value(1)\n    time.sleep(0.5)\n    led.value(0)\n    time.sleep(0.5)\n"
+    }
+  },
+  "pages": [
+    {
+      "kind": "read",
+      "title": "A closed loop",
+      "points": [
+        "Current flows only around a **closed loop**.",
+        "The **anode** is the long leg.",
+        "{ohms:R1} lets about {current:LED1} through the LED."
+      ],
+      "image": {
+        "image": "loop.png",
+        "alt": "A loop drawn as a circle",
+        "caption": "The loop"
+      },
+      "why": "Without the loop nothing lights.",
+      "more": [
+        "{pin:GP16} is GP16; pin 21 is {gpio:21}."
+      ]
+    },
+    {
+      "kind": "meet",
+      "part": "led-5mm",
+      "points": [
+        "The long leg is +."
+      ]
+    },
+    {
+      "kind": "predict",
+      "id": "q1",
+      "question": "The resistor moves to the other side of the LED. Is the LED still protected?",
+      "choices": [
+        "Yes",
+        "No"
+      ],
+      "answer": 0,
+      "reasons": [
+        "The same current flows all round the loop",
+        "The resistor only works before the LED"
+      ],
+      "reasonAnswer": 0,
+      "sure": true,
+      "shownBy": "see"
+    },
+    {
+      "kind": "build",
+      "id": "see",
+      "circuit": "c1",
+      "show": [
+        "GP16",
+        "LED1.anode"
+      ],
+      "notes": [
+        {
+          "step": 2,
+          "text": "The **anode** goes in row 30."
+        }
+      ]
+    },
+    {
+      "kind": "run",
+      "code": "blink",
+      "try": [
+        "Watch LED1 blink."
+      ]
+    },
+    {
+      "kind": "explain",
+      "predict": "q1",
+      "question": "Why does it still work?",
+      "choices": [
+        "The current is the same everywhere in the loop",
+        "The LED uses up the current"
+      ],
+      "answer": 0
+    },
+    {
+      "kind": "code",
+      "code": "blink",
+      "stage": "predict",
+      "question": {
+        "question": "How long is the LED on each time?",
+        "choices": [
+          "0.5 s",
+          "1 s"
+        ],
+        "answer": 0
+      }
+    },
+    {
+      "kind": "code",
+      "code": "blink",
+      "stage": "investigate",
+      "lines": [
+        {
+          "line": 4,
+          "text": "GP16 becomes an output."
+        },
+        {
+          "line": 7,
+          "text": "Wait half a second."
+        }
+      ]
+    },
+    {
+      "kind": "code",
+      "code": "blink",
+      "stage": "modify",
+      "task": "Make it blink twice as fast."
+    },
+    {
+      "kind": "code",
+      "code": "blink",
+      "stage": "make",
+      "task": "Make a heartbeat: two short blinks, then a pause.",
+      "checks": {
+        "codeChecks": true
+      }
+    },
+    {
+      "kind": "measure",
+      "circuit": "c1",
+      "quantity": "current",
+      "through": "LED1",
+      "question": "How much current flows?"
+    },
+    {
+      "kind": "real",
+      "circuit": "c1",
+      "code": "blink",
+      "expect": [
+        "LED1 blinks once a second."
+      ]
+    },
+    {
+      "kind": "tour",
+      "id": "find",
+      "title": "Find the anode",
+      "summary": "A click task.",
+      "circuit": "c1",
+      "steps": [
+        {
+          "text": "Click the LED's anode hole.",
+          "expect": {
+            "type": "click",
+            "accept": [
+              "30g"
+            ],
+            "hint": "Row 30, column g.",
+            "success": "Yes, 30g."
+          }
+        }
+      ]
+    }
+  ]
+}

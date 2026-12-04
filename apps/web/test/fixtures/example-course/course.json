@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "example",
+  "version": "0.0.1",
+  "title": "Example course",
+  "summary": "One page of every kind, for checking the lesson player.",
+  "board": "pico-2-w",
+  "language": "en",
+  "licence": "CC-BY-4.0",
+  "authors": ["BreadPilot contributors"],
+  "glossary": { "anode": "the LED's + leg (the long one)" },
+  "lessons": ["01-every-page"]
+}

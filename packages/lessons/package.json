@@ -1,0 +1,21 @@
+{
+  "name": "@breadpilot/lessons",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Lesson and course format: types, strict reading of the files, and the lesson linter (M20 20.4).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "check:lessons": "node --import tsx scripts/check-lessons.ts"
+  },
+  "dependencies": {
+    "@breadpilot/circuit-core": "*"
+  },
+  "devDependencies": {
+    "@breadpilot/sim": "*"
+  }
+}

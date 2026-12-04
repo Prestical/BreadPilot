@@ -673,6 +673,7 @@ pre.code.numbered .ln-error { background: var(--bad-bg); outline: 1px solid var(
   left: 0; top: 0; width: 1000px; height: 607px; transform-origin: 0 0; overflow: hidden;
   padding: 36px 48px; font-size: 20px; line-height: 1.45;
   --text: #1c2430; --muted: #4f5868; --surface-2: transparent; --border: rgb(28 36 48 / 0.14); --info-bg: #e4f1ed; --accent: #2f7a6d; --accent-hover: #276a5e; --accent-ink: #24675b; --accent-text: #ffffff; --surface-3: #ffffff;
+  --surface: #ffffff; --border-strong: #cbd0dc; --ok: #157a3b; --bad: #c81e1e; --good-bg: #ecfdf3; --bad-bg: #fef2f2; --code-bg: #f6f7fb;
   color: var(--text);
 }
 .whiteboard-panel.pinned .panel { flex-direction: row; gap: 40px; padding: 0; height: 100%; }
@@ -703,3 +704,75 @@ pre.code.numbered .ln-error { background: var(--bad-bg); outline: 1px solid var(
 
 /* 20.2d: a small label above a setting group. */
 .settings-label { margin: 12px 0 6px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+
+/* M20 20.4b: lesson pages (whiteboard and the card beside the learning table). */
+.lesson-points { margin: 0 0 10px; padding: 0; list-style: none; }
+.lesson-points li { margin: 0 0 4px; display: flex; gap: 8px; }
+.lesson-points li > .bullet { flex: 0 0 auto; color: var(--accent-ink); }
+.lesson-points li > :not(.bullet) { flex: 1; }
+.lesson-points.small { font-size: 0.85rem; }
+.lesson-read.with-image { display: grid; grid-template-columns: 1fr minmax(0, 0.9fr); gap: 18px; align-items: start; }
+.lesson-why { font-size: 0.92em; }
+.lesson-more { margin: 0 0 10px; }
+.lesson-more > button { margin: 0 0 6px; }
+.lesson-pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 10px; }
+.lesson-question { font-weight: 600; margin: 0 0 8px; }
+.lesson-question.small { font-size: 0.9em; }
+.lesson-note { border-left: 3px solid var(--accent); padding-left: 10px; }
+.lesson-goals { margin: 4px 0 8px; }
+.choices { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.choice { text-align: left; border: 1px solid var(--border); background: var(--surface-3, var(--surface)); border-radius: var(--r-md); padding: 8px 10px; cursor: pointer; color: var(--text); }
+.choice.picked { border-color: var(--accent); background: var(--info-bg); box-shadow: inset 3px 0 0 var(--accent); }
+.choice.right { border-color: var(--ok); background: var(--good-bg); }
+.choice.wrong { border-color: var(--bad); background: var(--bad-bg); }
+.choice:disabled { cursor: default; opacity: 1; }
+.sure-row { margin: 0 0 10px; }
+.sure-row button[aria-pressed="true"] { border-color: var(--accent); background: var(--info-bg); }
+.lock-btn { margin: 0 0 10px; }
+.lesson-pop.wide { width: 460px; max-height: 72vh; }
+.code-listing { list-style: none; counter-reset: ln; margin: 0 0 10px; padding: 8px 0; background: var(--code-bg); border-radius: var(--r-sm); font-size: 0.8rem; overflow-x: auto; }
+.code-listing li { counter-increment: ln; display: flex; white-space: pre; }
+.code-listing li::before { content: counter(ln); width: 2.4em; flex: 0 0 auto; padding-right: 8px; text-align: right; color: var(--muted); }
+.code-listing li.has-note { background: var(--info-bg); }
+.code-listing li.focus { box-shadow: inset 3px 0 0 var(--accent); }
+.code-listing button { all: unset; cursor: pointer; flex: 1; }
+.code-listing button:focus-visible { outline: 2px solid var(--accent); }
+.lesson-edit { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: 0.8rem; margin: 0 0 8px; }
+.whiteboard-panel.pinned .choice { font-size: 0.85em; }
+.whiteboard-panel.pinned .lesson-points li { margin-bottom: 6px; }
+.course-pick { flex-wrap: wrap; margin: 0 0 8px; }
+.course-pick button[aria-pressed="true"] { border-color: var(--accent); background: var(--info-bg); font-weight: 600; }
+
+/* M20: the lessons tree (ui/LessonTree.tsx): a course is the root, its lessons branch off it. */
+dialog.lessons-dialog { width: min(720px, calc(100vw - 32px)); }
+.lessons-dialog .settings-body { padding: 14px 18px 18px; overflow-y: auto; }
+.lesson-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.tree-node { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); padding: 10px 12px; cursor: pointer; color: var(--text); font: inherit; }
+.tree-node:hover { border-color: var(--accent); }
+.tree-node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tree-root { background: var(--info-bg); border-color: var(--accent); }
+.tree-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-text); flex: 0 0 auto; }
+.tree-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tree-count, .tree-state { flex: 0 0 auto; color: var(--muted); }
+.tree-branches { list-style: none; margin: 0 0 0 28px; padding: 6px 0 0 0; position: relative; display: flex; flex-direction: column; gap: 8px; }
+/* The trunk: from the course down to the last lesson's middle. */
+.tree-branches::before { content: ""; position: absolute; left: 0; top: 0; bottom: 22px; border-left: 2px solid var(--border-strong); }
+.tree-leaf { position: relative; padding-left: 22px; }
+/* A branch from the trunk to each lesson. */
+.tree-leaf::before { content: ""; position: absolute; left: 0; top: 50%; width: 22px; border-top: 2px solid var(--border-strong); }
+.tree-num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border-strong); font-weight: 700; font-size: 0.85rem; flex: 0 0 auto; background: var(--surface); }
+.tree-leaf.done .tree-num { background: var(--ok); border-color: var(--ok); color: #fff; }
+.tree-leaf.started .tree-num { border-color: var(--accent); color: var(--accent-ink); }
+.tree-leaf.here .tree-node { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.tree-state.done { color: var(--ok); font-weight: 600; }
+.tree-state.started { color: var(--accent-ink); font-weight: 600; }
+@media (max-width: 560px) { .tree-count, .tree-state { display: none; } .tree-branches { margin-left: 14px; } }
+
+/* 20.4e: why is it there? (a click on a part, wire, pin or code line) */
+.explain-card { border: 1px solid var(--accent); background: var(--info-bg); border-radius: var(--r-md); padding: 8px 10px; margin: 0 0 10px; font-size: 0.85rem; }
+.explain-card p { margin: 4px 0 0; }
+.explain-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.explain-head .icon-btn { width: 24px; height: 24px; }
+.explain-hint { margin: 0 0 8px; }
+.code-listing li.marked { background: var(--good-bg); }
+.code-listing li { cursor: default; }

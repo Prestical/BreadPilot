@@ -18,6 +18,8 @@ export interface PartViewProps {
   /** A look to draw instead of the part pack's own (for models whose pack isn't written yet). */
   view?: ViewSpec;
   onHover(ref: string | null, e?: ThreeEvent<PointerEvent>): void;
+  /** A click on the part (the learning table explains it, 20.4e). */
+  onClick?(ref: string): void;
 }
 
 /** Pulses the current item so beginners can spot it. */
@@ -31,13 +33,21 @@ function usePulse(state: ItemState) {
   return ref;
 }
 
-function hoverProps(ref: string, onHover: PartViewProps["onHover"]) {
+function hoverProps(ref: string, onHover: PartViewProps["onHover"], onClick?: PartViewProps["onClick"]) {
   return {
     onPointerMove: (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
       onHover(ref, e);
     },
     onPointerOut: () => onHover(null),
+    ...(onClick
+      ? {
+          onClick: (e: ThreeEvent<MouseEvent>) => {
+            e.stopPropagation();
+            onClick(ref);
+          },
+        }
+      : {}),
   };
 }
 
@@ -45,9 +55,9 @@ function hoverProps(ref: string, onHover: PartViewProps["onHover"]) {
 const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 
 /** Renders a part from its shape data (scene/shapes.ts). */
-export function PartView({ part, state, lit = false, view, onHover }: PartViewProps) {
+export function PartView({ part, state, lit = false, view, onHover, onClick }: PartViewProps) {
   const tree = useMemo(() => (view ? viewShapes(view, part, state, lit) : partShapes(part, state, lit)), [part, state, lit, view]);
-  const hover = useMemo(() => hoverProps(part.ref, onHover), [part.ref, onHover]);
+  const hover = useMemo(() => hoverProps(part.ref, onHover, onClick), [part.ref, onHover, onClick]);
   return <ShapeTree tree={tree} state={state} hover={hover} />;
 }
 

@@ -1,10 +1,13 @@
 import { create } from "zustand";
-import type { PowerMode, Wire } from "@breadpilot/circuit-core";
+import type { PowerMode } from "@breadpilot/circuit-core";
 import type { HoverInfo } from "./scene/Workbench";
 import type { LearnView } from "./scene/room/layout";
 import type { Target } from "./scene/targets";
-import { CHAPTERS } from "./tutorial/chapters";
-import { checkClick, checkWire, type Feedback } from "./tutorial/engine";
+import { COURSES } from "./lessons/course";
+import { progressKey, readProgress, type Answer, type Progress } from "./tutorial/player";
+import * as player from "./tutorial/playerState";
+import type { TutorialState } from "./tutorial/playerState";
+import type { ExplainTarget } from "./tutorial/explain";
 import { examplePower, loadProject } from "./demos";
 import * as api from "./projects/api";
 import type { SettingsTab } from "./ui/settingsTabs";
@@ -37,16 +40,7 @@ export interface AgentState {
   listState: "loading" | "ok" | "error";
 }
 
-export interface TutorialState {
-  chapter: number;
-  step: number;
-  feedback: Feedback | null;
-  passed: boolean;
-  pending: Target | null;
-  attempt: { wire: Wire; dsl: string; ok: boolean; blocked: boolean } | null;
-  completed: string[];
-  finished: boolean;
-}
+export type { TutorialState };
 
 interface AppState {
   mode: Mode;
@@ -71,6 +65,8 @@ interface AppState {
   settingsTab: SettingsTab;
   /** M11: the "Supported parts" list. */
   partsOpen: boolean;
+  /** M20: the lessons tree (courses and their lessons). */
+  lessonsOpen: boolean;
   /** The first-run setup (shown until it's finished or skipped). */
   setupOpen: boolean;
   /** The guided tour of the app (starts once after the setup; Settings can replay it). */
@@ -100,6 +96,7 @@ interface AppState {
   setSettingsOpen(open: boolean, tab?: SettingsTab): void;
   setSettingsTab(tab: SettingsTab): void;
   setPartsOpen(open: boolean): void;
+  setLessonsOpen(open: boolean): void;
   setSetupOpen(open: boolean): void;
   setTourOpen(open: boolean): void;
   setDraft(text: string): void;
@@ -129,13 +126,25 @@ interface AppState {
   /** M11: opens an exported project file as a new project. */
   importProjectFile(file: File): Promise<void>;
   newProject(): void;
-  tutGo(chapter: number): void;
+  /** Lessons (M20 20.4b): a page of the current lesson. */
+  tutGo(page: number): void;
+  /** Another lesson of the course (its start screen). */
+  tutLesson(lesson: number): void;
+  /** Another course (its saved progress). */
+  tutCourse(course: number): void;
+  /** From the lessons tree: that course's lesson, at its start screen, in Learn. */
+  openLesson(course: number, lesson: number): void;
+  /** Leaves the start screen, at `fromPage` to continue where the learner left off. */
+  tutStart(fromPage?: number): void;
   tutNext(): void;
   tutBack(): void;
   tutTarget(t: Target): void;
+  /** A choice on a question page (lock it with `locked: true`). */
+  tutAnswer(a: Partial<Answer>): void;
+  /** 20.4e: explain a part, wire, pin or code line (null closes it; the same one again toggles). */
+  tutExplain(e: ExplainTarget | null): void;
 }
 
-const STORAGE_KEY = "breadpilot.tutorial.completed";
 const PROJECT_KEY = "breadpilot.project";
 const POWER_KEY = "breadpilot.power";
 const AI_KEY = "breadpilot.ai";
@@ -203,26 +212,50 @@ export function viewedVersion(p: ApiProject, n: number | null) {
 
 let stopWatching: (() => void) | null = null;
 
-function loadCompleted(): string[] {
+const COURSE_KEY = "breadpilot.lessons.course";
+
+/** The course the learner had open (by id), else the first. */
+function lastCourse(): number {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
+    const id = localStorage.getItem(COURSE_KEY);
+    const i = COURSES.findIndex((c) => c.course.id === id);
+    return i >= 0 ? i : 0;
   } catch {
-    return [];
+    return 0;
   }
 }
 
-function saveCompleted(ids: string[]) {
+/** A course's saved progress (per course id + version, on this computer only). */
+export function courseProgress(course: number): Progress {
+  let raw: string | null = null;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+    raw = localStorage.getItem(progressKey(COURSES[course]!));
+  } catch {
+    /* private mode: start fresh */
+  }
+  return readProgress(raw, COURSES[course]!);
+}
+
+/** Lesson progress, saved on this computer only (per course id + version). */
+function loadTut(course = lastCourse()): TutorialState {
+  return player.initialTut(course, courseProgress(course));
+}
+
+function saveTut(t: TutorialState) {
+  try {
+    localStorage.setItem(progressKey(COURSES[t.course]!), JSON.stringify(player.progressOf(t)));
+    localStorage.setItem(COURSE_KEY, COURSES[t.course]!.course.id);
   } catch {
     /* private mode: progress just isn't remembered */
   }
 }
 
-const freshStep = { feedback: null, passed: false, pending: null, attempt: null } as const;
-
 export const useApp = create<AppState>((set, get) => {
+  const setTut = (tut: TutorialState) => {
+    if (tut === get().tut) return;
+    set({ tut });
+    saveTut(tut);
+  };
   const patchAgent = (patch: Partial<AgentState>) => set((s) => ({ agent: { ...s.agent, ...patch } }));
 
   /** Shows a project; when it's running, follows its events stream until it's done. */
@@ -295,6 +328,7 @@ export const useApp = create<AppState>((set, get) => {
   settingsOpen: false,
   settingsTab: "local",
   partsOpen: false,
+  lessonsOpen: false,
   setupOpen: false,
   tourOpen: false,
   draft: "",
@@ -302,7 +336,7 @@ export const useApp = create<AppState>((set, get) => {
   ai: loadAi(),
   aiOptions: null,
   agent: { project: null, events: [], busy: false, startedAt: null, error: null, list: [], listState: "loading" },
-  tut: { chapter: 0, step: 0, ...freshStep, completed: loadCompleted(), finished: false },
+  tut: loadTut(),
 
   setMode: (mode) => set({ mode, hover: null }),
   setLearnView: (learnView) => set({ learnView, hover: null }),
@@ -328,6 +362,7 @@ export const useApp = create<AppState>((set, get) => {
   setSettingsOpen: (settingsOpen, tab) => set({ settingsOpen, sidebarOpen: false, ...(tab ? { settingsTab: tab } : {}) }),
   setSettingsTab: (settingsTab) => set({ settingsTab }),
   setPartsOpen: (partsOpen) => set({ partsOpen, sidebarOpen: false }),
+  setLessonsOpen: (lessonsOpen) => set({ lessonsOpen, sidebarOpen: false }),
   setSetupOpen: (setupOpen) => set({ setupOpen }),
   // The tour points at the build screen's parts, so it starts there with the sidebar visible.
   setTourOpen: (tourOpen) => set(tourOpen ? { tourOpen, mode: "build", settingsOpen: false, codeOpen: false } : { tourOpen }),
@@ -481,40 +516,19 @@ export const useApp = create<AppState>((set, get) => {
     set((s) => ({ mode: "build", sidebarOpen: false, source: { kind: "agent", id: "" }, stepIndex: 0, agent: { ...s.agent, project: null, busy: false, events: [], startedAt: null, error: null } }));
   },
 
-  tutGo: (chapter) => set((s) => ({ tut: { ...s.tut, chapter, step: 0, ...freshStep, finished: false } })),
-  tutBack: () =>
-    set((s) => {
-      const { chapter, step } = s.tut;
-      if (step > 0) return { tut: { ...s.tut, step: step - 1, ...freshStep } };
-      if (chapter > 0) return { tut: { ...s.tut, chapter: chapter - 1, step: CHAPTERS[chapter - 1]!.steps.length - 1, ...freshStep } };
-      return {};
-    }),
-  tutNext: () =>
-    set((s) => {
-      const t = s.tut;
-      const ch = CHAPTERS[t.chapter]!;
-      const expect = ch.steps[t.step]!.expect;
-      if (expect.type !== "next" && !t.passed) return {};
-      if (t.step + 1 < ch.steps.length) return { tut: { ...t, step: t.step + 1, ...freshStep } };
-      const completed = t.completed.includes(ch.id) ? t.completed : [...t.completed, ch.id];
-      saveCompleted(completed);
-      if (t.chapter + 1 < CHAPTERS.length) return { tut: { ...t, chapter: t.chapter + 1, step: 0, ...freshStep, completed } };
-      return { tut: { ...t, ...freshStep, completed, finished: true } };
-    }),
-  tutTarget: (target) =>
-    set((s) => {
-      const t = s.tut;
-      const ch = CHAPTERS[t.chapter]!;
-      const expect = ch.steps[t.step]!.expect;
-      if (t.passed || expect.type === "next") return {};
-      if (expect.type === "click") {
-        const feedback = checkClick(expect, target);
-        return { tut: { ...t, feedback, passed: feedback.ok } };
-      }
-      if (!t.pending) return { tut: { ...t, pending: target, attempt: null, feedback: { ok: false, message: "Good. Now click where the other end of the wire goes." } } };
-      const r = checkWire(ch, expect, t.pending, target);
-      const blocked = !!expect.mustFail || !r.ok;
-      return { tut: { ...t, pending: null, feedback: r, passed: r.ok, attempt: { wire: r.wire, dsl: r.dsl, ok: r.ok, blocked } } };
-    }),
+  tutGo: (page) => setTut(player.goPage(get().tut, page)),
+  tutLesson: (lesson) => setTut(player.goLesson(get().tut, lesson)),
+  tutCourse: (course) => setTut(loadTut(course)),
+  openLesson: (course, lesson) => {
+    const t = course === get().tut.course ? get().tut : loadTut(course);
+    setTut(player.goLesson(t, lesson));
+    set({ mode: "learn", lessonsOpen: false, sidebarOpen: false, hover: null });
+  },
+  tutStart: (fromPage) => setTut(player.start(get().tut, fromPage)),
+  tutNext: () => setTut(player.next(COURSES[get().tut.course]!, get().tut)),
+  tutBack: () => setTut(player.back(COURSES[get().tut.course]!, get().tut)),
+  tutTarget: (target) => setTut(player.target(COURSES[get().tut.course]!, get().tut, target)),
+  tutAnswer: (a) => setTut(player.answer(COURSES[get().tut.course]!, get().tut, a)),
+  tutExplain: (e) => setTut(player.explainAt(get().tut, e)),
   };
 });
