@@ -10,12 +10,12 @@ export interface TourStep {
 
 /** Short on purpose: one idea per stop. */
 export const TOUR: TourStep[] = [
-  { target: "mode", title: "Learn and Build", text: "Learn has lessons at the whiteboard and a table to practise on. Build is where the AI makes your own project. The camera turns between them." },
+  { target: "mode", title: "Three modes", text: "Learn: lessons at the whiteboard. Playground: build circuits by hand on the table. Build: the AI makes your own project." },
   { target: "stage", title: "Your workbench", text: "Your circuit is built here on a 3D breadboard. Drag to turn it, scroll to zoom, hover a hole to see what it's connected to." },
   { target: "prompt", title: "Describe your idea", text: "Type a project in plain words, like “an LED that blinks when I press a button”, and press Enter. BreadPilot plans it, checks the wiring and writes the code." },
   { target: "model", title: "Pick the AI", text: "Local AI is free and private; OpenAI is stronger at code. The dot shows if it's ready: green is ready, yellow needs a look." },
   { target: "power", title: "Power wiring", text: "Power the parts through the breadboard's side rails, or with wires straight from the board." },
-  { target: "view", title: "Pin labels", text: "Show or hide the pin names. “Reset view” next to it brings the camera back." },
+  { target: "view", title: "Reset view", text: "Brings the camera back to the whole board. The pin names are always printed on the board." },
   { target: "examples", title: "Examples", text: "Finished projects with parts that still need testing on a real board. Build one step by step, no AI needed, then tell us how it went." },
   { target: "tutorial", title: "Lessons", text: "Every course and its lessons in one tree. Pick any lesson to start it." },
   { target: "new", title: "Your projects", text: "Start a new idea here. Every project is saved and listed below." },

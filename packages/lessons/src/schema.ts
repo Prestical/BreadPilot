@@ -140,12 +140,11 @@ function expectation(v: unknown, path: string): Expectation {
 }
 
 function tourStep(v: unknown, path: string): TourStep {
-  const o = obj(v, path, ["text", "focus?", "highlight?", "labels?", "showWires?", "expect"]);
+  const o = obj(v, path, ["text", "focus?", "highlight?", "showWires?", "expect"]);
   return clean({
     text: text(o.text, `${path}.text`),
     focus: opt(o, "focus", (x, p) => texts(x, p), path),
     highlight: opt(o, "highlight", (x, p) => texts(x, p), path),
-    labels: opt(o, "labels", bool, path),
     showWires: opt(o, "showWires", bool, path),
     expect: expectation(o.expect, `${path}.expect`),
   });

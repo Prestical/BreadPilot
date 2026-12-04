@@ -17,7 +17,7 @@ const HIGHLIGHTABLE = /^(\d{1,2}[a-j]|R[LR][+-]:\d{1,2}|pin:\d{1,2})$/;
  * builder; any other page with a circuit, the finished circuit; else the bare board and Pico.
  * Holes and pins in a page's `show` glow.
  */
-export function tutorialScene(t: TutorialState, userLabels: boolean): { model: SceneModel; resolved: ReturnType<typeof resolveBuild>["resolved"] } {
+export function tutorialScene(t: TutorialState): { model: SceneModel; resolved: ReturnType<typeof resolveBuild>["resolved"] } {
   const lm = COURSES[t.course]!.lessons[t.lesson]!;
   const page = t.intro ? undefined : lm.lesson.pages[t.page];
   const show = (page?.show ?? []).filter((k) => HIGHLIGHTABLE.test(k));
@@ -51,7 +51,7 @@ export function tutorialScene(t: TutorialState, userLabels: boolean): { model: S
     const focus = (step.focus ?? []).map(keyPos).filter((p): p is Vec3 => !!p);
 
     return {
-      model: { pico: "done", parts: (resolved?.parts ?? []).map((part) => ({ part, state: "done" as const })), wires, highlights, focus: focus.length ? focus : null, showLabels: userLabels || !!step.labels },
+      model: { pico: "done", parts: (resolved?.parts ?? []).map((part) => ({ part, state: "done" as const })), wires, highlights, focus: focus.length ? focus : null },
       resolved,
     };
   }
@@ -59,10 +59,10 @@ export function tutorialScene(t: TutorialState, userLabels: boolean): { model: S
   const name = page ? circuitOf(lm, page) : undefined;
   const build: Build | undefined = name ? lm.builds[name] : undefined;
   const { resolved } = resolveBuild(build ?? chapterBuild({ id: "empty", title: "", summary: "", steps: [] }));
-  if (!resolved) return { model: { pico: "done", parts: [], wires: [], highlights: show, focus: null, showLabels: userLabels }, resolved };
+  if (!resolved) return { model: { pico: "done", parts: [], wires: [], highlights: show, focus: null }, resolved };
   const steps = build ? stepsOf(build) : [];
   // A build page walks through its steps; other pages show the finished circuit (every step done).
   const current = page?.kind === "build" ? t.step : steps.length;
-  const model = buildScene(resolved, build?.wires ?? [], steps, current, userLabels);
+  const model = buildScene(resolved, build?.wires ?? [], steps, current);
   return { model: { ...model, highlights: [...model.highlights, ...show] }, resolved };
 }

@@ -3,12 +3,14 @@
 // idea. Plain functions, so they are tested without a browser.
 
 import { PACKS, type Build } from "@breadpilot/circuit-core";
-import type { ElectricalModel, InputSlot } from "@breadpilot/sim/browser";
+import type { ElectricalModel, InputSlot } from "@breadpilot/sim/model";
 
 export type ControlKind = "hold" | "toggle" | "side" | "slider";
 
 export interface TryControl {
   ref: string;
+  /** The part's pack id ("button-6mm", "slide-switch"). */
+  type?: string;
   /** The part, as the packs name it: "Push button (6 mm, 4 legs)". */
   part: string;
   /** What the control changes, in plain words: "Press", "Tilted", "Knob", "Temperature". */

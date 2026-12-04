@@ -84,7 +84,6 @@ export interface TourStep {
   /** Target keys the camera frames. */
   focus?: string[];
   highlight?: string[];
-  labels?: boolean;
   /** Reveal the circuit's wires from this step on. */
   showWires?: boolean;
   expect: Expectation;

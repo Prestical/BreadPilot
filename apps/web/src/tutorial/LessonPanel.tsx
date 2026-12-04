@@ -115,7 +115,7 @@ export function LessonPanel({ compact = false }: { compact?: boolean }) {
   // ----- A page -----
   const p = page!;
   const steps = stepCount(lm, p);
-  const open = canAdvance(lm, tut.page, tut.step, tut.passed, tut.answers);
+  const open = canAdvance(lm, tut.page, tut.step, tut.passed, tut.answers, tut.turns);
   const isLast = tut.page === lesson.pages.length - 1 && tut.step === steps - 1;
   const tourStep = p.kind === "tour" ? p.steps[tut.step]! : undefined;
 
@@ -151,7 +151,8 @@ export function LessonPanel({ compact = false }: { compact?: boolean }) {
       </p>
       <PageBody c={{ course, lm, page: tut.page, step: tut.step, compact }} tour={tour} />
       <ExplainCard course={course} />
-      {!tut.explain && compact && <p className="explain-hint small muted">Click a part, a wire or a Pico pin to see why it's there.</p>}
+      {/* On a your-turn page a click on the table builds, it doesn't explain. */}
+      {!tut.explain && compact && p.kind !== "yourTurn" && <p className="explain-hint small muted">Click a part, a wire or a Pico pin to see why it's there.</p>}
       <div className="row">
         <button type="button" onClick={tutBack}>
           ← Back

@@ -42,11 +42,14 @@ export interface Material {
 }
 
 export type ShapeNode =
-  | { node: "mesh"; geometry: Geometry; material: Material; position?: Vec3; rotation?: Vec3; pulse?: boolean; noRaycast?: boolean }
+  /** `screen`: a display's glass, where a running program's picture is shown (PartView `pixels`, 20.6a). */
+  | { node: "mesh"; geometry: Geometry; material: Material; position?: Vec3; rotation?: Vec3; pulse?: boolean; noRaycast?: boolean; screen?: boolean }
   | { node: "rod"; from: Vec3; to: Vec3; opacity: number }
   /** A bent metal lead: a round wire through `points`, its corners rounded with radius `bend`. */
   | { node: "lead"; points: Vec3[]; radius: number; bend: number; opacity: number; color?: string }
   | { node: "light"; color: string; intensity: number; distance: number }
+  /** A soft halo of light around a lit LED (20.6a): `level` 0-1 (0 = not shown), `size` in mm. */
+  | { node: "glow"; color: string; level: number; size: number; position?: Vec3; tint?: boolean }
   | { node: "group"; position?: Vec3; rotation?: Vec3; hover?: boolean; children: ShapeNode[] };
 
 const BAND_HEX: Record<string, string> = {
@@ -67,13 +70,16 @@ export const TIN = "#c3c8cf";
 
 type Spec<S extends ViewSpec["shape"]> = Extract<ViewSpec, { shape: S }>;
 
-/** The 3D nodes for one part in one state, from its pack's view.json; `lit` lights an LED. */
-export function partShapes(part: ResolvedPart, state: ItemState, lit = false): ShapeNode {
+/**
+ * The 3D nodes for one part in one state, from its pack's view.json. `lit` lights an LED: true, or a
+ * level 0-1 (its simulated brightness while a program runs, 20.6a).
+ */
+export function partShapes(part: ResolvedPart, state: ItemState, lit: boolean | number = false): ShapeNode {
   return viewShapes(packOfPart(part.def)?.view, part, state, lit);
 }
 
 /** The same for a given look (also used for models whose pack isn't written yet). */
-export function viewShapes(view: ViewSpec | undefined, part: ResolvedPart, state: ItemState, lit = false): ShapeNode {
+export function viewShapes(view: ViewSpec | undefined, part: ResolvedPart, state: ItemState, lit: boolean | number = false): ShapeNode {
   switch (view?.shape) {
     case "led-dome":
       return led(part, state, lit, view);
@@ -113,7 +119,8 @@ export function viewShapes(view: ViewSpec | undefined, part: ResolvedPart, state
  * turned shape, and inside the clear epoxy the two metal pieces of a real LED: the big anvil with
  * the chip's cup on the cathode leg and the thin post on the anode leg.
  */
-function led(part: ResolvedPart, state: ItemState, lit: boolean, v: Spec<"led-dome">): ShapeNode {
+function led(part: ResolvedPart, state: ItemState, lit: boolean | number, v: Spec<"led-dome">): ShapeNode {
+  const level = lit === true ? 1 : lit === false ? 0 : Math.max(0, Math.min(1, lit));
   const legs = legsOf(part);
   const anode = legs[v.legs[0]]!;
   const cathode = legs[v.legs[1]]!;
@@ -142,12 +149,19 @@ function led(part: ResolvedPart, state: ItemState, lit: boolean, v: Spec<"led-do
           // flange (rim)
           { node: "mesh", position: [0, 0.5, 0], geometry: { type: "cylinder", args: [2.95, 2.95, 1, 32] }, material: { kind: "standard", color, ...epoxy } },
           // body and dome
-          { node: "mesh", position: [0, 1, 0], geometry: { type: "lathe", args: [32], points: dome }, pulse: true, material: { kind: "standard", color, emissive: lit ? color : "#ffffff", emissiveIntensity: lit ? 2 : 0, ...epoxy } },
+          // A lit dome glows by itself (emissive only: a light added while running would rebuild every
+          // shader) and doesn't pulse (the pulse sets the glow every frame).
+          { node: "mesh", position: [0, 1, 0], geometry: { type: "lathe", args: [32], points: dome }, pulse: level === 0, material: { kind: "standard", color, emissive: level > 0 ? color : "#ffffff", emissiveIntensity: 1.05 * level, ...epoxy } },
           // inside: anvil with the chip's cup (cathode side, local +z) and the post (anode side)
           { node: "mesh", position: [0, 2.6, 0.75], noRaycast: true, geometry: { type: "box", args: [0.5, 3.2, 1.7] }, material: frame },
           { node: "mesh", position: [0, 4.3, 0.35], noRaycast: true, geometry: { type: "cylinder", args: [0.95, 0.6, 0.6, 16] }, material: frame },
           { node: "mesh", position: [0, 2.5, -1], noRaycast: true, geometry: { type: "box", args: [0.5, 3, 0.6] }, material: frame },
-          ...(lit ? [{ node: "light", color, intensity: 40, distance: 30 } as ShapeNode] : []),
+          // Shines when lit, so on and off are plain to see (always there, hidden at 0: no new shader mid-run).
+          // A wide halo and a bright core: a lit LED reads as light from across the table. The halo
+          // tints what's around it in the LED's colour (added light would wash red out to pink on
+          // the light breadboard); only the small core adds light.
+          { node: "glow", color, level, size: 38, position: [0, 5.5, 0], tint: true },
+          { node: "glow", color, level, size: 13, position: [0, 5.5, 0] },
         ],
         { rotation: [0, turnTo(anode, cathode), 0], hover: true },
       ),
@@ -330,6 +344,7 @@ function headerModule(part: ResolvedPart, state: ItemState, v: Spec<"header-modu
                   position: [-2, 1.45, 0],
                   rotation: [-Math.PI / 2, 0, Math.PI / 2],
                   noRaycast: true,
+                  screen: true,
                   geometry: { type: "plane", args: [OLED.glassZ - 3, OLED.glassX - 4] },
                   material: { kind: "basic", map: { text: v.screen.text, bg: v.screen.bg, fg: v.screen.fg, width: 384, height: 64 }, transparent: true, opacity },
                 } as ShapeNode,

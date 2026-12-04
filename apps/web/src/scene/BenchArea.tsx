@@ -1,7 +1,11 @@
 // M20 20.1: one table with its board, in its area of the room (scene/room/layout.ts). The build
 // table and the learning table are each one of these; the contents are drawn in the area's own
 // coordinates (the builder's old ones), the group puts them in the room.
-import type { ThreeEvent } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { isPhysical, useRun } from "../run/runStore";
+import type { TryControl } from "../steps/tryControls";
+import { PartInput } from "./PartInput";
 import type { Resolved } from "@breadpilot/circuit-core";
 import { Breadboard } from "./Breadboard";
 import { BOARD } from "./coords";
@@ -48,6 +52,20 @@ export function BenchArea({ area, model, active, shown, rig, onHoverTarget, onHo
   const hoverT = active ? onHoverTarget : ignoreTarget;
   const hoverP = active ? onHoverPart : ignoreTarget;
   const click = active ? onTarget : ignoreTarget;
+  // 20.6a: a program running on this table (Try it) lights its LEDs and fills its screens.
+  const live = useRun((s) => (s.run?.area === area ? s.run.live : null));
+  // Only what the 3D inputs need (the run object itself changes with every batch of events).
+  const controls = useRun((s) => (s.run?.area === area && s.run.running ? s.run.controls : null));
+  const values = useRun((s) => (s.run?.area === area ? s.run.values : null));
+  const inputs = useMemo(() => {
+    const m = new Map<string, { control: TryControl; index: number; value: number }>();
+    controls?.forEach((c, i) => {
+      if (isPhysical(c) && !m.has(c.ref)) m.set(c.ref, { control: c, index: i, value: values?.[i] ?? c.value });
+    });
+    return m;
+  }, [controls, values]);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => invalidate(), [live, invalidate]);
   return (
     <group position={offset} rotation={[0, rotY, 0]}>
       {/* Lights stay visible whatever the area does (a hidden light changes the light count: shaders rebuilt). */}
@@ -63,10 +81,29 @@ export function BenchArea({ area, model, active, shown, rig, onHoverTarget, onHo
       <SoftShadow position={SHADOW_POS} size={SHADOW_SIZE} box opacity={0.55} />
 
       <Breadboard highlights={model.highlights} onHover={hoverT} onClick={click} />
-      {model.pico !== "hidden" && <Pico showLabels={model.showLabels} highlights={model.highlights} ghost={model.pico === "ghost"} onHover={hoverT} onClick={click} />}
-      {model.parts.map((p) => (
-        <PartView key={p.key ?? p.part.ref} part={p.part} state={p.state} lit={p.lit ?? false} onHover={hoverP} {...(active && onPart ? { onClick: onPart } : {})} />
-      ))}
+      {model.pico !== "hidden" && <Pico highlights={model.highlights} ghost={model.pico === "ghost"} onHover={hoverT} onClick={click} led={live?.leds.PICO_LED ?? 0} />}
+      {model.parts.map((p) => {
+        // While a program runs here, a button, switch or knob is used on the part itself.
+        const input = inputs.get(p.part.ref);
+        const view = (
+          <PartView
+            key={p.key ?? p.part.ref}
+            part={p.part}
+            state={p.state}
+            lit={live?.leds[p.part.ref] ?? p.lit ?? false}
+            {...(live?.screens[p.part.ref] ? { pixels: live.screens[p.part.ref] } : {})}
+            onHover={hoverP}
+            {...(active && onPart && !input ? { onClick: onPart } : {})}
+          />
+        );
+        return input && active ? (
+          <PartInput key={p.key ?? p.part.ref} control={input.control} index={input.index} value={input.value}>
+            {view}
+          </PartInput>
+        ) : (
+          view
+        );
+      })}
       {model.wires.map((w) => (
         <Jumper key={w.id} from={w.from} to={w.to} color={w.color} state={w.state} lift={w.lift} {...(active && onWire && /^w\d+$/.test(w.id) ? { onClick: () => onWire(Number(w.id.slice(1))) } : {})} />
       ))}

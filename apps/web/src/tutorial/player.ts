@@ -5,6 +5,7 @@ import type { Page, PageKind, TourPage } from "@breadpilot/lessons";
 import type { LearnView } from "../scene/room/layout";
 import type { CourseModel, LessonModel } from "../lessons/course";
 import type { Chapter } from "./chapters";
+import type { TurnState } from "./turn";
 
 /** What the learner chose on a question page. */
 export interface Answer {
@@ -18,7 +19,7 @@ export interface Answer {
 }
 
 /** Page kinds this version plays; the rest show "needs a newer BreadPilot" and can be skipped. */
-export const PLAYABLE: ReadonlySet<PageKind> = new Set(["tour", "read", "meet", "predict", "build", "run", "explain", "code", "real"]);
+export const PLAYABLE: ReadonlySet<PageKind> = new Set(["tour", "read", "meet", "predict", "build", "run", "explain", "code", "real", "yourTurn"]);
 
 /** A lesson's number: from its id when it starts with one ("00-breadboard" is Lesson 0), else its place. */
 export function lessonNumber(lm: LessonModel, index: number): number {
@@ -72,11 +73,12 @@ export function revealsLater(lm: LessonModel, page: number): boolean {
   return p.kind === "predict" && !!p.id && lm.lesson.pages.some((q) => q.kind === "explain" && q.predict === p.id);
 }
 
-/** Next is open: a tour task done, a question answered; reading and building pages always. */
-export function canAdvance(lm: LessonModel, page: number, step: number, passed: boolean, answers: Record<string, Answer>): boolean {
+/** Next is open: a tour task done, a question answered, a your-turn circuit checked; reading and building pages always. */
+export function canAdvance(lm: LessonModel, page: number, step: number, passed: boolean, answers: Record<string, Answer>, turns: Record<string, TurnState> = {}): boolean {
   const p = lm.lesson.pages[page];
   if (!p) return false;
   if (p.kind === "tour") return p.steps[step]?.expect.type === "next" || passed;
+  if (p.kind === "yourTurn") return !!turns[answerKey(lm, page)]?.passed;
   if (questionOf(p) && PLAYABLE.has(p.kind)) return !!answers[answerKey(lm, page)]?.locked;
   return true;
 }
@@ -112,6 +114,8 @@ export interface Progress {
   /** Answer keys ("<lesson>/<page key>") of pages finished. */
   completed: string[];
   answers: Record<string, Answer>;
+  /** Your-turn pages: hints shown and whether the circuit passed (20.6e; missing in older saves). */
+  turns?: Record<string, TurnState>;
   /** Where the learner was. */
   lesson: number;
   page: number;
@@ -120,7 +124,7 @@ export interface Progress {
 export const progressKey = (c: CourseModel) => `breadpilot.lessons.${c.course.id}@${c.course.version}`;
 
 export function emptyProgress(): Progress {
-  return { completed: [], answers: {}, lesson: 0, page: 0 };
+  return { completed: [], answers: {}, turns: {}, lesson: 0, page: 0 };
 }
 
 /** Reads a saved progress; anything odd gives an empty one (it's only a convenience). */
@@ -131,6 +135,7 @@ export function readProgress(raw: string | null, c: CourseModel): Progress {
       const v = JSON.parse(raw) as Partial<Progress>;
       if (Array.isArray(v.completed)) p.completed = v.completed.filter((x): x is string => typeof x === "string");
       if (v.answers && typeof v.answers === "object") p.answers = v.answers as Record<string, Answer>;
+      if (v.turns && typeof v.turns === "object") p.turns = v.turns as Record<string, TurnState>;
       if (typeof v.lesson === "number" && c.lessons[v.lesson]) p.lesson = v.lesson;
       if (typeof v.page === "number" && v.page >= 0 && v.page < c.lessons[p.lesson]!.lesson.pages.length) p.page = v.page;
     }

@@ -9,6 +9,8 @@ import { checkClick, checkWire, type Feedback } from "./engine";
 import { chapterBuild } from "./engine";
 import type { ExplainTarget } from "./explain";
 import { answerKey, canAdvance, circuitOf, stepCount, tourChapter, type Answer, type Progress } from "./player";
+import { checkTurn, moreHint, NEW_TURN, toggleAnswer, type TurnState } from "./turn";
+import type { Build } from "@breadpilot/circuit-core";
 
 export interface TutorialState {
   course: number;
@@ -28,15 +30,17 @@ export interface TutorialState {
   /** Answer keys of finished pages. */
   completed: string[];
   answers: Record<string, Answer>;
+  /** Your-turn pages (20.6e). */
+  turns: Record<string, TurnState>;
 }
 
 export const freshStep = { feedback: null, passed: false, pending: null, attempt: null, explain: null } as const;
 
 export function initialTut(course: number, p: Progress): TutorialState {
-  return { course, lesson: p.lesson, page: p.page, step: 0, intro: true, finished: false, ...freshStep, completed: p.completed, answers: p.answers };
+  return { course, lesson: p.lesson, page: p.page, step: 0, intro: true, finished: false, ...freshStep, completed: p.completed, answers: p.answers, turns: p.turns ?? {} };
 }
 
-export const progressOf = (t: TutorialState): Progress => ({ completed: t.completed, answers: t.answers, lesson: t.lesson, page: t.page });
+export const progressOf = (t: TutorialState): Progress => ({ completed: t.completed, answers: t.answers, turns: t.turns, lesson: t.lesson, page: t.page });
 
 const lm = (c: CourseModel, t: TutorialState): LessonModel => c.lessons[t.lesson]!;
 
@@ -57,7 +61,7 @@ export function next(c: CourseModel, t: TutorialState): TutorialState {
   const l = lm(c, t);
   if (t.intro) return start(t);
   if (t.finished) return t;
-  if (!canAdvance(l, t.page, t.step, t.passed, t.answers)) return t;
+  if (!canAdvance(l, t.page, t.step, t.passed, t.answers, t.turns)) return t;
   if (t.step + 1 < stepCount(l, l.lesson.pages[t.page]!)) return { ...t, step: t.step + 1, ...freshStep };
   const key = answerKey(l, t.page);
   const completed = t.completed.includes(key) ? t.completed : [...t.completed, key];
@@ -126,3 +130,30 @@ export function target(c: CourseModel, t: TutorialState, tg: Target): TutorialSt
   const blocked = !!expect.mustFail || !r.ok;
   return { ...t, pending: null, feedback: r, passed: r.ok, attempt: { wire: r.wire, dsl: r.dsl, ok: r.ok, blocked } };
 }
+
+// ---------- Your turn (20.6e) ----------
+
+/** The current page's your-turn state (a fresh one before the first hint or check). */
+export function turnOf(c: CourseModel, t: TutorialState): TurnState {
+  return t.turns[answerKey(lm(c, t), t.page)] ?? NEW_TURN;
+}
+
+function withTurn(c: CourseModel, t: TutorialState, f: (x: TurnState, hintCount: number) => TurnState): TutorialState {
+  const l = lm(c, t);
+  const page = l.lesson.pages[t.page];
+  if (t.intro || t.finished || page?.kind !== "yourTurn") return t;
+  const key = answerKey(l, t.page);
+  return { ...t, turns: { ...t.turns, [key]: f(t.turns[key] ?? NEW_TURN, page.hints.length) } };
+}
+
+/** "Check my circuit": the page's checks on the learner's build. A pass stays passed. */
+export function turnCheck(c: CourseModel, t: TutorialState, build: Build): TutorialState {
+  const l = lm(c, t);
+  const page = l.lesson.pages[t.page];
+  if (page?.kind !== "yourTurn") return t;
+  const result = checkTurn(build, page.checks, l.builds);
+  return withTurn(c, t, (x) => ({ ...x, result, passed: x.passed || result.passed }));
+}
+
+export const turnHint = (c: CourseModel, t: TutorialState) => withTurn(c, t, moreHint);
+export const turnAnswer = (c: CourseModel, t: TutorialState) => withTurn(c, t, toggleAnswer);

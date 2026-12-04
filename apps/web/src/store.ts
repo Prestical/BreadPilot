@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { PowerMode } from "@breadpilot/circuit-core";
+import type { Build, PowerMode } from "@breadpilot/circuit-core";
 import type { HoverInfo } from "./scene/Workbench";
 import type { LearnView } from "./scene/room/layout";
 import type { Target } from "./scene/targets";
@@ -19,10 +19,13 @@ import { projectView, type BuildView } from "./projects/view";
 import { editKey, loadEdit } from "./steps/codeEdits";
 
 /**
- * Which area of the room the camera is in (M20 20.1): Learn (the whiteboard and the learning table,
- * where the app always opens) or Build (the AI builder's table). Playground comes with 20.6.
+ * What the learner is doing (M20 20.1, 20.6c): Learn (lessons at the whiteboard and the learning
+ * table, where the app always opens), Playground (building by hand at the learning table) or Build
+ * (the AI builder's table).
  */
-export type Mode = "learn" | "build";
+export type Mode = "learn" | "playground" | "build";
+/** The table of the room a mode is at: the Playground shares the learning table. */
+export const areaOf = (mode: Mode): "learn" | "build" => (mode === "build" ? "build" : "learn");
 /** What the Build tab shows: a built-in example or a project made by the agent. */
 export type Source = { kind: "demo"; id: string } | { kind: "agent"; id: string };
 
@@ -46,7 +49,6 @@ interface AppState {
   mode: Mode;
   /** In Learn: looking at the whiteboard or at the learning table. */
   learnView: LearnView;
-  showLabels: boolean;
   resetSignal: number;
   hover: HoverInfo | null;
   source: Source;
@@ -84,7 +86,6 @@ interface AppState {
 
   setMode(mode: Mode): void;
   setLearnView(view: LearnView): void;
-  toggleLabels(): void;
   resetCamera(): void;
   setHover(h: HoverInfo | null): void;
   openDemo(id: string): void;
@@ -137,6 +138,10 @@ interface AppState {
   /** Leaves the start screen, at `fromPage` to continue where the learner left off. */
   tutStart(fromPage?: number): void;
   tutNext(): void;
+  /** "Your turn" pages (20.6e): check the learner's circuit, show the next hint, lay the answer on the table. */
+  tutTurnCheck(build: Build): void;
+  tutTurnHint(): void;
+  tutTurnAnswer(): void;
   tutBack(): void;
   tutTarget(t: Target): void;
   /** A choice on a question page (lock it with `locked: true`). */
@@ -314,8 +319,6 @@ export const useApp = create<AppState>((set, get) => {
   // Always opens in Learn (user, 27/11/2026); a remembered project still loads on the build table.
   mode: "learn",
   learnView: "board",
-  // Pin labels on from the start: beginners need the pin names to follow the steps.
-  showLabels: true,
   resetSignal: 0,
   hover: null,
   // Start on the new-idea form; the examples are one click away in the project pane.
@@ -340,7 +343,6 @@ export const useApp = create<AppState>((set, get) => {
 
   setMode: (mode) => set({ mode, hover: null }),
   setLearnView: (learnView) => set({ learnView, hover: null }),
-  toggleLabels: () => set((s) => ({ showLabels: !s.showLabels })),
   resetCamera: () => set((s) => ({ resetSignal: s.resetSignal + 1 })),
   setHover: (hover) => set({ hover }),
   openDemo: (id) => {
@@ -530,5 +532,8 @@ export const useApp = create<AppState>((set, get) => {
   tutTarget: (target) => setTut(player.target(COURSES[get().tut.course]!, get().tut, target)),
   tutAnswer: (a) => setTut(player.answer(COURSES[get().tut.course]!, get().tut, a)),
   tutExplain: (e) => setTut(player.explainAt(get().tut, e)),
+  tutTurnCheck: (build) => setTut(player.turnCheck(COURSES[get().tut.course]!, get().tut, build)),
+  tutTurnHint: () => setTut(player.turnHint(COURSES[get().tut.course]!, get().tut)),
+  tutTurnAnswer: () => setTut(player.turnAnswer(COURSES[get().tut.course]!, get().tut)),
   };
 });

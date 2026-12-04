@@ -228,6 +228,12 @@ export async function runSimulation(data, post) {
         look(t);
       }
       if (kind === "irq" && a >= 0) read(`irq:${a}`, t); // an interrupt handler watches the pin from now on
+      // The Pico's own LED (Pin("LED"), the wireless chip's pin: -1) has no circuit to solve: a live
+      // run shows it as the LED "PICO_LED", fully on or off (20.6a, the 3D board lights it).
+      if (live && kind === "out" && a === -1 && shown["led:PICO_LED"] !== (b ? 1 : 0)) {
+        shown["led:PICO_LED"] = b ? 1 : 0;
+        push([t, "led", "PICO_LED", b ? 1 : 0, 0]);
+      }
       progress(t);
       return 0;
     },

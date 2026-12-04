@@ -9,6 +9,7 @@ import { describePart, describeTarget } from "./describe";
 import { clampPopup, popupAnchor, type SceneModel } from "./model";
 import { DESK, ROOM_RIG, RoomKeyLights, RoomLights, ShadowsOnChange } from "./Studio";
 import { PerfProbe, perfEnabled } from "./PerfProbe";
+import { useRun } from "../run/runStore";
 import { perfMark } from "../perf/marks";
 import { useShowPerf } from "../perf/perfSetting";
 import { QUALITY, useQuality } from "../perf/quality";
@@ -44,6 +45,8 @@ export interface WorkbenchProps {
   /** Learn: a part or a wire on the learning table was clicked (20.4e explain). */
   onLearnPart?(ref: string): void;
   onLearnWire?(index: number): void;
+  /** The hole, pin or rail under the pointer on the active table (the Playground's ghost follows it). */
+  onHoverTarget?(target: Target | null): void;
   /**
    * The step pop-up (a normal DOM element in the stage). Every frame it is moved to the screen
    * position of the current step's anchor, just right of the board.
@@ -94,7 +97,11 @@ function CameraRig({ mode, learnView, focus, resetSignal, onSettled, moving }: {
   const view = useRef<CameraView | null>(null);
   const last = useRef<{ viewId: ViewId; reset: number; aspectKey: string } | null>(null);
   const tween = useRef<{ from: Goal; to: Goal; start: number; ms: number; area: AreaId; seq: number; reverse: boolean } | null>(null);
-  const viewId = viewFor(mode, learnView);
+  // 20.6a: a program running on this table: the top view (screens readable, buttons and knobs in
+  // reach); a knob being turned in 3D holds the camera still.
+  const top = useRun((s) => s.run?.area === mode);
+  const grabbing = useRun((s) => s.grabbing);
+  const viewId = viewFor(mode, learnView, top);
   // The whiteboard view fits the board to the window's shape; other views don't depend on it.
   const size = useThree((s) => s.size);
   const aspect = size.width / Math.max(1, size.height);
@@ -178,6 +185,11 @@ function CameraRig({ mode, learnView, focus, resetSignal, onSettled, moving }: {
     c.maxDistance = freeCam() ? room : Math.max(v.minDistance, Math.min(v.maxDistance, room));
   });
 
+  useEffect(() => {
+    const c = ref.current;
+    if (c && !tween.current) c.enabled = !grabbing;
+  }, [grabbing]);
+
   // Keyed by value: re-renders with equal focus points must not move the camera.
   const focusKey = focus ? JSON.stringify(focus) : "";
   useEffect(() => {
@@ -188,7 +200,7 @@ function CameraRig({ mode, learnView, focus, resetSignal, onSettled, moving }: {
     // (user, 28/11/2026: the practising table came in too close, on the step's close-up). Only
     // moving through the steps while staying at a table goes to a step's close-up.
     const home = !prev || prev.viewId !== viewId || prev.reset !== resetSignal || prev.aspectKey !== aspectKey;
-    const stepView = !home && viewId !== "learn-board" && !!focus?.length;
+    const stepView = !home && viewId !== "learn-board" && !viewId.endsWith("-top") && !!focus?.length;
     // Only the step changed and it has no points: the camera stays where the user put it.
     if (!home && !stepView) return;
     const goal = stepView ? focusView(AREAS[mode], focus!) : v;
@@ -385,7 +397,7 @@ function WarmUp({ warmKey }: { warmKey: string }) {
   return null;
 }
 
-export default function Workbench({ mode, learnView, build, learn, resetSignal, onHover, onTarget, onLearnPart, onLearnWire, popupTarget, whiteboardEl, onWhiteboardDock, onSettled, lessonPopupTarget, onReady }: WorkbenchProps) {
+export default function Workbench({ mode, learnView, build, learn, resetSignal, onHover, onTarget, onLearnPart, onLearnWire, onHoverTarget, popupTarget, whiteboardEl, onWhiteboardDock, onSettled, lessonPopupTarget, onReady }: WorkbenchProps) {
   const moving = useRef(false);
   const showPerf = useShowPerf();
   // 3D quality preset (Settings → Appearance), live.
@@ -425,6 +437,7 @@ export default function Workbench({ mode, learnView, build, learn, resetSignal, 
   const shadowKey = `${shadowArea}:${boardKey((shadowArea === "build" ? build : learn).model)}`;
   const shadowAt = useMemo(() => toWorld(AREAS[shadowArea], [0, DESK.topY, DESK.centerZ]), [shadowArea]);
   const hoverTarget = (t: Target | null, e?: ThreeEvent<PointerEvent>) => {
+    onHoverTarget?.(t && e ? t : null);
     if (!t || !e) return onHover(null);
     onHover({ lines: describeTarget(t, active.resolved), x: e.nativeEvent.clientX, y: e.nativeEvent.clientY });
   };
@@ -475,7 +488,7 @@ export default function Workbench({ mode, learnView, build, learn, resetSignal, 
       {(mode === "learn" || settled === "learn") && whiteboardEl && onWhiteboardDock && <PinWhiteboard el={whiteboardEl} onDock={onWhiteboardDock} moving={moving} />}
 
       {(perfEnabled() || showPerf) && <PerfProbe />}
-      <WarmUp warmKey={`${contentsKey(build.model)}#${contentsKey(learn.model)}#${build.model.showLabels}#${quality}`} />
+      <WarmUp warmKey={`${contentsKey(build.model)}#${contentsKey(learn.model)}#${quality}`} />
       <CameraRig mode={mode} learnView={learnView} focus={active.model.focus} resetSignal={resetSignal} onSettled={setSettled} moving={moving} />
       </QualityContext.Provider>
     </Canvas>

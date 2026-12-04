@@ -30,10 +30,9 @@ export interface SceneModel {
   highlights: string[];
   /** Points the camera should frame; null = keep the current view. */
   focus: Vec3[] | null;
-  showLabels: boolean;
 }
 
-export const EMPTY_SCENE: SceneModel = { pico: "done", parts: [], wires: [], highlights: [], focus: null, showLabels: false };
+export const EMPTY_SCENE: SceneModel = { pico: "done", parts: [], wires: [], highlights: [], focus: null };
 
 const endRow = (e: ResolvedEnd) => (e.kind === "hole" ? e.hole.row : e.row);
 
@@ -115,7 +114,7 @@ export function keyPos(key: string): Vec3 | null {
  * steps): the board before the change; its parts and wires with a removal step are drawn until that
  * step (highlighted at it) and gone after it.
  */
-export function buildScene(resolved: Resolved, wires: Wire[], steps: BuildStep[], current: number, showLabels: boolean, removed?: { resolved: Resolved; wires: Wire[] }): SceneModel {
+export function buildScene(resolved: Resolved, wires: Wire[], steps: BuildStep[], current: number, removed?: { resolved: Resolved; wires: Wire[] }): SceneModel {
   const step = steps[current];
   // Only steps that put a part on the board (a removal step names the part it takes out).
   const stepOfPart = new Map(steps.filter((s) => s.kind === "place-part" && s.partRef).map((s) => [s.partRef!, s.index]));
@@ -160,7 +159,6 @@ export function buildScene(resolved: Resolved, wires: Wire[], steps: BuildStep[]
     wires: sceneWires,
     highlights,
     focus,
-    showLabels,
   };
 }
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { driversFor, type CodeIssue } from "@breadpilot/circuit-core";
 import { EXAMPLE_PREFIX } from "../demos";
 import { handoffUrl } from "../projects/api";
@@ -6,10 +6,12 @@ import type { ApiProject, BehaviourSummary } from "../projects/types";
 import { checkDraft, editKey, insertIndent, loadEdit, saveEdit } from "./codeEdits";
 import { PlanView } from "../ui/StageOverlay";
 import { PicoBuild } from "./PicoBuild";
+import { RunButton } from "../run/RunBar";
+import { useRun } from "../run/runStore";
+import { useApp } from "../store";
 import { setReportState, untestedParts } from "../ui/report";
 
 // M8 8.C3c: the live preview loads with the Code tab, MicroPython on its first Run.
-const TryIt = lazy(() => import("./TryIt"));
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/x-python" }));
@@ -68,6 +70,14 @@ export function CodePanel({ p }: { p: ApiProject }) {
 
   useEffect(() => saveEdit(ek, generated, draft), [ek, generated, draft]);
   useEffect(() => setShownLine(null), [draft]);
+  // The run bar's "Show line N" (an error in the running program): opens here at that line.
+  const setCodeOpen = useApp((s) => s.setCodeOpen);
+  const lineToShow = useRun((s) => s.lineToShow);
+  useEffect(() => {
+    if (!lineToShow) return;
+    setView("preview");
+    setShownLine(lineToShow.line);
+  }, [lineToShow]);
   useEffect(() => {
     if (shownLine && view === "preview") codeRef.current?.querySelector(".ln-error")?.scrollIntoView({ block: "center" });
   }, [shownLine, view]);
@@ -166,18 +176,8 @@ export function CodePanel({ p }: { p: ApiProject }) {
 
       {/* Right: is it safe to run, put it on the Pico, what it does. */}
       <div className="code-aside">
-        <Suspense fallback={<p className="small muted">Loading Try it…</p>}>
-          <TryIt
-            code={draft}
-            build={b.build}
-            files={driverFiles}
-            blocked={blocked}
-            onShowLine={(line) => {
-              setView("preview");
-              setShownLine(line);
-            }}
-          />
-        </Suspense>
+        {/* 20.6a: the program runs on the 3D build table; the panel slides away so the board shows. */}
+        <RunButton title={p.title} code={draft} build={b.build} files={driverFiles} area="build" blocked={blocked} onStart={() => setCodeOpen(false)} />
 
         {!edited && check?.ok && (
           <div className="feedback good">

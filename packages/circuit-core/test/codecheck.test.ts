@@ -485,3 +485,13 @@ describe("C020: a method the Pico's class doesn't have", () => {
     expect(c020(`${H}led = PWM(Pin(16), freq=1000)\nled.freq(500)\nled.duty_u16(1)\nled.duty_ns(5)\nled.init(freq=50)\nb = Pin(17, Pin.IN, Pin.PULL_UP)\nb.init(Pin.IN, Pin.PULL_UP)\nb.irq(lambda p: None, Pin.IRQ_FALLING)\nb.on()\nb.off()\nb.low()\nb.high()\nb.toggle()\nb.value()\nk = ADC(26)\nk.read_u16()\nled.deinit()\n`)).toEqual([]);
   });
 });
+
+describe("C006 after blank and comment lines", () => {
+  it("names the setup's own line and reads an input with .value()", () => {
+    const { build } = layoutProject([{ kind: "button", pin: "GP17" }], PICO_2_W);
+    const code = "from machine import Pin\nimport time\n\n# the button\nbtn = Pin(17, Pin.IN, Pin.PULL_UP)\n\nwhile True:\n    time.sleep(1)\n";
+    const issue = checkMicroPython(code, build, PICO_2_W).issues.find((i) => i.code === "C006");
+    expect(issue?.line).toBe(5);
+    expect(issue?.message).toMatch(/Read it with btn\.value\(\)/);
+  });
+});

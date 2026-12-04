@@ -7,7 +7,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { RoundedBox } from "@react-three/drei";
 import { useQualitySettings } from "../quality";
 import { useThree } from "@react-three/fiber";
-import { InstancedMesh, MeshStandardMaterial, Object3D, Shape, ShapeGeometry, type Texture } from "three";
+import { BackSide, InstancedMesh, MeshStandardMaterial, Object3D, Quaternion, Shape, ShapeGeometry, Vector3, type Texture } from "three";
 import { woodTexture } from "../textures";
 import { BUILD, LEARN, ROOM_COLORS, type LightRig } from "./palette";
 import { colourCodePosterTexture, drawerLabelsTexture, softBoxShadowTexture, softShadowTexture } from "./roomTextures";
@@ -194,8 +194,24 @@ export function BuildDesk({ t, floorY, rig }: { t: TableSize; floorY: number; ri
   );
 }
 
-/** Where the lamp's bulb is, in the lamp's own frame (base at 0): used by the model and by its light. */
-const LAMP = { turn: -0.6, scale: 0.85, head: [0, 262, 140] as V3, headTilt: 0.55, bulb: [0, -60, 0] as V3 };
+/**
+ * The desk lamp in its own frame (mm, base at 0, +z = towards the board): the joints the arms run
+ * between, and the head's tilt. The arms are made from these points, so they always meet at their
+ * hinges. Used by the model and by its light.
+ */
+const LAMP = {
+  /** Turned on the table so the head reaches over towards the board. */
+  turn: 1.05,
+  scale: 0.85,
+  /** Hinge on the base, elbow, and the hinge the shade hangs from. */
+  foot: [0, 30, -10] as V3,
+  elbow: [0, 228, -62] as V3,
+  head: [0, 262, 150] as V3,
+  /** The shade's tilt about x: negative points its mouth forward, down onto the table. */
+  headTilt: -0.42,
+  /** The bulb, in the shade's frame (the shade hangs down from the head hinge). */
+  bulb: [0, -40, 0] as V3,
+};
 
 /**
  * The lamp's light, placed where the model's bulb is. Kept apart from the model (20.2c): it must
@@ -212,34 +228,78 @@ export function DeskLampLight({ at, rig, on = true }: { at: V3; rig: LightRig; o
   );
 }
 
+const UP = new Vector3(0, 1, 0);
+/** A round rod from one point to another (a cylinder turned onto the line between them). */
+function Strut({ from, to, radius, material, shadow = true }: { from: V3; to: V3; radius: number; material: MeshStandardMaterial; shadow?: boolean }) {
+  const { position, quaternion, length } = useMemo(() => {
+    const a = new Vector3(...from);
+    const b = new Vector3(...to);
+    const d = b.clone().sub(a);
+    return { position: a.add(b).multiplyScalar(0.5).toArray() as V3, quaternion: new Quaternion().setFromUnitVectors(UP, d.clone().normalize()), length: d.length() };
+  }, [from, to]);
+  return (
+    <mesh position={position} quaternion={quaternion} material={material} raycast={none} castShadow={shadow}>
+      <cylinderGeometry args={[radius, radius, length, 10]} />
+    </mesh>
+  );
+}
+
+/** A hinge: a short barrel across the arm (along x). */
+function Knuckle({ at, radius, width, material }: { at: V3; radius: number; width: number; material: MeshStandardMaterial }) {
+  return (
+    <mesh position={at} rotation={[0, 0, Math.PI / 2]} material={material} raycast={none} castShadow>
+      <cylinderGeometry args={[radius, radius, width, 16]} />
+    </mesh>
+  );
+}
+
+/** Twin rods side by side, like a real lamp's arm. */
+const pair = (p: V3, dx: number): V3 => [p[0] + dx, p[1], p[2]];
+const ROD_GAP = 7;
+
+/** The inside of the shade: light, lit by the bulb (the outside's material shows only one face). */
+const shadeInside = () => mat("lamp-shade-inside", () => new MeshStandardMaterial({ color: "#efe7d8", roughness: 0.6, side: BackSide }));
+
 /** An articulated desk lamp (its light is DeskLampLight). `at`: its base on the table top. */
 export function DeskLampModel({ at, rig, on = true }: { at: V3; rig: LightRig; on?: boolean }) {
   const metal = M.learnMetal();
+  const joint = M.darkPlastic();
+  const { foot, elbow, head } = LAMP;
   return (
     <group position={at} rotation={[0, LAMP.turn, 0]} scale={LAMP.scale}>
-      <mesh position={[0, 6, 0]} material={metal} raycast={none} castShadow>
-        <cylinderGeometry args={[52, 58, 12, 28]} />
+      {/* A heavy round base with a post for the foot hinge. */}
+      <mesh position={[0, 6, 0]} material={metal} raycast={none} castShadow receiveShadow>
+        <cylinderGeometry args={[54, 60, 12, 32]} />
       </mesh>
-      <mesh position={[0, 14, 0]} material={M.darkPlastic()} raycast={none}>
-        <cylinderGeometry args={[10, 10, 8, 16]} />
+      <mesh position={[0, 13, 0]} material={joint} raycast={none}>
+        <cylinderGeometry args={[46, 50, 2, 32]} />
       </mesh>
-      {/* Lower arm leans back, upper arm reaches forward over the table. */}
-      <mesh position={[0, 120, -40]} rotation={[0.38, 0, 0]} material={metal} raycast={none} castShadow>
-        <cylinderGeometry args={[6, 6, 230, 12]} />
+      <mesh position={[0, 20, -10]} material={metal} raycast={none} castShadow>
+        <boxGeometry args={[26, 16, 18]} />
       </mesh>
-      <mesh position={[0, 226, -82]} material={M.darkPlastic()} raycast={none}>
-        <sphereGeometry args={[11, 16, 12]} />
-      </mesh>
-      <mesh position={[0, 250, 30]} rotation={[-1.25, 0, 0]} material={metal} raycast={none} castShadow>
-        <cylinderGeometry args={[5, 5, 240, 12]} />
-      </mesh>
-      {/* Head: an open cone pointing down onto the table. */}
-      <group position={LAMP.head} rotation={[LAMP.headTilt, 0, 0]}>
-        <mesh material={M.learnMetal()} raycast={none} castShadow>
-          <cylinderGeometry args={[22, 62, 90, 28, 1, true]} />
+      <Knuckle at={foot} radius={9} width={30} material={joint} />
+
+      {/* Lower arm leans back to the elbow; upper arm reaches forward over the table. */}
+      <Strut from={pair(foot, -ROD_GAP)} to={pair(elbow, -ROD_GAP)} radius={3.6} material={metal} />
+      <Strut from={pair(foot, ROD_GAP)} to={pair(elbow, ROD_GAP)} radius={3.6} material={metal} />
+      <Knuckle at={elbow} radius={10} width={30} material={joint} />
+      <Strut from={pair(elbow, -ROD_GAP)} to={pair(head, -ROD_GAP)} radius={3.2} material={metal} />
+      <Strut from={pair(elbow, ROD_GAP)} to={pair(head, ROD_GAP)} radius={3.2} material={metal} />
+      <Knuckle at={head} radius={7} width={26} material={joint} />
+
+      {/* The shade hangs from the head hinge: a cap, then a cone opening down and forward. */}
+      <group position={head} rotation={[LAMP.headTilt, 0, 0]}>
+        <mesh position={[0, -8, 0]} material={metal} raycast={none} castShadow>
+          <cylinderGeometry args={[11, 13, 16, 20]} />
         </mesh>
-        <mesh position={[0, -24, 0]} raycast={none}>
-          <sphereGeometry args={[18, 16, 12]} />
+        <mesh position={[0, -46, 0]} material={metal} raycast={none} castShadow>
+          <cylinderGeometry args={[14, 48, 64, 32, 1, true]} />
+        </mesh>
+        <mesh position={[0, -46, 0]} material={shadeInside()} raycast={none}>
+          <cylinderGeometry args={[13.4, 47.2, 63.6, 32, 1, true]} />
+        </mesh>
+        <mesh position={LAMP.bulb} raycast={none}>
+          <sphereGeometry args={[12, 16, 12]} />
           <meshStandardMaterial color="#fff6e6" emissive="#ffe2b8" emissiveIntensity={on ? rig.lamp.glow : 0} toneMapped={false} />
         </mesh>
       </group>

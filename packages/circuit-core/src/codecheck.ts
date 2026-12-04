@@ -715,7 +715,9 @@ function inputCallIssues(clean: string, modes: Record<string, string>): CodeIssu
  */
 function unusedPartIssues(clean: string, modes: Record<string, string>, ints: Map<string, number>): CodeIssue[] {
   const issues: CodeIssue[] = [];
-  for (const m of clean.matchAll(/^\s*([A-Za-z_]\w*)\s*=\s*(?:machine\.)?(Pin|ADC|PWM)\s*\(\s*(?:(?:machine\.)?Pin\s*\(\s*)?([A-Za-z_]\w*|\d+)/gm)) {
+  // [ \t]*, not \s*: \s also matches newlines, so a match could start on an earlier blank or comment
+  // line, giving the wrong line number and reading the wrong line for "Read it" / "Switch it".
+  for (const m of clean.matchAll(/^[ \t]*([A-Za-z_]\w*)\s*=\s*(?:machine\.)?(Pin|ADC|PWM)\s*\(\s*(?:(?:machine\.)?Pin\s*\(\s*)?([A-Za-z_]\w*|\d+)/gm)) {
     const [, name, kind, arg] = m;
     const n = /^\d+$/.test(arg!) ? Number(arg) : ints.get(arg!);
     if (n === undefined) continue;

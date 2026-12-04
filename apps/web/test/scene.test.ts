@@ -6,7 +6,7 @@ import { BOARD, holePos, PICO } from "../src/scene/coords";
 
 describe("guided build scene", () => {
   const p = ledButtonProject();
-  const scene = (i: number) => buildScene(p.resolved, p.build.wires, p.steps, i, false);
+  const scene = (i: number) => buildScene(p.resolved, p.build.wires, p.steps, i);
 
   it("the hand-written LED + button build has 11 safe steps", () => {
     expect(p.steps).toHaveLength(11);
@@ -56,7 +56,7 @@ describe("step pop-up anchor", () => {
 
   it("every step of an example has an anchor (so the card always appears)", () => {
     const p = ledButtonProject();
-    for (let i = 0; i < p.steps.length; i++) expect(popupAnchor(buildScene(p.resolved, p.build.wires, p.steps, i, false).focus), `step ${i}`).not.toBeNull();
+    for (let i = 0; i < p.steps.length; i++) expect(popupAnchor(buildScene(p.resolved, p.build.wires, p.steps, i).focus), `step ${i}`).not.toBeNull();
   });
 });
 
@@ -80,7 +80,7 @@ describe("change steps in the 3D view (M9)", () => {
     const after = layoutProject(stableRequests(before, [{ kind: "led" }, { kind: "button" }]), undefined, { reservedRefs: before.build.parts.map((x) => x.ref) });
     const steps = changeSteps(before.build, after.build);
     const resolved = resolveBuild(after.build).resolved!;
-    const at = (i: number) => buildScene(resolved, after.build.wires, steps, i, false);
+    const at = (i: number) => buildScene(resolved, after.build.wires, steps, i);
     const refs = (i: number) => at(i).parts.map((x) => `${x.part.ref}:${x.state}`).sort();
     expect(refs(0)).toEqual(["LED1:done", "R1:done"]); // unplug step: the old board as it is
     const place = steps.findIndex((s) => s.kind === "place-part" && s.partRef === "BTN1");
@@ -97,7 +97,7 @@ describe("parts and wires being removed in the 3D view (M9, the user's report 11
     const steps = changeSteps(before.build, after.build);
     const resolved = resolveBuild(after.build).resolved!;
     const removed = { resolved: resolveBuild(before.build).resolved!, wires: before.build.wires };
-    const at = (i: number) => buildScene(resolved, after.build.wires, steps, i, false, removed);
+    const at = (i: number) => buildScene(resolved, after.build.wires, steps, i, removed);
     const parts = (i: number) => at(i).parts.map((x) => `${x.key ?? x.part.ref}:${x.state}`).sort();
     const led = steps.findIndex((s) => s.kind === "remove-part" && s.partRef === "LED1");
     expect(parts(0)).toEqual(["BTN1:done", "old-LED1:done", "old-R1:done"]); // the board as it is
@@ -109,6 +109,6 @@ describe("parts and wires being removed in the 3D view (M9, the user's report 11
     expect(at(firstWire).wires.some((w) => w.id.startsWith("old-") && w.state === "current")).toBe(true);
     expect(oldWires(steps.length - 1)).toBe(0);
     // Without the old board (all steps view) nothing extra is drawn.
-    expect(buildScene(resolved, after.build.wires, steps, 0, false).parts.map((x) => x.part.ref)).toEqual(["BTN1"]);
+    expect(buildScene(resolved, after.build.wires, steps, 0).parts.map((x) => x.part.ref)).toEqual(["BTN1"]);
   });
 });

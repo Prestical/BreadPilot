@@ -5,7 +5,13 @@ import { partsNeeded } from "./projects/parts";
 import { PowerToggle } from "./projects/PowerToggle";
 import { emptyResolved } from "./projects/view";
 import { buildScene } from "./scene/model";
-import { activeBuild, rememberedProject, useApp } from "./store";
+import { activeBuild, areaOf, rememberedProject, useApp } from "./store";
+import { usePlayground, useTurnBench } from "./playground/playgroundStore";
+import { playgroundBoard, withAnswer, withGhost } from "./playground/scene";
+import { answerKey } from "./tutorial/player";
+import { turnOf } from "./tutorial/playerState";
+import { PlaygroundPanel } from "./playground/PlaygroundPanel";
+import { PlaygroundCode } from "./playground/PlaygroundCode";
 import { LessonPanel } from "./tutorial/LessonPanel";
 import { tutorialScene } from "./tutorial/scene";
 import { learnViewFor } from "./tutorial/player";
@@ -25,6 +31,8 @@ import { StepCard, StepStrip } from "./ui/StepCard";
 import { VersionMenu } from "./ui/VersionMenu";
 import { PartsDialog } from "./ui/PartsDialog";
 import { LessonTree } from "./ui/LessonTree";
+import { RunBar } from "./run/RunBar";
+import { useRun } from "./run/runStore";
 import { Icon } from "./ui/Icon";
 
 // three.js is big: load the 3D view separately so the page shell paints first.
@@ -49,8 +57,6 @@ export function App() {
   const learnView = useApp((s) => s.learnView);
   const setLearnView = useApp((s) => s.setLearnView);
   const setLessonsOpen = useApp((s) => s.setLessonsOpen);
-  const showLabels = useApp((s) => s.showLabels);
-  const toggleLabels = useApp((s) => s.toggleLabels);
   const resetCamera = useApp((s) => s.resetCamera);
   const resetSignal = useApp((s) => s.resetSignal);
   const hover = useApp((s) => s.hover);
@@ -93,11 +99,67 @@ export function App() {
   const hasCode = mode === "build" && !!codeProject?.build?.code && !agent.busy && viewVersion === null;
   const showCode = hasCode && codeOpen;
 
+  // 20.6a: while a program runs on the build table, the whole circuit is on the board (every step
+  // done), not the build step the learner was on, and the step card makes room for the run.
+  const runningBuild = useRun((s) => s.run?.area === "build");
   const buildTable = useMemo(() => {
-    if (!view) return { model: buildScene(emptyResolved(), [], [], 0, showLabels), resolved: emptyResolved() };
-    return { model: buildScene(view.resolved, view.build.wires, view.steps, stepIndex, showLabels, view.removed), resolved: view.resolved };
-  }, [showLabels, view, stepIndex]);
-  const learnTable = useMemo(() => tutorialScene(tut, showLabels), [tut, showLabels]);
+    if (!view) return { model: buildScene(emptyResolved(), [], [], 0), resolved: emptyResolved() };
+    const at = runningBuild ? view.steps.length : stepIndex;
+    return { model: buildScene(view.resolved, view.build.wires, view.steps, at, runningBuild ? undefined : view.removed), resolved: view.resolved };
+  }, [view, stepIndex, runningBuild]);
+  const learnTable = useMemo(() => tutorialScene(tut), [tut]);
+  // 20.6c: the Playground's hand-built circuit on the learning table, with the ghost of the next click.
+  const pgBuild = usePlayground((s) => s.build);
+  const pgTool = usePlayground((s) => s.tool);
+  const pgHover = usePlayground((s) => s.hover);
+  const pgSpot = usePlayground((s) => s.spot);
+  const pgCodeOpen = usePlayground((s) => s.codeOpen);
+  const pgBoard = useMemo(() => playgroundBoard(pgBuild), [pgBuild]);
+  const pgTable = useMemo(() => (mode === "playground" ? withGhost(pgBoard, pgBuild, pgTool, pgHover, pgSpot) : pgBoard), [mode, pgBoard, pgBuild, pgTool, pgHover, pgSpot]);
+  const playing = mode === "playground";
+
+  // 20.6e: a lesson's "Your turn" page: the learning table is that page's own bench (kept per page),
+  // built with the Playground's tools; its last hint can lay the answer over it, see-through.
+  const course = COURSES[tut.course]!;
+  const lessonModel = course.lessons[tut.lesson]!;
+  const turnPage = mode === "learn" && !tut.intro && !tut.finished ? lessonModel.lesson.pages[tut.page] : undefined;
+  const benchKey = (page: number) => `breadpilot.turn.${course.course.id}/${answerKey(lessonModel, page)}`;
+  const turnKey = turnPage?.kind === "yourTurn" ? benchKey(tut.page) : "";
+  // A later your-turn page goes on from the previous one's bench (add the LED to what you built).
+  const seedPage = turnKey ? lessonModel.lesson.pages.slice(0, tut.page).map((p, i) => (p.kind === "yourTurn" ? i : -1)).filter((i) => i >= 0).at(-1) : undefined;
+  const seedKey = seedPage !== undefined ? benchKey(seedPage) : undefined;
+  useEffect(() => {
+    if (turnKey) useTurnBench.getState().open(turnKey, seedKey);
+  }, [turnKey, seedKey]);
+  const turnBuild = useTurnBench((s) => s.build);
+  const turnTool = useTurnBench((s) => s.tool);
+  const turnHover = useTurnBench((s) => s.hover);
+  const turnSpot = useTurnBench((s) => s.spot);
+  const turnBoard = useMemo(() => playgroundBoard(turnBuild), [turnBuild]);
+  const showAnswer = !!turnKey && turnOf(course, tut).answer;
+  const answerBuild = turnPage?.kind === "yourTurn" ? lessonModel.builds[turnPage.circuit] : undefined;
+  const turnTable = useMemo(() => {
+    if (!turnKey) return null;
+    const t = withGhost(turnBoard, turnBuild, turnTool, turnHover, turnSpot);
+    return showAnswer && answerBuild ? withAnswer(t, answerBuild) : t;
+  }, [turnKey, turnBoard, turnBuild, turnTool, turnHover, turnSpot, showAnswer, answerBuild]);
+  const turning = !!turnTable;
+
+  // A run belongs to the circuit on its table: another lesson page, lesson or project stops it.
+  const learnKey = `${tut.course}/${tut.lesson}/${tut.intro ? "intro" : tut.page}`;
+  useEffect(() => {
+    const r = useRun.getState().run;
+    if (r?.area === "learn") useRun.getState().close();
+  }, [learnKey]);
+  useEffect(() => {
+    const r = useRun.getState().run;
+    if (r?.area === "build") useRun.getState().close();
+  }, [view?.build]);
+  // The Playground and the lessons share the learning table: a run there stops on the way in and
+  // out, and a Playground run stops when its circuit changes (it ran on the old one).
+  useEffect(() => {
+    if (useRun.getState().run?.area === "learn") useRun.getState().close();
+  }, [playing, pgBuild]);
 
   // In Learn the camera follows the lesson: reading and questions at the whiteboard, hands-on pages
   // at the table (player.ts learnViewFor). The user can still switch views with the buttons.
@@ -138,7 +200,7 @@ export function App() {
   }, [mode, codeOpen, stepIndex, setStep, lastStep, hasCode, setCodeOpen]);
 
   // While a run is in progress or a plan waits, the overlay card has the stage, not the step.
-  const showSteps = mode === "build" && !!view && !agent.busy && project?.state !== "AWAIT_APPROVAL";
+  const showSteps = mode === "build" && !!view && !agent.busy && project?.state !== "AWAIT_APPROVAL" && !runningBuild;
   const need = useMemo(() => (view ? partsNeeded(view.build) : undefined), [view]);
   // After a change, "what you need" would list the whole board: the change steps say what to add.
   const stepCard = showSteps && view ? <StepCard steps={view.steps} docked={narrow} need={view.change?.showing === "changes" ? undefined : need} hasCode={hasCode} change={view.change} /> : null;
@@ -159,7 +221,7 @@ export function App() {
       <Tour />
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
-      <main className="stage" id="stage" data-tour="stage" tabIndex={-1} aria-label={mode === "learn" ? "3D room: learning table and whiteboard" : "3D workbench"}>
+      <main className="stage" id="stage" data-tour="stage" tabIndex={-1} aria-label={mode === "learn" ? "3D room: learning table and whiteboard" : playing ? "3D room: the Playground at the learning table" : "3D workbench"}>
         {!sceneReady && (
           <div className="loading scene-loading" role="status">
             Loading the 3D workbench…
@@ -167,17 +229,20 @@ export function App() {
         )}
         <Suspense fallback={null}>
           <Workbench
-            mode={mode}
-            learnView={learnView}
+            mode={areaOf(mode)}
+            learnView={playing ? "table" : learnView}
             build={buildTable}
-            learn={learnTable}
+            learn={playing ? pgTable : turnTable ?? learnTable}
             resetSignal={resetSignal}
             onHover={setHover}
             onTarget={(t) => {
-              if (mode === "learn") tutTarget(t);
+              if (playing) usePlayground.getState().click(t);
+              else if (turning) useTurnBench.getState().click(t);
+              else if (mode === "learn") tutTarget(t);
             }}
-            onLearnPart={(ref) => tutExplain({ kind: "part", ref })}
-            onLearnWire={(index) => tutExplain({ kind: "wire", index })}
+            onLearnPart={(ref) => (playing ? usePlayground.getState().clickPart(ref) : turning ? useTurnBench.getState().clickPart(ref) : tutExplain({ kind: "part", ref }))}
+            onLearnWire={(index) => (playing ? usePlayground.getState().clickWire(index) : turning ? useTurnBench.getState().clickWire(index) : tutExplain({ kind: "wire", index }))}
+            {...(playing ? { onHoverTarget: usePlayground.getState().setHover } : turning ? { onHoverTarget: useTurnBench.getState().setHover } : {})}
             popupTarget={!narrow && stepCard ? popupRef : undefined}
             whiteboardEl={boardEl}
             onWhiteboardDock={setBoardDocked}
@@ -214,10 +279,7 @@ export function App() {
                 <Icon name="menu" /> Lessons
               </button>
             )}
-            <button type="button" data-tour="view" onClick={toggleLabels} aria-pressed={showLabels}>
-              <Icon name="tag" /> {showLabels ? "Hide pin labels" : "Show pin labels"}
-            </button>
-            <button type="button" onClick={resetCamera}>
+            <button type="button" data-tour="view" onClick={resetCamera}>
               <Icon name="reset" /> Reset view
             </button>
           </div>
@@ -280,8 +342,23 @@ export function App() {
           </div>
         )}
 
+        {playing && <PlaygroundPanel />}
+        {turning && learnView === "table" && <PlaygroundPanel bench={useTurnBench} turn />}
+        {playing && pgCodeOpen && <PlaygroundCode />}
+
         {/* Slides over the whole stage from the right; stays mounted so it can slide back out. */}
         {hasCode && codeProject && <CodeSide p={codeProject} open={showCode} />}
+
+        {/* 20.6a: a running program's bar (Stop, errors, printed lines, sensors) over its table. */}
+        <RunBar
+          onShowLine={(line) => {
+            if (mode === "build") {
+              setCodeOpen(true);
+              useRun.getState().showLine(line);
+            } else if (playing) usePlayground.getState().showLine(line);
+            else tutExplain({ kind: "line", line });
+          }}
+        />
 
         {showPerf && <PerfOverlay />}
 

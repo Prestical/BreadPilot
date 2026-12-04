@@ -1,10 +1,13 @@
 // One view per lesson page kind (M20 20.4b). `compact` is the card beside the learning table, the
 // only copy with live tools (Try it, the code editor, Build for Pico): the whiteboard copy is painted
 // onto the 3D board, so it shows text and buttons only.
-import { lazy, Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { checkMicroPython, driversFor, getComponent, PICO_2_W, type Build } from "@breadpilot/circuit-core";
-import type { CodePage, ImageRef, Page, PredictPage, ReadPage, RealPage, MeetPage, RunPage, BuildPage, ExplainPage } from "@breadpilot/lessons";
+import type { CodePage, ImageRef, Page, PredictPage, ReadPage, RealPage, MeetPage, RunPage, BuildPage, ExplainPage, YourTurnPage } from "@breadpilot/lessons";
+import { useTurnBench } from "../playground/playgroundStore";
+import { canShowAnswer } from "./turn";
 import { useApp } from "../store";
+import { RunButton } from "../run/RunBar";
 import { ImageSlot } from "../ui/ImageSlot";
 import { Icon } from "../ui/Icon";
 import { partsNeeded } from "../projects/parts";
@@ -12,10 +15,9 @@ import { PicoBuild } from "../steps/PicoBuild";
 import type { CourseModel, LessonModel } from "../lessons/course";
 import { answerKey, PLAYABLE, questionOf, revealsLater, stepsOf } from "./player";
 import { explain, linesOfPart } from "./explain";
-import { tableBuild } from "./playerState";
+import { tableBuild, turnOf } from "./playerState";
 import { RichText } from "./RichText";
 
-const TryIt = lazy(() => import("../steps/TryIt"));
 
 export const STAGE_TITLE: Record<CodePage["stage"], string> = { predict: "Predict", run: "Run", investigate: "Investigate", modify: "Modify", make: "Make" };
 
@@ -241,13 +243,10 @@ function useDrivers(build: Build | undefined) {
   }, [build]);
 }
 
-function TryItHere({ code, build }: { code: string; build: Build }) {
+/** Runs the program on the 3D learning table (20.6a): the board shows it, the run bar controls it. */
+function TryItHere({ code, build, title }: { code: string; build: Build; title: string }) {
   const { files } = useDrivers(build);
-  return (
-    <Suspense fallback={<p className="small muted">Loading Try it…</p>}>
-      <TryIt code={code} build={build} files={files} blocked={null} onShowLine={() => {}} />
-    </Suspense>
-  );
+  return <RunButton title={title} code={code} build={build} files={files} area="learn" blocked={null} />;
 }
 
 function AtTheTable() {
@@ -270,7 +269,7 @@ function RunView({ p, c }: { p: RunPage; c: Ctx }) {
           <Points points={p.try} />
         </>
       )}
-      {!c.compact ? <AtTheTable /> : entry && build ? <TryItHere code={entry.source} build={build} /> : null}
+      {!c.compact ? <AtTheTable /> : entry && build ? <TryItHere code={entry.source} build={build} title={c.lm.lesson.title} /> : null}
     </>
   );
 }
@@ -366,13 +365,13 @@ function CodeView({ p, c }: { p: CodePage; c: Ctx }) {
               </ul>
             </>
           )}
-          <TryItHere code={draft} build={build} />
+          <TryItHere code={draft} build={build} title={c.lm.lesson.title} />
         </>
       ) : (
         <>
           <p className="small muted">Click a line to see what it does and what it controls.</p>
           <Listing source={entry.source} notes={notes} focus={focus} {...(marked ? { marked } : {})} onFocus={(line) => tutExplain({ kind: "line", line })} />
-          {p.stage === "run" && <TryItHere code={entry.source} build={build} />}
+          {p.stage === "run" && <TryItHere code={entry.source} build={build} title={c.lm.lesson.title} />}
         </>
       )}
     </>
@@ -399,6 +398,79 @@ function RealView({ p, c }: { p: RealPage; c: Ctx }) {
       <p className="small muted">On the real board:</p>
       <Points points={p.expect} />
       {c.compact && code && <PicoBuild title={`${c.lm.lesson.title}`} code={code.source} drivers={drivers} blocked={null} />}
+    </>
+  );
+}
+
+/**
+ * "Your turn" (20.6e): build the circuit on the table with the bench, steps hidden. Check my circuit
+ * decides (validator, same connections, same part values); hints one at a time, the last one can
+ * lay the answer on the table. Only the card at the table has the buttons (the whiteboard is a picture).
+ */
+function TurnView({ p, c }: { p: YourTurnPage; c: Ctx }) {
+  const tut = useApp((s) => s.tut);
+  const check = useApp((s) => s.tutTurnCheck);
+  const hint = useApp((s) => s.tutTurnHint);
+  const answer = useApp((s) => s.tutTurnAnswer);
+  const build = useTurnBench((s) => s.build);
+  const turn = turnOf(c.course, tut);
+  const n = p.hints.length;
+  return (
+    <>
+      <p className="eyebrow">Your turn</p>
+      <h2>
+        <RichText text={p.goal} />
+      </h2>
+      <p className="small muted">No steps this time: build it on the table with the parts tray, then check it.</p>
+      {c.compact && (
+        <>
+          <div className="turn-actions">
+            <button type="button" className="btn small-btn primary" onClick={() => check(build)}>
+              <Icon name="check" size={14} /> Check my circuit
+            </button>
+            {turn.hints < n && (
+              <button type="button" className="btn small-btn" onClick={hint}>
+                <Icon name="bulb" size={14} /> {turn.hints === 0 ? "Need a hint?" : `Another hint (${turn.hints + 1} of ${n})`}
+              </button>
+            )}
+          </div>
+          {turn.result && (
+            <div className={`feedback ${turn.result.passed ? "good" : "bad"}`} role="status" aria-live="polite">
+              {turn.result.passed ? (
+                <p>
+                  <strong>✓ That's the circuit.</strong> It's safe and joined the same way as the lesson's, wherever you put the parts.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    <strong>Not yet.</strong>
+                  </p>
+                  <ul className="small">
+                    {turn.result.problems.slice(0, 4).map((x, i) => (
+                      <li key={i}>{x}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+          {turn.passed && !turn.result?.passed && <p className="small muted">You passed this before; Next stays open.</p>}
+        </>
+      )}
+      {turn.hints > 0 && (
+        <ol className="turn-hints">
+          {p.hints.slice(0, turn.hints).map((h, i) => (
+            <li key={i}>
+              <RichText text={h} />
+            </li>
+          ))}
+        </ol>
+      )}
+      {c.compact && canShowAnswer(turn, n) && (
+        <button type="button" className="link-btn" aria-pressed={turn.answer} onClick={answer}>
+          {turn.answer ? "Hide the answer on the table" : "Show the answer on the table (see-through)"}
+        </button>
+      )}
     </>
   );
 }
@@ -441,13 +513,15 @@ export function PageBody({ c, tour }: { c: Ctx; tour: React.ReactNode }) {
       return <CodeView key={`${c.page}`} p={p} c={c} />;
     case "real":
       return <RealView p={p} c={c} />;
+    case "yourTurn":
+      return <TurnView key={`${c.page}`} p={p} c={c} />;
     default:
       return null;
   }
 }
 
 /** Pages with live tools want a wider card at the table. */
-export const wideCard = (p: Page | undefined) => p?.kind === "run" || p?.kind === "code" || p?.kind === "real";
+export const wideCard = (p: Page | undefined) => p?.kind === "run" || p?.kind === "code" || p?.kind === "real" || p?.kind === "yourTurn";
 
 /**
  * The answer to the learner's last click (20.4e): a part, a wire, a pin or a code line, from the

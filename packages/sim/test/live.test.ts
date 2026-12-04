@@ -51,6 +51,18 @@ describe("a live run", () => {
     expect(lit).toBeGreaterThanOrEqual(5);
   });
 
+  timed("the Pico's own LED (Pin(\"LED\")) shows as PICO_LED, on and off, in a live run only", async () => {
+    const code = 'led = Pin("LED", Pin.OUT)\nwhile True:\n    led.toggle()\n    time.sleep(0.2)\n';
+    const r = await live(code, 1, () => {});
+    const states = r.events.filter((e) => e.kind === "led" && e.a === "PICO_LED").map((e) => e.b);
+    expect(states.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(states)).toEqual(new Set([0, 1]));
+    expect(applyEvents(emptyPreview(), r.events).leds.PICO_LED).toBeDefined();
+    // The pipeline's own (not live) run keeps its events as they were: no PICO_LED there.
+    const plain = await runProgram({ code: `from machine import Pin\nimport time\n${code}`, circuit, files: {}, virtualSeconds: 1, wallMs: 8000 });
+    expect(plain.events.some((e) => e.a === "PICO_LED")).toBe(false);
+  });
+
   timed("a press reaches an interrupt handler at once, while the program sleeps for 5 s", async () => {
     const pressAt = 600;
     const r = await live(
@@ -153,3 +165,15 @@ describe("what the page shows (8.C3b)", () => {
   });
 });
 
+
+describe("a buzzer in a live run (20.6b)", () => {
+  const buzz = layoutProject([{ kind: "buzzer", pin: "GP16" }]).build;
+  timed("a passive buzzer's PWM tone reaches the page with its frequency, and silence after duty 0", async () => {
+    const code = "bz = PWM(Pin(16))\nbz.freq(440)\nbz.duty_u16(32768)\ntime.sleep(0.3)\nbz.duty_u16(0)\ntime.sleep(0.2)\n";
+    const r = await live(code, 1, () => {}, buzz);
+    const acts = r.events.filter((e) => e.kind === "actuator");
+    expect(acts.some((e) => Number(e.c) === 440 && Number(e.b) > 0 && Number(e.b) < 1)).toBe(true);
+    const end = applyEvents(emptyPreview(), r.events).modules;
+    expect(Object.values(end)[0]?.freq).toBe(0);
+  });
+});

@@ -32,6 +32,8 @@ function playThrough(c: CourseModel): player.TutorialState {
       t = player.answer(c, t, { choice: q.answer, ...(page.kind === "predict" && page.reasons ? { reason: page.reasonAnswer! } : {}) });
       t = player.answer(c, t, { locked: true });
     }
+    // Your turn: the lesson's own circuit is a right answer.
+    if (page.kind === "yourTurn") t = player.turnCheck(c, t, c.lessons[t.lesson]!.builds[page.circuit]!);
     t = player.next(c, t);
     expect(t, `stuck on page ${before.page + 1} (${page.kind})`).not.toBe(before);
   }
@@ -122,14 +124,14 @@ describe("the camera and the learning table follow the page", () => {
       const course = COURSES.length - 1;
       let t = { ...player.initialTut(course, readProgress(null, EXAMPLE)), intro: false };
       const b = lm.lesson.pages.findIndex((p) => p.kind === "build");
-      for (let page = 0; page < lm.lesson.pages.length; page++) expect(() => tutorialScene({ ...t, page }, false)).not.toThrow();
+      for (let page = 0; page < lm.lesson.pages.length; page++) expect(() => tutorialScene({ ...t, page })).not.toThrow();
       t = { ...t, page: b, step: 0 };
-      const first = tutorialScene(t, false).model;
-      const run = tutorialScene({ ...t, page: b + 1 }, false).model;
+      const first = tutorialScene(t).model;
+      const run = tutorialScene({ ...t, page: b + 1 }).model;
       expect(first.parts.length).toBe(0);
       expect(run.parts.map((p) => p.state)).toEqual(["done", "done"]);
       // The build page's `show` lights GP16's pin (pin 21); part names aren't holes and are left out.
-      expect(tutorialScene({ ...t, step: 1 }, false).model.highlights).not.toContain("LED1.anode");
+      expect(tutorialScene({ ...t, step: 1 }).model.highlights).not.toContain("LED1.anode");
     } finally {
       COURSES.pop();
     }
@@ -139,8 +141,8 @@ describe("the camera and the learning table follow the page", () => {
 describe("progress on this computer", () => {
   it("reads saved progress, and ignores what doesn't fit the course", () => {
     const saved = JSON.stringify({ completed: ["01-every-page/p1", 5], answers: {}, lesson: 9, page: 99 });
-    expect(readProgress(saved, EXAMPLE)).toEqual({ completed: ["01-every-page/p1"], answers: {}, lesson: 0, page: 0 });
-    expect(readProgress("{not json", EXAMPLE)).toEqual({ completed: [], answers: {}, lesson: 0, page: 0 });
+    expect(readProgress(saved, EXAMPLE)).toEqual({ completed: ["01-every-page/p1"], answers: {}, turns: {}, lesson: 0, page: 0 });
+    expect(readProgress("{not json", EXAMPLE)).toEqual({ completed: [], answers: {}, turns: {}, lesson: 0, page: 0 });
   });
 
   it("starts at the lesson's start screen, and can continue where it was", () => {

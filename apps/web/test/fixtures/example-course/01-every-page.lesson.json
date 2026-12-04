@@ -183,6 +183,21 @@
       ]
     },
     {
+      "kind": "yourTurn",
+      "id": "turn",
+      "circuit": "c1",
+      "goal": "Build the LED circuit again, on your own.",
+      "hints": [
+        "An LED needs a resistor in its path from the pin to GND.",
+        "Start at GP16 (pin 21): a wire to the resistor, the resistor on to the LED's long leg, the short leg to GND.",
+        "R1 joins GP16's wire to LED1's anode (long leg); LED1's cathode (short leg) goes to GND."
+      ],
+      "checks": {
+        "safe": true,
+        "same": "c1"
+      }
+    },
+    {
       "kind": "tour",
       "id": "find",
       "title": "Find the anode",

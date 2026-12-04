@@ -251,6 +251,10 @@ export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | 
       case "yourTurn":
         circuitRef(page.circuit);
         checks(page.checks);
+        // A your-turn page checks the circuit (safe, same connections and values); code belongs to code pages.
+        if (page.checks.claims?.length || page.checks.codeChecks) warn(where, "a your-turn page checks the circuit only; its claims and code checks aren't used (put them on a code page)");
+        if (page.checks.same && page.checks.same !== page.circuit) warn(where, `checks.same is "${page.checks.same}" but the page's circuit is "${page.circuit}": the answer shown and the circuit checked differ`);
+        if (!page.checks.same) warn(where, "a your-turn page without checks.same passes any safe circuit");
         break;
       case "challenge":
         for (const p of page.parts) if (!getPack(p)) err(where, `no part "${p}"`);

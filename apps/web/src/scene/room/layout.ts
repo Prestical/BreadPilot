@@ -14,7 +14,8 @@ export type AreaId = "build" | "learn";
 export type PlaceId = AreaId | "board";
 /** Learn has two views: the whiteboard (reading) and the table (doing). */
 export type LearnView = "board" | "table";
-export type ViewId = "build" | "learn-board" | "learn-table";
+/** `-top`: straight above a table, while a program runs there (20.6a). */
+export type ViewId = "build" | "learn-board" | "learn-table" | "build-top" | "learn-top";
 
 export interface Area {
   /** Where the area's origin is in the room. */
@@ -96,6 +97,13 @@ export function areaBox(area: Area, min: Vec3, max: Vec3): { min: Vec3; max: Vec
 
 /** Today's overview of the board (camera above and in front, looking down). */
 const OVERVIEW = { pos: [0, 175, 150] as Vec3, target: [0, 0, 8] as Vec3 };
+/**
+ * While a program runs (user, 03/12/2026: "Top view mode ... so the user can see the display ...
+ * and click the buttons or turn knobs easily"): straight above the whole board, seen from its
+ * left (-x) a little, so the board lies across the wide window (row 1 on the left) and a display's
+ * pin header points up: its text reads the right way round.
+ */
+const TOP = { pos: [-40, 235, 4] as Vec3, target: [0, 0, 4] as Vec3 };
 /** The camera's vertical field of view (degrees), as set on the canvas. */
 export const FOV = 40;
 /** At the whiteboard the board fills at most 80 % of the view's height and 88 % of its width. */
@@ -125,11 +133,12 @@ export function viewOf(id: ViewId, aspect = 16 / 9): CameraView {
       bounds: areaBox(AREAS.board, [x - 700, y - 420, z - 20], [x + 700, y + 420, z + 300]),
     };
   }
-  const area = id === "build" ? AREAS.build : AREAS.learn;
+  const area = id === "build" || id === "build-top" ? AREAS.build : AREAS.learn;
+  if (id === "build-top" || id === "learn-top") return { pos: toWorld(area, TOP.pos), target: toWorld(area, TOP.target), ...TABLE_LIMITS, bounds: areaBox(area, [-DESK.width / 2, -60, DESK.centerZ - DESK.depth / 2], [DESK.width / 2, 200, DESK.centerZ + DESK.depth / 2]) };
   return { pos: toWorld(area, OVERVIEW.pos), target: toWorld(area, OVERVIEW.target), ...TABLE_LIMITS, bounds: areaBox(area, [-DESK.width / 2, -60, DESK.centerZ - DESK.depth / 2], [DESK.width / 2, 200, DESK.centerZ + DESK.depth / 2]) };
 }
 
-export const viewFor = (mode: AreaId, learnView: LearnView): ViewId => (mode === "build" ? "build" : learnView === "board" ? "learn-board" : "learn-table");
+export const viewFor = (mode: AreaId, learnView: LearnView, top = false): ViewId => (top ? (mode === "build" ? "build-top" : "learn-top") : mode === "build" ? "build" : learnView === "board" ? "learn-board" : "learn-table");
 
 /** The horizontal angle the camera looks from (camera-controls' azimuth: 0 = from +z). */
 export function azimuthOf(view: Pick<CameraView, "pos" | "target">): number {
