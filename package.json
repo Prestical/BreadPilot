@@ -29,11 +29,23 @@
     "vitest": "4.1.12"
   },
   "overrides": {
+    "cross-spawn": "^7.1.2",
+    "qs": "^6.17.1",
+    "tar": "^8.1.2",
     "@fastify/static": {
       "glob": {
-        ".": "14.0.4",
-        "minimatch": "11.0.5"
+        ".": "14.0.7",
+        "minimatch": "11.0.10"
       }
+    },
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.10"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.10"
+    },
+    "app-builder-lib": {
+      "minimatch": "11.0.10"
     }
   }
 }
