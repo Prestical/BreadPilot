@@ -9,7 +9,7 @@
 
 </div>
 
-<p align="center"><strong>Describe a hardware project in plain words. Build it step by step on a 3D breadboard.</strong></p>
+<p align="center"><strong>Learn electronics in a 3D lab, build circuits by hand, or describe a project and build it step by step.</strong></p>
 
 <p align="center">
   <a href="https://github.com/Prestical/BreadPilot/releases/latest"><img src="https://img.shields.io/github/v/release/Prestical/BreadPilot?label=latest" alt="Latest release"></a>
@@ -31,17 +31,16 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/showcase-v030-steps.gif" alt="BreadPilot going through numbered build steps on the 3D breadboard: inserting the Pico 2 W, placing the DHT11 sensor and its pull-up resistor, then wiring the OLED display, with each step's instructions and the reason next to it" width="860">
+  <img src="https://github.com/user-attachments/assets/4141d1e2-292a-452d-af97-f96f1ff2cd3a" alt="BreadPilot's 3D room switching between its three modes: Build, Learn at the whiteboard and the Playground table" width="640">
 </p>
 
-BreadPilot turns an idea like *"blink an LED when I press a button"* into a checked circuit for
-the **Raspberry Pi Pico 2 W**, numbered wiring steps in an interactive 3D scene, and MicroPython
-code that is tested on a simulated copy of the circuit, then built into one file you drag onto the
-board. It runs on your own computer with a local AI model.
+BreadPilot is a 3D electronics lab for the **Raspberry Pi Pico 2 W**. **Build** turns an idea like
+*"blink an LED when I press a button"* into a checked circuit, numbered wiring steps and MicroPython
+code. **Learn** teaches the basics in lessons at a whiteboard and a practice table, and the
+**Playground** lets you wire a circuit by hand and run your own code on it. Every program runs live
+on the 3D board before it becomes one file you drag onto the real Pico. It runs on your own
+computer with a local AI model; the lessons and the Playground need no AI at all.
 
-> **The AI writes words; code checks the physics.** The AI only understands your idea and drafts
-> text and code. Pin choices, breadboard layout and every safety rule are plain code, so a step is
-> never shown unless the circuit passed the safety check.
 
 ---
 
@@ -49,26 +48,27 @@ board. It runs on your own computer with a local AI model.
 
 | | |
 |---|---|
+| **Three modes, one 3D room** | **Build** (the AI builder, where the app opens), **Learn** (lessons) and **Playground** (build by hand). Switching turns the camera to the other table. |
+| **Lessons** | Course 1: eight lessons from the first LED to a small weather station. Each one reads, predicts, builds step by step, runs the code, explains what happened and changes the code. The last lesson has no build steps: you build it yourself and BreadPilot checks it. Click any part, wire, pin or code line to see why it's there. |
+| **Playground** (Beta) | Place parts from a tray, draw wires with two clicks, then write code and run it. The circuit is checked after every change, each problem links to the lesson that explains it, and nothing runs until the circuit and the code are safe. |
 | **Idea → plan** | Type an idea. Clear ideas are planned at once; vague ones get a short plan for you to approve or change. |
 | **Checked wiring** | Code picks the pins, places the parts and draws every wire, then a validator checks for shorts, missing resistors, 5 V on a GPIO and more. |
 | **3D steps** | Each step pops up next to its part or wire, with a plain-English "why". Hover any hole to see what it's connected to. |
 | **Checked code** | MicroPython is generated and cross-checked against your wiring before you see it. You can edit it; edits are re-checked live. |
 | **Tested by running it** | Before a project is ready, its code runs on a simulated copy of the circuit (MicroPython 1.29, the Pico's own version) while each button is pressed, each knob turned and each sensor changed. A crash, or code that doesn't do what it says, goes back to the AI to fix. |
-| **Try it** | Run the code live in the Code view before flashing: the OLED screen animates, LEDs light and buzzers show their tone while you hold buttons and move knob and sensor sliders. |
+| **Run on the board** | Programs run live on the 3D board before flashing: LEDs glow, the OLED shows its picture and buzzers sound. Press buttons, flip switches and turn knobs on the 3D parts themselves, or with the keyboard; sensors get sliders. |
 | **Build for Pico** | One `.uf2` file with MicroPython and your code. Drag it onto the Pico and it runs. |
-| **Local first** | A desktop app for macOS, Windows and Linux, with a local AI model through [Ollama](https://ollama.com). Your projects are stored encrypted on your computer. An OpenAI model is optional, per project. |
+| **Local first** | A desktop app for macOS, Windows and Linux, with a local AI model through [Ollama](https://ollama.com). Your projects are stored encrypted on your computer. An OpenAI model is optional, per project. Lessons and the Playground work offline with no AI. |
 
 ---
 
 ## Demo
 
-A tour of BreadPilot 0.3.0, from an idea to a working board (click to watch on YouTube).
+A tour of BreadPilot v0.5.0: Build, Learn and the Playground.
 
-<a href="https://youtu.be/P4tDY0AZgy4">
-  <img src="https://img.youtube.com/vi/P4tDY0AZgy4/maxresdefault.jpg" alt="BreadPilot v0.3.0 Release Showcase on YouTube" width="860">
-</a>
+https://github.com/user-attachments/assets/371369fc-5553-4180-867f-17fcc104cb1e
 
-▶ [Watch on YouTube](https://youtu.be/P4tDY0AZgy4)
+<sub>Music: "Origami" by Scott Buckley</sub>
 
 ---
 
@@ -116,20 +116,35 @@ npm run dev:desktop
 
 ## Using the app
 
+BreadPilot opens in **Build**. The mode switch at the top turns the camera to the other tables.
+
+**Build: from an idea to a board**
+
 1. **Type an idea** in the box at the bottom and press Enter, or open one of the three examples
    (easy, medium, hard), which come with their code.
 2. **Watch the progress card**: reading the idea → plan → parts → safety check → code.
 3. **Approve the plan** if asked, or type a change in the same box.
 4. **Build step by step.** Use *Next / Back*, the step strip or the ← → keys. The first step lists
    what you need; power always goes in last.
-5. **Open `</> Code`** to read, copy, edit or download `main.py`. **Try it** runs the code on a
-   simulated copy of the circuit first: the screen, LEDs and buzzer react while you press the
-   buttons and move the knobs and sensors. Then press **Build for Pico**: hold BOOTSEL while
-   plugging the Pico in, and drag the file onto the drive that appears.
+5. **Open `</> Code`** to read, copy, edit or download `main.py`. **Run on the board** runs the code
+   on the 3D board first: the screen, LEDs and buzzer react while you press the buttons and turn the
+   knobs. Then press **Build for Pico**: hold BOOTSEL while plugging the Pico in, and drag the file
+   onto the drive that appears.
 
-New to breadboards? **Breadboard & Pico 101** in the sidebar is a short interactive tutorial.
-The **Power** switch on the 3D view wires parts to the breadboard rails (default) or straight to
-the Pico's pins; the code stays the same.
+The **Power** switch on the 3D view wires parts to the breadboard rails (default) or straight to the
+Pico's pins; the code stays the same.
+
+**Learn: lessons at the whiteboard**
+
+Open **Lessons** in the sidebar and pick any lesson; none has to be done first. Reading and questions
+happen at the whiteboard, building and running at the table. A lesson remembers where you stopped.
+
+**Playground: build it yourself** (Beta)
+
+Pick a part from the tray and click where it goes (an LED or a resistor leg by leg), choose **Wire**
+and click both ends, or type a place such as `27g`, `GP16` or `RR-:30`. The check under the tray says
+what's unsafe or won't work yet and which lesson explains it. **Code** opens `main.py`, which starts
+with your wired pins set up; **Run on the board** works once the circuit and the code are safe.
 
 BreadPilot follows your system's light or dark appearance.
 
@@ -225,7 +240,7 @@ flowchart LR
     H -->|problem| G
     H -->|passes| S{Simulated<br/>test run}
     S -->|crash or a claim<br/>that didn't hold| G
-    S -->|passes| T[Try it<br/>in the Code view]
+    S -->|passes| T[Run on the board<br/>live in 3D]
     T --> I([Build for Pico<br/>.uf2])
     H -->|still failing after 4 tries| J([Handoff bundle])
 ```
@@ -246,7 +261,8 @@ but passing them doesn't prove that a project works or is safe. They don't cover
 | Area | Not checked |
 |---|---|
 | The real board | The checks see the wiring BreadPilot drew, not the breadboard on your desk: a wire one hole off, a loose or broken jumper, a bent leg, a resistor of another value or a damaged part. Compare the board with the 3D view before plugging in USB. |
-| What the code does | The behaviour simulator runs the program on a simulated copy of its circuit while a fixed test presses each button, turns each knob and changes each sensor. It catches crashes, and code that doesn't do what the AI says it does (such as a button that works the wrong way round). One test run isn't every situation: logic that only shows after many presses, at other sensor values or after a long time can pass. A claim the AI words loosely checks little: when working programs were broken on purpose, about 6 in 10 were caught, and fewer with the small local model. A claim that still doesn't hold after one fix is shown as a thing to check, not an error. Wi-Fi, the internet and sound aren't simulated, sensor readings are plausible values rather than measurements, and the simulator uses double-precision numbers where the Pico uses single. Code you edit is checked and can be run in **Try it**, but it doesn't get the automatic test run. |
+| What the code does | The behaviour simulator runs the program on a simulated copy of its circuit while a fixed test presses each button, turns each knob and changes each sensor. It catches crashes, and code that doesn't do what the AI says it does (such as a button that works the wrong way round). One test run isn't every situation: logic that only shows after many presses, at other sensor values or after a long time can pass. A claim the AI words loosely checks little: when working programs were broken on purpose, about 6 in 10 were caught, and fewer with the small local model. A claim that still doesn't hold after one fix is shown as a thing to check, not an error. Wi-Fi and the internet aren't simulated, a buzzer's sound plays but isn't checked, sensor readings are plausible values rather than measurements, and the simulator uses double-precision numbers where the Pico uses single. Code you edit is checked and can be run on the board, but it doesn't get the automatic test run. |
+| Lessons and the Playground | A hand-built circuit gets the same validator and code checker, but no automatic test run: your program runs only when you run it. Without code, each wired pin is given the role its parts need (an LED's pin an output, a button's an input with pull-up). A "your turn" check compares the parts, their values and what is joined to what, not the code. |
 | Part facts | Some parts are described from the usual values of the most common module, not from a datasheet. Modules with the same name can differ in pin order, voltage or active level: follow the labels on your board. |
 | Currents | GPIO and resistor currents are counted through resistors and LEDs in series. Current a module takes through its signal pins isn't counted, module supply currents are typical values, and code that changes a pin's drive strength isn't checked. |
 | Power | Projects run from the Pico's 3.3 V pin and USB. Batteries, external supplies, 5 V modules and mains are not supported, so they aren't checked. |
@@ -259,9 +275,9 @@ but passing them doesn't prove that a project works or is safe. They don't cover
 ```mermaid
 flowchart TB
     subgraph Page["Page in the BreadPilot window"]
-        UI[React app<br/>3D workbench · steps · code]
+        UI[React app<br/>3D room · lessons · Playground · steps · code]
         CC1[circuit-core<br/>re-checks every build]
-        TRY[Try it<br/>simulator in a Web Worker]
+        TRY[Live runs<br/>simulator in a Web Worker]
     end
     subgraph App["Desktop app (Electron)"]
         API[api in a background process<br/>Fastify · agent pipeline · RAG · serves the page]
@@ -287,7 +303,8 @@ flowchart TB
 - **The behaviour simulator** (`packages/sim`) runs the program on MicroPython's official WebAssembly
   build with a simulated `machine` module, the circuit's electrical model and register-level copies of
   the I2C and 1-Wire chips, so the parts' real drivers run unchanged. The pipeline runs it on a
-  virtual clock; **Try it** runs the same code live in the page, in real time.
+  virtual clock; **Run on the board** runs the same code live in the page, in real time, and the 3D
+  board shows it.
 - **Documentation search (RAG)** indexes the datasheets and the verified pinout when the API starts
   (hybrid vector + full-text search) and adds the most relevant paragraphs to the code prompt.
 - **The database** is PGlite (Postgres compiled to WebAssembly) running inside the app. It is
@@ -307,10 +324,12 @@ BreadPilot/
 ├── packages/
 │   ├── circuit-core/     Shared TypeScript: connection format, validator, layout, steps,
 │                         code checker, part pack loader, UF2 builder
-│   └── sim/              Behaviour simulator: MicroPython WebAssembly, simulated circuit and
-│                         chips, the automatic test run and its findings, Try it
+│   ├── sim/              Behaviour simulator: MicroPython WebAssembly, simulated circuit and
+│                         chips, the automatic test run and its findings, live runs
+│   └── lessons/          Lesson format: types, strict reader, linter (circuits, code and
+│                         claims checked in the simulator)
 ├── parts/                Part packs: one folder per part
-├── data/                 Verified board and breadboard data, tutorial, eval sets, firmware
+├── data/                 Verified board and breadboard data, lesson format, eval sets, firmware
 ├── docs/                 Datasheets and MicroPython source facts
 └── db/migrations/        SQL, applied when the API starts
 ```
@@ -338,7 +357,7 @@ parts/oled-sh1106-i2c/
 Packs are **data only** and are **reviewed by a person**; a pack marked `draft` is left out. A part
 that needs something the engine doesn't support yet (1-Wire, SPI, UART, servo pulses, a new 3D
 shape) needs that added to the engine once. A part that talks over I2C or 1-Wire also needs a
-simulated chip in `packages/sim/src/chips.mjs`, so the automatic test run and **Try it** can run its
+simulated chip in `packages/sim/src/chips.mjs`, so the automatic test run and live runs can run its
 driver. Full format: [`parts/README.md`](parts/README.md).
 
 ---
