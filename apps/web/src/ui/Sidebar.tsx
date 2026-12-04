@@ -134,10 +134,10 @@ export function Sidebar() {
           )}
         </section>
         <div data-tour="examples">
-        {[
-          { title: "Components that need testing in real builds", list: DEMOS.filter((d) => d.level === "Needs testing"), tag: false },
-          { title: "Examples", list: DEMOS.filter((d) => d.level !== "Needs testing"), tag: true },
-        ]
+        {/* v0.5.0 (user, 04/12/2026): the test projects for parts not yet tried on a real Pico ("Needs
+            testing") are left out of the list: v0.4.0-beta stays the build for testing those parts, and
+            each comes back here once it passes on real hardware. Their data stays in examples.json. */}
+        {[{ title: "Examples", list: DEMOS.filter((d) => d.level !== "Needs testing"), tag: true }]
           .filter((g) => g.list.length > 0)
           .map((g) => (
             <section key={g.title}>

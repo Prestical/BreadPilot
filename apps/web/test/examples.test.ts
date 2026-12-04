@@ -1,14 +1,31 @@
-// The sidebar examples: projects made in BreadPilot and exported. For the v0.4.0 beta they are the
-// "needs testing" projects (26/11/2026). Each must stay a safe build in both power modes whose code
-// passes the wiring check and runs in the behaviour simulator without a finding, and opens in the
-// Code view like a project. The list may be empty while the projects are being made.
-import { checkMicroPython, driversFor, PICO_2_W } from "@breadpilot/circuit-core";
+// The sidebar examples: projects made in BreadPilot and exported. v0.5.0 shows the easy, medium and
+// hard projects; the "needs testing" ones (v0.4.0-beta) stay in the data, out of the list. Each must
+// stay a safe build in both power modes whose code passes the wiring check and runs in the behaviour
+// simulator without a finding, and opens in the Code view like a project.
+import { checkMicroPython, driversFor, PACKS, PICO_2_W } from "@breadpilot/circuit-core";
 import { checkBehaviour } from "@breadpilot/sim";
 import { describe, expect, it } from "vitest";
 import { canWireDirect, DEMOS, EXAMPLE_PREFIX, exampleAsProject, loadProject } from "../src/demos";
 import { untestedParts } from "../src/ui/report";
 
 describe("the examples", () => {
+  it("the list shows an easy, a medium and a hard project (the needs-testing ones are left out)", () => {
+    expect(DEMOS.filter((d) => d.level !== "Needs testing").map((d) => [d.id, d.level])).toEqual([
+      ["night-light", "Easy"],
+      ["climate", "Medium"],
+      ["reaction", "Hard"],
+    ]);
+  });
+
+  it("the listed examples use only parts tried on a real Pico", () => {
+    for (const d of DEMOS.filter((x) => x.level !== "Needs testing")) {
+      for (const part of loadProject(d.id).build.parts) {
+        if (part.type === "resistor") continue;
+        expect(PACKS.find((p) => p.part.id === part.type)?.meta.triedOnPico, `${d.id} ${part.type}`).toBe(true);
+      }
+    }
+  });
+
   it("a \"Needs testing\" example has parts not yet tried on a real Pico (so it asks for a report)", () => {
     for (const d of DEMOS.filter((x) => x.level === "Needs testing")) expect(untestedParts(loadProject(d.id).build).length, d.id).toBeGreaterThan(0);
   });

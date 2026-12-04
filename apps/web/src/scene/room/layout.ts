@@ -293,3 +293,15 @@ export const LEARN_CORNER = {
   /** The blueprints & tools pegboard on the far wall, right of the whiteboard; y = its centre above the desk top. */
   pegboard: { x: 1200, y: 520, width: 760, height: 820 },
 };
+
+/**
+ * The camera's near plane for a view at `distance` mm from what it looks at (user, 04/12/2026: the
+ * room flickered when zooming out and on the way from Build to the whiteboard). Depth precision
+ * falls with the square of the distance divided by the near plane: with a fixed 1 mm near plane, at
+ * 5 m the depth buffer could only tell surfaces about 1.5 mm apart, and thin layers (the whiteboard
+ * 0.5 mm in front of its frame, the mat, painted shadows) fought through each other. A near plane
+ * that moves out with the camera keeps the depth step far below a tenth of a millimetre at every
+ * distance, and nothing ever comes that close to the camera (2 % of the way to what it looks at).
+ */
+export const NEAR = { share: 0.02, min: 1, max: 60 };
+export const nearFor = (distance: number): number => Math.min(NEAR.max, Math.max(NEAR.min, distance * NEAR.share));

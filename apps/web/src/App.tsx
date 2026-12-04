@@ -34,6 +34,7 @@ import { LessonTree } from "./ui/LessonTree";
 import { RunBar } from "./run/RunBar";
 import { useRun } from "./run/runStore";
 import { Icon } from "./ui/Icon";
+import { SceneBoundary, SceneFallback } from "./ui/SceneFallback";
 
 // three.js is big: load the 3D view separately so the page shell paints first.
 const Workbench = lazy(() => import("./scene/Workbench"));
@@ -98,7 +99,11 @@ export function App() {
   const sidebarOpen = useApp((s) => s.sidebarOpen);
   const setSidebarOpen = useApp((s) => s.setSidebarOpen);
   const stageRef = useRef<HTMLElement>(null);
-  const narrow = useNarrowStage(stageRef);
+  // No 3D on this computer (no WebGL: the 3D view failed to start, caught by SceneBoundary): the page
+  // stays usable, with the cards docked below the view as on a narrow stage (no board to pin them
+  // beside). No WebGL test up front: it would open a second graphics context on every start.
+  const [no3d, setNo3d] = useState<string | null>(null);
+  const narrow = useNarrowStage(stageRef) || !!no3d;
   useToolsBand(stageRef);
   const showPerf = useShowPerf();
   const popupRef = useRef<HTMLDivElement>(null);
@@ -107,12 +112,14 @@ export function App() {
   // laid over it to take clicks while the camera rests there (Workbench).
   const [boardEl, setBoardEl] = useState<HTMLDivElement | null>(null);
   // The whiteboard's text docks beside the view while the board is off screen or too small to read.
-  const [boardDocked, setBoardDocked] = useState(false);
+  const [boardDockedIn3d, setBoardDocked] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
+  // Without the 3D room the whiteboard isn't there: the lesson shows as a card.
+  const boardDocked = boardDockedIn3d || !!no3d;
   const allSteps = useApp((s) => s.allSteps);
   const viewVersion = useApp((s) => s.viewVersion);
-  // The build table always shows the open project or example (M20 20.1: a remembered project loads
-  // there while the app opens in Learn); the build tools only show in Build.
+  // The build table always shows the open project or example (a remembered project loads there; the
+  // app opens in Build); the build tools only show in Build.
   // Recomputed only when what it shows changes (20.2c): before, every render of the app (a hover,
   // a mode switch) rebuilt it, and with it every part's shapes on the build table.
   const agentProject = agent.project;
@@ -248,11 +255,15 @@ export function App() {
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
       <main ref={stageRef} className="stage" id="stage" data-tour="stage" tabIndex={-1} aria-label={mode === "learn" ? "3D room: learning table and whiteboard" : playing ? "3D room: the Playground at the learning table" : "3D workbench"}>
-        {!sceneReady && (
+        {!sceneReady && !no3d && (
           <div className="loading scene-loading" role="status">
             Loading the 3D workbench…
           </div>
         )}
+        {no3d ? (
+          <SceneFallback detail={no3d} />
+        ) : (
+        <SceneBoundary onFail={(m) => setNo3d(m || "The 3D view stopped.")}>
         <Suspense fallback={null}>
           <Workbench
             mode={areaOf(mode)}
@@ -276,6 +287,8 @@ export function App() {
             onReady={() => setSceneReady(true)}
           />
         </Suspense>
+        </SceneBoundary>
+        )}
 
         {/* Moved every frame to the current step's spot beside the board (PinToScreen). */}
         {!narrow && stepCard && (

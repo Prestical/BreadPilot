@@ -316,8 +316,9 @@ export const useApp = create<AppState>((set, get) => {
   };
 
   return {
-  // Always opens in Learn (user, 27/11/2026); a remembered project still loads on the build table.
-  mode: "learn",
+  // Opens in Build (user, 04/12/2026: "more recognizable for the old users"; it opened in Learn from
+  // 27/11/2026); a remembered project loads on the build table, the lessons are one click away.
+  mode: "build",
   learnView: "board",
   resetSignal: 0,
   hover: null,

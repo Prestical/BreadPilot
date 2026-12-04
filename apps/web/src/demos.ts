@@ -1,9 +1,10 @@
-// The examples in the sidebar: projects built in BreadPilot and exported. For the v0.4.0 beta they are
-// the "needs testing" projects (user, 26/11/2026): ready-made projects with the parts not yet tried on
-// a real Pico, so testers can build them and send a hardware report without spending AI tokens.
+// The examples in the sidebar: projects built in BreadPilot and exported. v0.5.0 (user, 04/12/2026)
+// shows the easy, medium and hard projects (night light, climate station, reaction game), made only
+// of parts tried on a real Pico. The "needs testing" projects of v0.4.0-beta (parts not yet tried on a
+// real Pico) stay in examples.json but out of the list (Sidebar.tsx) until each passes on hardware.
 // examples.json keeps what each needs (its parts and pins, plan and code, from the exported project
 // files); the wiring comes from the layout engine for either power mode, the same as the original
-// project's. (The earlier easy, medium and hard examples are kept outside the repo for the full release.)
+// project's.
 import { buildSteps, layoutProject, resolveBuild, type BlockRequest, type Build, type BuildStep, type PowerMode, type Resolved } from "@breadpilot/circuit-core";
 import type { ApiProject, PlanPart } from "./projects/types";
 import RAW_EXAMPLES from "./examples/examples.json";

@@ -132,7 +132,9 @@ export function paintPanel(panel: HTMLElement, ctx: CanvasRenderingContext2D, wi
         const r = range.getClientRects()[0];
         if (!r || r.width === 0) continue;
         const b = box(r);
-        ctx.fillText(shownText(word, cs.textTransform), b.x, b.y + b.h / 2);
+        // Never wider than the page's own box for the word: the canvas can pick a wider cut of the
+        // same font than the page (macOS: the big headings), and the words then ran into each other.
+        ctx.fillText(shownText(word, cs.textTransform), b.x, b.y + b.h / 2, b.w);
       }
     }
     ctx.globalAlpha = 1;

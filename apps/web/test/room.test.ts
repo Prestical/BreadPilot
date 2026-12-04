@@ -1,6 +1,6 @@
 // M20 20.1: the room layout (scene/room/layout.ts) and the whiteboard text's mapping (homography.ts).
 import { describe, expect, it } from "vitest";
-import { AREAS, azimuthOf, boardDistance, cameraPath, cameraPathReversed, FLOOR_Y, playsReversed, focusView, moveDuration, nearestAngle, ROOM, roomDistanceLimit, toWorld, TURN_SPAN, viewFor, viewOf, WALK_SPAN, WALL_MARGIN, WHITEBOARD, whiteboardCorners } from "../src/scene/room/layout";
+import { AREAS, azimuthOf, boardDistance, cameraPath, cameraPathReversed, FLOOR_Y, playsReversed, focusView, moveDuration, NEAR, nearFor, nearestAngle, ROOM, roomDistanceLimit, toWorld, TURN_SPAN, viewFor, viewOf, WALK_SPAN, WALL_MARGIN, WHITEBOARD, whiteboardCorners } from "../src/scene/room/layout";
 import { applyQuad, quadTransform, type Pt } from "../src/scene/room/homography";
 import { DESK } from "../src/scene/Studio";
 import type { Vec3 } from "../src/scene/coords";
@@ -237,5 +237,15 @@ describe("whiteboard text mapping", () => {
     expect(c[0]![0]).toBeGreaterThan(c[1]![0]);
     expect(c[0]![1]).toBeGreaterThan(c[3]![1]);
     for (const p of c) expect(p[2]).toBeGreaterThan(w.pos[2]);
+  });
+});
+
+describe("the camera's near plane (no depth flicker, 04/12/2026)", () => {
+  it("moves out with the camera's distance, between 1 mm (close-ups) and 60 mm", () => {
+    expect(nearFor(25)).toBe(1); // the closest table view keeps 1 mm
+    expect(nearFor(1000)).toBe(20);
+    expect(nearFor(5000)).toBe(NEAR.max);
+    // depth step ~ d² / (near · 2^24): at 5 m it stays under a tenth of a millimetre
+    expect(5000 ** 2 / (nearFor(5000) * 2 ** 24)).toBeLessThan(0.1);
   });
 });

@@ -271,12 +271,12 @@ describe("power wiring (breadboard rails ↔ direct to Pico)", () => {
 });
 
 describe("store: new layout behaviour", () => {
-  it("M20 20.1: opens in Learn at the whiteboard; an example switches to Build; the Learn view can be changed", async () => {
+  it("opens in Build (user, 04/12/2026); Learn starts at the whiteboard; an example switches to Build; the Learn view can be changed", async () => {
     vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
     try {
       const { useApp } = await import("../src/store");
       const start = useApp.getInitialState();
-      expect(start.mode).toBe("learn");
+      expect(start.mode).toBe("build");
       expect(start.learnView).toBe("board");
       useApp.setState({ mode: "learn" });
       useApp.getState().setLearnView("table");

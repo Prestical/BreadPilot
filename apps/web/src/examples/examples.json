@@ -1,5 +1,153 @@
 [
  {
+  "id": "night-light",
+  "level": "Easy",
+  "title": "Night light dimmer",
+  "description": "A button turns a white LED on and off; a knob sets how bright it is.",
+  "idea": "A night light with a white LED, a push button and a potentiometer. Pressing the button turns the light on or off. While it's on, turning the knob sets how bright the LED is.",
+  "goal": "Use a button to turn a white LED on or off and a knob to set its brightness.",
+  "behavior": [
+   "The LED starts off.",
+   "Press the button to turn the LED on or off.",
+   "While the LED is on, turn the potentiometer to adjust its brightness."
+  ],
+  "parts": [
+   {
+    "kind": "led",
+    "color": "white",
+    "purpose": "night light"
+   },
+   {
+    "kind": "button",
+    "purpose": "toggle the light"
+   },
+   {
+    "kind": "pot",
+    "purpose": "set the LED brightness"
+   }
+  ],
+  "requests": [
+   {
+    "kind": "led",
+    "pin": "GP16",
+    "props": {
+     "color": "white"
+    }
+   },
+   {
+    "kind": "button",
+    "pin": "GP18"
+   },
+   {
+    "kind": "pot",
+    "pin": "GP26"
+   }
+  ],
+  "code": "from machine import Pin, PWM, ADC\nimport time\n\n# Set the button, LED brightness control, and knob pins.\nled = PWM(Pin(16))\nled.freq(1000)\nbutton = Pin(18, Pin.IN, Pin.PULL_UP)\nknob = ADC(26)\n\n# Start with the LED off and remember the button's last state.\nled_on = False\nlast_button = 1\nled.duty_u16(0)\n\n# Check the button and knob repeatedly.\nwhile True:\n    button_state = button.value()\n\n    # Toggle the LED once when the button is pressed.\n    if button_state == 0 and last_button == 1:\n        led_on = not led_on\n        time.sleep(0.03)\n    last_button = button_state\n\n    # Use the knob to set brightness only while the LED is on.\n    if led_on:\n        led.duty_u16(knob.read_u16())\n    else:\n        led.duty_u16(0)\n\n    # Pause briefly so the loop does not run too quickly.\n    time.sleep(0.03)\n",
+  "explanation": "The button toggles the white LED on or off. While it is on, turning the potentiometer changes the LED brightness; while it is off, the LED stays off."
+ },
+ {
+  "id": "climate",
+  "level": "Medium",
+  "title": "Room climate station",
+  "description": "Temperature and humidity on the OLED; a red LED warns when the room is too warm or humid.",
+  "idea": "A room climate station with a DHT11 sensor, the 1.3\" OLED display and a red LED. The screen shows the temperature and humidity with a title, icons and a humidity bar, and updates every 2 seconds. The red LED turns on and the screen says \"Open a window!\" when it's above 28 C or above 70 % humidity.",
+  "goal": "Show room temperature and humidity, and alert when either reading is too high.",
+  "behavior": [
+   "The OLED shows a title, temperature, humidity, simple icons, and a humidity bar.",
+   "The readings update every 2 seconds.",
+   "The red LED turns on and the screen says “Open a window!” when the temperature is above 28 °C or the humidity is above 70%.",
+   "The LED turns off and the alert clears when both readings are at or below their limits."
+  ],
+  "parts": [
+   {
+    "kind": "dht11",
+    "purpose": "measure room temperature and humidity"
+   },
+   {
+    "kind": "oled",
+    "purpose": "show readings, icons, humidity bar, and alert"
+   },
+   {
+    "kind": "led",
+    "color": "red",
+    "purpose": "alert when temperature or humidity is too high"
+   }
+  ],
+  "requests": [
+   {
+    "kind": "dht11",
+    "pin": "GP18"
+   },
+   {
+    "kind": "oled",
+    "pin": "GP16"
+   },
+   {
+    "kind": "led",
+    "pin": "GP20",
+    "props": {
+     "color": "red"
+    }
+   }
+  ],
+  "code": "from machine import Pin, I2C, PWM\nfrom sh1106 import SH1106_I2C\nimport dht\nimport time\n\n# Set the alert limits.\nTEMP_LIMIT = 28\nHUMIDITY_LIMIT = 70\n\n# Set up the sensor, display, and red LED on the listed pins.\nsensor = dht.DHT11(Pin(18))\ni2c = I2C(0, sda=Pin(16), scl=Pin(17), freq=400000)\noled = SH1106_I2C(128, 64, i2c)\nled = Pin(20, Pin.OUT)\ntime.sleep(1)\n\n# Read the sensor and update the display and LED every two seconds.\nwhile True:\n    try:\n        sensor.measure()\n        temperature = sensor.temperature()\n        humidity = sensor.humidity()\n\n        # Turn on the LED and show an alert if either reading is high.\n        alert = temperature > TEMP_LIMIT or humidity > HUMIDITY_LIMIT\n        led.value(1 if alert else 0)\n\n        # Show the readings, icons, humidity bar, and any alert.\n        oled.fill(0)\n        oled.title(\"Weather\")\n        oled.icon(\"thermometer\", 2, 16, scale=2)\n        oled.big_text(str(temperature), 22, 16, scale=2, style=\"block\")\n        oled.text(\"C\", 56, 24)\n        oled.icon(\"drop\", 2, 36, scale=1)\n        oled.text(\"Humidity: \" + str(humidity) + \"%\", 18, 36)\n        oled.bar(18, 46, 100, 6, humidity, 100, style=\"solid\")\n        if alert:\n            oled.center_text(\"Open a window!\", 56)\n        oled.show()\n    except OSError:\n        # Leave the LED off and show an error if the reading fails.\n        led.value(0)\n        oled.fill(0)\n        oled.title(\"Weather\")\n        oled.center_text(\"Sensor error\", 32)\n        oled.show()\n\n    # Wait long enough before trying the sensor again.\n    time.sleep(2)\n",
+  "explanation": "The program reads the DHT11 temperature and humidity every two seconds and shows the readings with icons and a humidity bar on the OLED. If temperature is above 28 °C or humidity is above 70%, it turns on the red LED and displays “Open a window!”; a failed reading shows a sensor error instead."
+ },
+ {
+  "id": "reaction",
+  "level": "Hard",
+  "title": "Reaction timer game",
+  "description": "Wait for GO!, then press as fast as you can: your time in milliseconds and your best.",
+  "idea": "A reaction timer game with the 1.3\" OLED display, two push buttons and a passive buzzer. Press button 1 to start. After a random wait of 1.5 to 4 seconds the buzzer beeps and the screen shows GO!, then press button 1 as fast as you can. The screen shows your reaction time in milliseconds and your best time. Pressing too early is a false start, with a low buzz. Button 2 clears the best time.",
+  "goal": "Test your reaction speed and keep track of your best time.",
+  "behavior": [
+   "Press button 1 to start a round.",
+   "After a random wait of 1.5 to 4 seconds, the buzzer beeps and the OLED shows GO!.",
+   "Press button 1 as quickly as you can. The OLED shows your reaction time in milliseconds and your best time.",
+   "Pressing button 1 before GO! triggers a low buzz to signal a false start.",
+   "Press button 2 to clear the best time."
+  ],
+  "parts": [
+   {
+    "kind": "oled",
+    "purpose": "show the game prompt and reaction times, including the best time."
+   },
+   {
+    "kind": "button",
+    "purpose": "start a round and stop the timer after GO!"
+   },
+   {
+    "kind": "button",
+    "purpose": "clear the best time"
+   },
+   {
+    "kind": "buzzer",
+    "purpose": "beep at GO! and sound a low false-start signal"
+   }
+  ],
+  "requests": [
+   {
+    "kind": "oled",
+    "pin": "GP16"
+   },
+   {
+    "kind": "button",
+    "pin": "GP18"
+   },
+   {
+    "kind": "button",
+    "pin": "GP20"
+   },
+   {
+    "kind": "buzzer",
+    "pin": "GP22"
+   }
+  ],
+  "code": "from machine import Pin, I2C, PWM\nfrom sh1106 import SH1106_I2C\nimport time\nimport random\n\n# Set up the OLED, buttons, and quiet buzzer.\ni2c = I2C(0, sda=Pin(16), scl=Pin(17), freq=400000)\noled = SH1106_I2C(128, 64, i2c)\nbutton1 = Pin(18, Pin.IN, Pin.PULL_UP)\nbutton2 = Pin(20, Pin.IN, Pin.PULL_UP)\nbuzzer_pin = Pin(22, Pin.OUT, value=1)\n\n# Play a short note, then make sure the buzzer is off.\ndef beep(frequency, duration):\n    pwm = PWM(Pin(22))\n    pwm.freq(frequency)\n    pwm.duty_u16(32768)\n    time.sleep(duration)\n    pwm.deinit()\n    buzzer_pin = Pin(22, Pin.OUT, value=1)\n\n# Show the ready message and set the game tracking values.\nbest = None\nstate = \"idle\"\nbtn1_prev = 1\nbtn2_prev = 1\noled.fill(0)\noled.title(\"Reaction Game\")\noled.center_text(\"Press BTN1\", 28)\noled.show()\n\n# Check the buttons and update the game screen continuously.\nwhile True:\n    btn1_now = button1.value()\n    btn2_now = button2.value()\n    btn1_pressed = btn1_now == 0 and btn1_prev == 1\n    btn2_pressed = btn2_now == 0 and btn2_prev == 1\n\n    # Button 2 clears the saved best time.\n    if btn2_pressed:\n        best = None\n        oled.fill(0)\n        oled.title(\"Best cleared\")\n        oled.center_text(\"Press BTN1\", 28)\n        oled.show()\n\n    # Button 1 starts a round and chooses a random wait.\n    if state == \"idle\" and btn1_pressed:\n        wait_ms = random.randint(1500, 4000)\n        wait_start = time.ticks_ms()\n        state = \"waiting\"\n        oled.fill(0)\n        oled.title(\"Get ready\")\n        oled.center_text(\"Wait for GO!\", 28)\n        oled.show()\n\n    # A premature press gives a low warning buzz.\n    elif state == \"waiting\" and btn1_pressed:\n        beep(262, 0.2)\n        state = \"idle\"\n        oled.fill(0)\n        oled.title(\"False start\")\n        oled.center_text(\"Press BTN1\", 28)\n        oled.show()\n\n    # After the random wait, show GO! and start timing.\n    if state == \"waiting\" and time.ticks_diff(time.ticks_ms(), wait_start) >= wait_ms:\n        beep(880, 0.1)\n        go_start = time.ticks_ms()\n        state = \"go\"\n        oled.fill(0)\n        oled.title(\"GO!\")\n        oled.center_text(\"Press BTN1!\", 28)\n        oled.show()\n\n    # A press after GO! records and displays the reaction time.\n    elif state == \"go\" and btn1_pressed:\n        reaction = time.ticks_diff(time.ticks_ms(), go_start)\n        if best is None or reaction < best:\n            best = reaction\n        state = \"result\"\n        oled.fill(0)\n        oled.title(\"Reaction\")\n        oled.text(str(reaction) + \" ms\", 0, 24)\n        oled.text(\"Best: \" + str(best) + \" ms\", 0, 40)\n        oled.show()\n\n    # Return to the ready screen after showing the result.\n    elif state == \"result\" and btn1_pressed:\n        state = \"idle\"\n        oled.fill(0)\n        oled.title(\"Reaction Game\")\n        oled.center_text(\"Press BTN1\", 28)\n        oled.show()\n\n    btn1_prev = btn1_now\n    btn2_prev = btn2_now\n    time.sleep(0.01)\n",
+  "explanation": "Press BTN1 to start a round, then wait for the random delay and the GO! signal. Press BTN1 again as quickly as possible to see your time and best time; an early press gives a low buzz. Press BTN2 to clear the best time."
+ },
+ {
   "id": "test-0-96-oled",
   "level": "Needs testing",
   "title": "0.96\" OLED",

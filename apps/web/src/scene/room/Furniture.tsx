@@ -13,6 +13,13 @@ import { BUILD, LEARN, ROOM_COLORS, type LightRig } from "./palette";
 import { colourCodePosterTexture, drawerLabelsTexture, softBoxShadowTexture, softShadowTexture } from "./roomTextures";
 
 export const none = () => null;
+
+/**
+ * For a thin layer lying on another surface (the whiteboard's face, painted shadows, a poster, the
+ * mat's print): drawn a little nearer in depth than the surface under it, so the two never fight
+ * (flicker) at a distance, whatever the depth precision (with the near plane in layout.ts nearFor).
+ */
+export const DECAL = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } as const;
 type V3 = [number, number, number];
 
 const mats = new Map<string, MeshStandardMaterial>();
@@ -33,10 +40,10 @@ export const M = {
   drawer: () => mat("drawer", () => new MeshStandardMaterial({ color: ROOM_COLORS.drawer, roughness: 0.22, metalness: 0 })),
   shelf: () => mat("shelf", () => new MeshStandardMaterial({ color: ROOM_COLORS.shelf, roughness: 0.6 })),
   matSlab: () => mat("mat-slab", () => new MeshStandardMaterial({ color: "#245c47", roughness: 0.9 })),
-  matPrint: (tex: Texture) => mat("mat-print", () => new MeshStandardMaterial({ map: tex, roughness: 0.85 })),
-  paper: (tex: Texture, key: string) => mat(`paper-${key}`, () => new MeshStandardMaterial({ map: tex, roughness: 0.85 })),
-  shadow: () => mat("soft-shadow", () => new MeshStandardMaterial({ color: "#000000", alphaMap: softShadowTexture(), transparent: true, depthWrite: false, opacity: 0.38 })),
-  boxShadow: () => mat("soft-box-shadow", () => new MeshStandardMaterial({ color: "#000000", alphaMap: softBoxShadowTexture(), transparent: true, depthWrite: false, opacity: 0.4 })),
+  matPrint: (tex: Texture) => mat("mat-print", () => new MeshStandardMaterial({ map: tex, roughness: 0.85, ...DECAL })),
+  paper: (tex: Texture, key: string) => mat(`paper-${key}`, () => new MeshStandardMaterial({ map: tex, roughness: 0.85, ...DECAL })),
+  shadow: () => mat("soft-shadow", () => new MeshStandardMaterial({ color: "#000000", alphaMap: softShadowTexture(), transparent: true, depthWrite: false, opacity: 0.38, ...DECAL })),
+  boxShadow: () => mat("soft-box-shadow", () => new MeshStandardMaterial({ color: "#000000", alphaMap: softBoxShadowTexture(), transparent: true, depthWrite: false, opacity: 0.4, ...DECAL })),
 };
 
 /** A soft painted shadow lying on a surface (floor: rotation -90° about x). */
@@ -182,7 +189,7 @@ export function BuildDesk({ t, floorY, rig }: { t: TableSize; floorY: number; ri
         <Rounded size={[300, 190, 16]} position={[0, 0, 0]} radius={6} material={M.graphite()} />
         <mesh position={[0, 0, 8.6]} raycast={none}>
           <planeGeometry args={[272, 162]} />
-          <meshStandardMaterial color="#11141c" emissive="#2a2550" emissiveIntensity={0.6} roughness={0.2} />
+          <meshStandardMaterial color="#11141c" emissive="#2a2550" emissiveIntensity={0.6} roughness={0.2} {...DECAL} />
         </mesh>
         <mesh position={[0, -98, 4]} raycast={none}>
           <boxGeometry args={[280, 3, 3]} />
@@ -363,7 +370,7 @@ export function DrawerCabinet({ width, depth, height, floorY }: { width: number;
       {/* Label strips across the drawers' tops: one plane, one texture. */}
       <mesh position={[0, top - gridH / 2, depth / 2 + 12.4]} raycast={none}>
         <planeGeometry args={[cell.w * cols, gridH]} />
-        <meshStandardMaterial map={labels} transparent alphaTest={0.5} roughness={0.8} />
+        <meshStandardMaterial map={labels} transparent alphaTest={0.5} roughness={0.8} {...DECAL} />
       </mesh>
       <SoftShadow position={[0, floorY + 0.5, 0]} size={[width + 160, depth + 160]} box opacity={0.45} />
     </group>
@@ -401,7 +408,7 @@ export function ToolBoard({ width, height, board }: { width: number; height: num
     const t = board.clone();
     t.needsUpdate = true;
     t.repeat.set(width / 200, height / 200);
-    return new MeshStandardMaterial({ map: t, roughness: 0.8 });
+    return new MeshStandardMaterial({ map: t, roughness: 0.8, ...DECAL });
   });
   const hook = (x: number, y: number) => (
     <mesh key={`h${x},${y}`} position={[x, y, 22]} rotation={[Math.PI / 2, 0, 0]} material={steel} raycast={none}>
@@ -453,7 +460,7 @@ export function ToolBoard({ width, height, board }: { width: number; height: num
         <Rounded size={[150, 250, 50]} position={[0, 0, 0]} radius={14} material={yellow} shadows={false} />
         <mesh position={[0, 60, 25.5]} raycast={none}>
           <planeGeometry args={[110, 60]} />
-          <meshStandardMaterial color="#9fb19a" emissive="#9fb19a" emissiveIntensity={0.15} roughness={0.3} />
+          <meshStandardMaterial color="#9fb19a" emissive="#9fb19a" emissiveIntensity={0.15} roughness={0.3} {...DECAL} />
         </mesh>
         <mesh position={[0, -35, 27]} rotation={[Math.PI / 2, 0, 0]} material={dark} raycast={none}>
           <cylinderGeometry args={[34, 34, 8, 24]} />
@@ -519,7 +526,7 @@ export function RoomWindow({ width, height, rig }: { width: number; height: numb
     <group>
       <mesh position={[0, 0, 1]} raycast={none}>
         <planeGeometry args={[width, height]} />
-        <meshStandardMaterial color={rig.window.glass} emissive={rig.window.glass} emissiveIntensity={rig.window.glow} roughness={0.1} />
+        <meshStandardMaterial color={rig.window.glass} emissive={rig.window.glass} emissiveIntensity={rig.window.glow} roughness={0.1} {...DECAL} />
       </mesh>
       {/* Outer frame, a mullion and a transom. */}
       <Part size={[width + 60, 40, 60]} position={[0, height / 2 + 20, 20]} material={frame} />
@@ -542,7 +549,7 @@ export function CeilingPanel({ size, rig }: { size: [number, number]; rig: Light
       <Rounded size={[w + 40, 30, d + 40]} position={[0, -15, 0]} radius={6} material={M.aluminium()} shadows={false} />
       <mesh position={[0, -30.6, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={none}>
         <planeGeometry args={[w, d]} />
-        <meshStandardMaterial color="#ffffff" emissive="#fff7ec" emissiveIntensity={rig.ceilingGlow} toneMapped={false} />
+        <meshStandardMaterial color="#ffffff" emissive="#fff7ec" emissiveIntensity={rig.ceilingGlow} toneMapped={false} {...DECAL} />
       </mesh>
     </group>
   );

@@ -10,7 +10,7 @@ import { useMemo } from "react";
 import { MeshStandardMaterial, type Texture } from "three";
 import { BUILD, LEARN, ROOM_COLORS, type LightRig } from "./palette";
 import { AREAS, LEARN_CORNER, ROOM, WHITEBOARD, WHITEBOARD_DEPTH } from "./layout";
-import { CeilingPanel, DrawerCabinet, Framed, M, mat, none, Part, RoomWindow, Rounded, SoftShadow, ToolBoard, WallShelf } from "./Furniture";
+import { CeilingPanel, DECAL, DrawerCabinet, Framed, M, mat, none, Part, RoomWindow, Rounded, SoftShadow, ToolBoard, WallShelf } from "./Furniture";
 import { breadboardBlueprintTexture, colourCodePosterTexture, floorTexture, ledSchematicTexture, ohmPosterTexture, pegboardTexture, plasterTexture } from "./roomTextures";
 import { DESK } from "../Studio";
 import { useQualitySettings } from "../quality";
@@ -118,9 +118,9 @@ export function Whiteboard({ texture, rig }: { texture?: Texture | null; rig: Li
       <mesh position={[x, y, front + 0.5]} raycast={none}>
         <planeGeometry args={[WHITEBOARD.width, WHITEBOARD.height]} />
         {texture ? (
-          <meshStandardMaterial key="painted" color="#ffffff" map={texture} roughness={0.45} metalness={0} emissive="#ffffff" emissiveMap={texture} emissiveIntensity={glow} />
+          <meshStandardMaterial key="painted" color="#ffffff" map={texture} roughness={0.45} metalness={0} emissive="#ffffff" emissiveMap={texture} emissiveIntensity={glow} {...DECAL} />
         ) : (
-          <meshStandardMaterial key="plain" color={LEARN.board} roughness={0.45} emissive={LEARN.board} emissiveIntensity={glow} />
+          <meshStandardMaterial key="plain" color={LEARN.board} roughness={0.45} emissive={LEARN.board} emissiveIntensity={glow} {...DECAL} />
         )}
       </mesh>
       {/* Brackets holding the board to the wall. */}

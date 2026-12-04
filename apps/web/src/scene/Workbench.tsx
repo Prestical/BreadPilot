@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { Canvas, invalidate as invalidateAll, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
-import { Box3, CanvasTexture, NeutralToneMapping, SRGBColorSpace, Vector3, WebGLRenderTarget, type Object3D } from "three";
+import { Box3, CanvasTexture, NeutralToneMapping, SRGBColorSpace, Vector3, WebGLRenderTarget, type Object3D, type PerspectiveCamera } from "three";
 import type { Resolved } from "@breadpilot/circuit-core";
 import { BenchArea, boardKey } from "./BenchArea";
 import { BOARD } from "./coords";
@@ -16,7 +16,7 @@ import { QUALITY, useQuality } from "../perf/quality";
 import { QualityContext } from "./quality";
 import type { Target } from "./targets";
 import { BuildCorner, LearnCorner, Room, SideWalls, Whiteboard } from "./room/Room";
-import { AREAS, FOV, toWorld, azimuthOf, cameraPath, cameraPathReversed, focusView, playsReversed, moveDuration, nearestAngle, roomDistanceLimit, viewFor, viewOf, whiteboardCorners, type AreaId, type CameraView, type LearnView, type ViewId } from "./room/layout";
+import { AREAS, FOV, nearFor, toWorld, azimuthOf, cameraPath, cameraPathReversed, focusView, playsReversed, moveDuration, nearestAngle, roomDistanceLimit, viewFor, viewOf, whiteboardCorners, type AreaId, type CameraView, type LearnView, type ViewId } from "./room/layout";
 import { quadTransform, type Pt } from "./room/homography";
 import { BOARD_BG, paintPanel } from "./room/boardTexture";
 import type { Vec3 } from "./coords";
@@ -162,6 +162,14 @@ function CameraRig({ mode, learnView, focus, resetSignal, onSettled, moving }: {
   useFrame(({ invalidate }) => {
     const c = ref.current;
     if (!c) return;
+    // The near plane follows the camera's distance (nearFor): no depth fighting far away, no
+    // clipping close up. Re-set only on a real change (a projection update each frame is wasted).
+    const cam = c.camera as PerspectiveCamera;
+    const near = nearFor(c.getPosition(tmpA, false).distanceTo(c.getTarget(tmpB, false)));
+    if (Math.abs(near - cam.near) > cam.near * 0.08) {
+      cam.near = near;
+      cam.updateProjectionMatrix();
+    }
     const tw = tween.current;
     if (tw && tw.seq === seq.current) {
       const t = Math.min(1, (performance.now() - tw.start) / tw.ms);
@@ -269,11 +277,17 @@ function PinToScreen({ anchor, target, keepVisible = false }: { anchor: [number,
  * pointer). At rest with the board off screen or too small to read, the lesson shows beside the
  * view instead (onDock); while the camera moves it never does.
  */
-function PinWhiteboard({ el, onDock, moving }: { el: HTMLDivElement; onDock(docked: boolean): void; moving: MutableRefObject<boolean> }) {
+function PinWhiteboard({ el, onDock, moving, arrived }: { el: HTMLDivElement; onDock(docked: boolean): void; moving: MutableRefObject<boolean>; arrived: boolean }) {
   const corners = useMemo(() => whiteboardCorners().map((p) => new Vector3(...p)), []);
   const v = useMemo(() => new Vector3(), []);
   const docked = useRef<boolean | null>(null);
   const active = useRef<boolean | null>(null);
+  // Drawing on demand: nothing else may draw once the camera has stopped, so ask for the frame that
+  // makes the arrival's dock decision now, not at the next unrelated redraw.
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (arrived) invalidate();
+  }, [arrived, invalidate]);
   // Leaving Learn: the panel stays in the page (20.2c), so switch it off on the way out.
   useEffect(
     () => () => {
@@ -301,7 +315,10 @@ function PinWhiteboard({ el, onDock, moving }: { el: HTMLDivElement; onDock(dock
       const minScale = docked.current === false ? MIN_BOARD_SCALE - 0.05 : MIN_BOARD_SCALE;
       if (onScreen && scale >= minScale) matrix = quadTransform(WHITEBOARD_PX.width, WHITEBOARD_PX.height, quad);
     }
-    const dock = !moving.current && !matrix;
+    // Only once the camera has arrived in Learn (user, 04/12/2026: the whiteboard flickered on the
+    // way from Build): on the first frame of a switch the board is still off screen and the move
+    // hasn't started yet, which docked the lesson card for one frame, then undocked it.
+    const dock = arrived && !moving.current && !matrix;
     if (docked.current !== dock) {
       docked.current = dock;
       perfMark(dock ? "dock" : "undock");
@@ -511,7 +528,7 @@ export default function Workbench({ mode, learnView, build, learn, resetSignal, 
       {anchor && popupTarget && <PinToScreen anchor={anchor} target={popupTarget} />}
       {mode === "learn" && lessonPopupTarget && <PinToScreen anchor={lessonAnchor} target={lessonPopupTarget} keepVisible />}
       {/* Until the camera has left Learn, the board keeps its text. */}
-      {(mode === "learn" || settled === "learn") && whiteboardEl && onWhiteboardDock && <PinWhiteboard el={whiteboardEl} onDock={onWhiteboardDock} moving={moving} />}
+      {(mode === "learn" || settled === "learn") && whiteboardEl && onWhiteboardDock && <PinWhiteboard el={whiteboardEl} onDock={onWhiteboardDock} moving={moving} arrived={mode === "learn" && settled === "learn"} />}
 
       {(perfEnabled() || showPerf) && <PerfProbe />}
       <WarmUp warmKey={`${contentsKey(build.model)}#${contentsKey(learn.model)}#${quality}`} />

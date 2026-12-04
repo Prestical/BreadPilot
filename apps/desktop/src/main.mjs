@@ -37,6 +37,13 @@ const DEV = !app.isPackaged;
 const NAME = DEV ? "BreadPilot Dev" : "BreadPilot";
 app.setName(NAME);
 app.setPath("userData", join(app.getPath("appData"), NAME));
+// Linux only: the 3D room needs WebGL, and without a usable graphics card (a virtual machine, a
+// missing driver, the AppImage catalog's test machine) Chromium no longer falls back to software
+// WebGL by itself, so the window stayed empty. This lets it use SwiftShader then. Not on macOS and
+// Windows (user, 04/12/2026: memory use went up; their GPUs don't need it). Its "unsafe" is about
+// web pages from anywhere using it: this window only ever shows BreadPilot's own page
+// (setWindowOpenHandler and will-navigate below send everything else to the browser).
+if (process.platform === "linux") app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 const USER_DIR = app.getPath("userData");
 const DATA_DIR = join(USER_DIR, "data");
 const KEY_FILE = join(USER_DIR, "key.bin");
