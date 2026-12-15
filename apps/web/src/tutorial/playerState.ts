@@ -8,7 +8,7 @@ import type { Target } from "../scene/targets";
 import { checkClick, checkWire, type Feedback } from "./engine";
 import { chapterBuild } from "./engine";
 import type { ExplainTarget } from "./explain";
-import { answerKey, canAdvance, circuitOf, stepCount, tourChapter, type Answer, type Progress } from "./player";
+import { answerKey, canAdvance, circuitOf, lessonDone, revealsLater, stepCount, tourChapter, type Answer, type Progress } from "./player";
 import { checkTurn, moreHint, NEW_TURN, toggleAnswer, type TurnState } from "./turn";
 import type { Build } from "@breadpilot/circuit-core";
 
@@ -53,6 +53,16 @@ export function start(t: TutorialState, fromPage = 0): TutorialState {
   return { ...t, intro: false, finished: false, page: fromPage, step: 0, ...freshStep };
 }
 
+/** The page a lesson's start screen continues at: 0 for a new or finished lesson. */
+export const resumePage = (c: CourseModel, t: TutorialState) => (t.page > 0 && !lessonDone(lm(c, t), t.completed) ? t.page : 0);
+
+/** The → key: what the highlighted button of the start screen, a page or the end screen does (the last lesson's end stays). */
+export function forward(c: CourseModel, t: TutorialState): TutorialState {
+  if (t.intro) return start(t, resumePage(c, t));
+  if (t.finished) return t.lesson + 1 < c.lessons.length ? goLesson(t, t.lesson + 1) : t;
+  return next(c, t);
+}
+
 export function goPage(t: TutorialState, page: number): TutorialState {
   return { ...t, intro: false, finished: false, page, step: 0, ...freshStep };
 }
@@ -78,12 +88,18 @@ export function back(c: CourseModel, t: TutorialState): TutorialState {
   return { ...t, intro: true, ...freshStep };
 }
 
-/** Choosing on a question page; a locked answer doesn't change. */
-export function answer(c: CourseModel, t: TutorialState, a: Partial<Answer>): TutorialState {
-  const key = answerKey(lm(c, t), t.page);
+/**
+ * Choosing on a question page saves the answer (with its reason, where the page asks for one). Once the
+ * right answer shows it doesn't change; a prediction explained on a later page can still be changed.
+ */
+export function answer(c: CourseModel, t: TutorialState, a: Pick<Partial<Answer>, "choice" | "reason">): TutorialState {
+  const l = lm(c, t);
+  const page = l.lesson.pages[t.page];
+  const key = answerKey(l, t.page);
   const old = t.answers[key];
-  if (old?.locked) return t;
-  const merged: Answer = { choice: -1, locked: false, ...old, ...a };
+  if (old?.locked && !revealsLater(l, t.page)) return t;
+  const merged: Answer = { choice: -1, ...old, ...a, locked: false };
+  merged.locked = merged.choice >= 0 && (page?.kind !== "predict" || !page.reasons || (merged.reason ?? -1) >= 0);
   return { ...t, answers: { ...t.answers, [key]: merged } };
 }
 

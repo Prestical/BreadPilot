@@ -24,13 +24,14 @@ const PINS = JSON.parse(readFileSync(join(REPO, "tools/arduino/toolchain.json"),
 /** arduino-cli and the tools it installs: development and tests only (D16). */
 const DEV_ONLY = new Set(["arduino-cli", ...PINS.devOnly.tools.map((t) => t.name), "serial-monitor"]);
 /** The license texts the compiler is shipped with (tools/arduino/licenses). */
-const COMPILER_TEXTS = ["GPL-3.0.txt", "GCC-exception-3.1.txt", "LGPL-2.1.txt", "LGPL-3.0.txt", "avr-libc.txt"];
+const COMPILER_TEXTS = ["GPL-3.0.txt", "GCC-exception-3.1.txt", "LGPL-2.1.txt", "LGPL-3.0.txt", "avr-libc.txt", "mingw-w64-runtime.txt", "mingw-w64-winpthreads.txt"];
 /** Components THIRD_PARTY_NOTICES.md must name when they ship: [what to look for in the stage, name in the notices]. */
 const MUST_BE_NAMED = [
   [(f) => f.startsWith("compiler/avr-core/"), "Arduino AVR core"],
   [(f) => f.startsWith("compiler/avr-gcc/"), "avr-gcc"],
   [(f) => f.startsWith("compiler/avr-gcc/") && f.includes("/avr/lib/"), "avr-libc"],
   [(f) => f.startsWith("compiler/avr-gcc/"), "GMP"],
+  [(f) => /^compiler\/avr-gcc\/.+\.(dll|exe)$/i.test(f), "mingw-w64"],
   [(f) => f.startsWith("node_modules/avr8js/"), "avr8js"],
   [(f) => f.endsWith(".uf2"), "MicroPython"],
   [(f) => f.startsWith("node_modules/littlefs/") || /littlefs[^/]*\.wasm$/.test(f), "littlefs"],
@@ -51,7 +52,9 @@ function coreLicence(path) {
 
 /** The licence of a file inside compiler/avr-gcc/<version>/ (path relative to that folder), or null. */
 function gccLicence(rel) {
-  if (/\.dll$/i.test(rel)) return null; // a Windows build's runtime libraries: each has to be looked at
+  // A Windows build's libraries, each looked at by name; any other .dll stops the build.
+  if (/(^|\/)libwinpthread-1\.dll$/.test(rel)) return "MIT AND BSD-3-Clause (mingw-w64 winpthreads)";
+  if (/\.dll$/i.test(rel) && !/^libexec\/gcc\/avr\/[\d.]+\/liblto_plugin-0\.dll$/.test(rel)) return null;
   if (rel.startsWith("avr/lib/ldscripts/")) return "FSF all-permissive (binutils linker scripts, notice in the file)";
   if (/^avr\/(include|lib)\//.test(rel)) return "BSD-3-Clause (avr-libc, AVR device headers)";
   if (/^lib\/gcc\/avr\/[\d.]+\/(avr5\/lib(gcc|gcov)\.a|include\/|include-fixed\/)/.test(rel)) return "GPL-3.0-or-later WITH GCC-exception-3.1 (GCC runtime library)";
@@ -93,7 +96,7 @@ function npmLicence(stage, rel, cache) {
 /** The licence of one staged file (path relative to the stage, with "/"), or null when none is known. */
 export function licenceOf(stage, rel, cache = new Map()) {
   if (rel.split("/").includes("node_modules")) return npmLicence(stage, rel, cache);
-  if (["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"].includes(rel) || /^compiler\/licenses\/[\w.-]+\.txt$/.test(rel)) return TEXT;
+  if (["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "web/third-party-licenses.txt", "web/licenses.json"].includes(rel) || /^compiler\/licenses\/[\w.-]+\.txt$/.test(rel)) return TEXT;
   if (/^[\w-]+\.mjs$/.test(rel) || rel === "package.json" || rel === "compiler/installed.json") return APACHE;
   if (rel.startsWith("compiler/avr-core/")) return coreLicence(join(stage, rel));
   const gcc = /^compiler\/avr-gcc\/[^/]+\/(.+)$/.exec(rel);
@@ -142,6 +145,7 @@ export function checkLicences(stage) {
     files.push([rel, licence ?? "?"]);
   }
   const names = files.map(([f]) => f);
+  if (names.includes("web/index.html") && !names.includes("web/third-party-licenses.txt")) problems.push("web/third-party-licenses.txt: missing (the licenses of the packages built into the page)");
   if (names.some((f) => f.startsWith("compiler/"))) {
     for (const t of COMPILER_TEXTS) if (!names.includes(`compiler/licenses/${t}`)) problems.push(`compiler/licenses/${t}: missing (the compiler must ship with it)`);
   }

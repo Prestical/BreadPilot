@@ -1,6 +1,6 @@
 # Test results: Arduino Uno R3 projects
 
-Tested on 15 December 2026 with a development version. Arduino Uno R3 support is not in a release yet.
+Tested with a development version. Arduino Uno R3 support is not in a release yet.
 
 **In short:** on 14 ideas kept apart from the fixes, GPT-6 Luna made 13 right and the default local
 model, Qwen3 4B, made 6 right. Wiring, parts and refusals were right with both. The local model's
@@ -112,5 +112,34 @@ and when the fixes for a false description break a program that ran, the program
 
 One of set A's checks, for the knob that sets the blink speed, was corrected after the second run: it had
 failed a right program.
+
+## Simulator timing against a real board
+
+Measured on one Arduino Uno R3 compatible board with a CH340 USB chip. The same
+compiled sketch ([uno-timing.ino](../../data/hardware-tests/uno-timing/uno-timing.ino)) ran in the
+simulator and on the board. Times are in microseconds, the middle of three rounds.
+
+| Measured | Simulator | Board | Difference |
+|---|---|---|---|
+| `delay(1000)` | 1,000,012 | 1,000,012 | 0.00 % |
+| 100 × `delayMicroseconds(100)` | 9,960 | 9,956 | +0.04 % |
+| 2000 × `digitalWrite` | 9,308 | 9,308 | 0.00 % |
+| 2000 × `digitalRead` | 6,040 | 6,040 | 0.00 % |
+| 200 × `analogRead` | 21,124 | 20,804 | +1.54 % |
+| 2000 × `analogWrite` | 13,080 | 13,080 | 0.00 % |
+| 2000 × whole-number math (`long`) | 10,064 | 10,064 | 0.00 % |
+| 1000 × `float` math | 40,360 | 40,364 | -0.01 % |
+| `analogWrite(9, 191)`: on time | 1,522 | 1,522 | 0.00 % |
+| `analogWrite(9, 191)`: off time | 507 | 507 | 0.00 % |
+| 97 bytes over Serial at 9600 baud | 101,320 | 100,920 | +0.40 % |
+
+- **The largest difference is `analogRead`:** the simulator takes about 1.6 µs longer per reading
+  (105.6 instead of 104.0). It was left as it is: far too small to see in an LED or a knob.
+- **The board's clock** ran 0.03 % faster than the test computer's over one minute. The sketch times
+  itself with the board's own clock, so the table doesn't include this.
+- **Not covered:** other boards, whose clocks can be further off, a sketch's own interrupts, and
+  electrical effects such as a button's contact bounce, which the simulator doesn't have.
+
+To repeat it: `npm run timing:uno -- --board` (it replaces the program on the board).
 
 BreadPilot is not affiliated with or endorsed by Arduino or OpenAI.

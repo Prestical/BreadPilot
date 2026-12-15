@@ -369,7 +369,7 @@ async function createWindow(pairingUrl) {
 let licensesWin = null;
 function showLicenses() {
   if (licensesWin) return licensesWin.focus();
-  const files = licenseFiles(PATHS.notices, join(PATHS.compiler, "licenses"));
+  const files = licenseFiles(PATHS.notices, join(PATHS.compiler, "licenses"), PATHS.web);
   licensesWin = new BrowserWindow({ width: 760, height: 720, title: "Licenses", autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } });
   licensesWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   licensesWin.webContents.on("will-navigate", (e, url) => {

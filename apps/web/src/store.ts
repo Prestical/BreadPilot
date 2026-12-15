@@ -143,14 +143,16 @@ interface AppState {
   /** Leaves the start screen, at `fromPage` to continue where the learner left off. */
   tutStart(fromPage?: number): void;
   tutNext(): void;
+  /** The → key: Next, and also the start and end screens' main button. */
+  tutForward(): void;
   /** "Your turn" pages (20.6e): check the learner's circuit, show the next hint, lay the answer on the table. */
   tutTurnCheck(build: Build): void;
   tutTurnHint(): void;
   tutTurnAnswer(): void;
   tutBack(): void;
   tutTarget(t: Target): void;
-  /** A choice on a question page (lock it with `locked: true`). */
-  tutAnswer(a: Partial<Answer>): void;
+  /** A choice on a question page; choosing saves it. */
+  tutAnswer(a: Pick<Partial<Answer>, "choice" | "reason">): void;
   /** 20.4e: explain a part, wire, pin or code line (null closes it; the same one again toggles). */
   tutExplain(e: ExplainTarget | null): void;
 }
@@ -557,6 +559,7 @@ export const useApp = create<AppState>((set, get) => {
   },
   tutStart: (fromPage) => setTut(player.start(get().tut, fromPage)),
   tutNext: () => setTut(player.next(COURSES[get().tut.course]!, get().tut)),
+  tutForward: () => setTut(player.forward(COURSES[get().tut.course]!, get().tut)),
   tutBack: () => setTut(player.back(COURSES[get().tut.course]!, get().tut)),
   tutTarget: (target) => setTut(player.target(COURSES[get().tut.course]!, get().tut, target)),
   tutAnswer: (a) => setTut(player.answer(COURSES[get().tut.course]!, get().tut, a)),

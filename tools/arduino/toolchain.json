@@ -302,6 +302,7 @@
         "url": "https://codeload.github.com/arduino/toolchain-avr/tar.gz/refs/tags/7.3.0-atmel3.6.1-arduino7",
         "sha256": "7d9e539ceb40c214a7d4a677e5140eb20854e330a8fce6d5b1b0605ba9144ed8",
         "size": 880939,
+        "without": "toolchain-precompiled",
         "what": "Arduino's build scripts and patches for avr-gcc 7.3.0-atmel3.6.1-arduino7",
         "licence": "GPL-2.0-or-later (scripts); each patch under the licence of what it patches"
       },
@@ -310,6 +311,7 @@
         "url": "https://codeload.github.com/arduino/ArduinoCore-avr/tar.gz/refs/tags/1.8.8",
         "sha256": "e37de8a50ccf3a6a43aee2d482c066519ec05fb7fff63f57fd9daf0fd238b808",
         "size": 7945284,
+        "without": "drivers",
         "what": "Arduino AVR core 1.8.8 (the shipped core is its own source; this is the tagged repository)",
         "licence": "LGPL-2.1-or-later"
       }

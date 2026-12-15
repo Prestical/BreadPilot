@@ -2,7 +2,7 @@
 // its lessons hang from it as branches, each with its state (done, started, not started) from the
 // progress saved on this computer. Picking a lesson opens its start screen in Learn, so any lesson
 // can be reached directly; nothing has to be played first.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { COURSES } from "../lessons/course";
 import { courseProgress, useApp } from "../store";
 import { lessonNumber, lessonState, type LessonState } from "../tutorial/player";
@@ -84,6 +84,20 @@ export function LessonTree() {
                         );
                       })}
                     </ol>
+                  )}
+                  {!shut && c.course.credits && (
+                    <p className="tree-credits small muted">
+                      Facts checked with:{" "}
+                      {c.course.credits.map((x, i) => (
+                        <Fragment key={x.url}>
+                          {i > 0 && "; "}
+                          <a href={x.url} target="_blank" rel="noreferrer">
+                            {x.title}
+                          </a>
+                          , {x.by} ({x.licence})
+                        </Fragment>
+                      ))}
+                    </p>
                   )}
                 </li>
               );

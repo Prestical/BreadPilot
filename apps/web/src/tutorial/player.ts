@@ -12,9 +12,7 @@ export interface Answer {
   choice: number;
   /** The second tier: why (predict pages with reasons). */
   reason?: number;
-  /** The third tier: how sure. */
-  sure?: boolean;
-  /** Locked in: can't be changed, Next is open. */
+  /** Answered in full: Next is open. */
   locked: boolean;
 }
 
@@ -67,7 +65,7 @@ export function questionOf(page: Page): { question: string; choices: string[]; a
   return undefined;
 }
 
-/** A prediction's answer is shown on its explain page; with none, right after it's locked in. */
+/** A prediction's answer is shown on its explain page; with none, right after it's chosen. */
 export function revealsLater(lm: LessonModel, page: number): boolean {
   const p = lm.lesson.pages[page]!;
   return p.kind === "predict" && !!p.id && lm.lesson.pages.some((q) => q.kind === "explain" && q.predict === p.id);

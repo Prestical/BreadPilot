@@ -20,6 +20,12 @@ files:
   - "**/*"
   - "!**/.*" # no hidden files at all (belt and braces: the stage has none)
   - "!**/*.map"
+  - "!compiler{,/**}" # copied below
+# The Arduino compiler, copied as it is: "files" leaves out every .a and .o file, which are the
+# compiler's own libraries (scripts/check-packaged.mjs checks that all of it is there).
+extraResources:
+  - from: .stage/compiler
+    to: app/compiler
 npmRebuild: false # no native modules
 publish: null # never uploads anything (releases are made by hand / in D8)
 

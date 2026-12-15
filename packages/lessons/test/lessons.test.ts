@@ -52,6 +52,9 @@ describe("reading the files strictly", () => {
   it("names the place of an unknown field (a typo is an error, not ignored)", () => {
     expect(() => parseLesson(lesson([read({ pionts: [] })]))).toThrow(/pages\[0\]\.pionts: unknown field/);
     expect(() => parseCourse({ ...COURSE, licence: undefined })).toThrow(/course.json.licence: is missing/);
+    const credit = { title: "A Book", by: "An Author", licence: "CC BY 4.0", url: "https://example.org/book" };
+    expect(parseCourse({ ...COURSE, credits: [credit] }).credits).toEqual([credit]);
+    expect(() => parseCourse({ ...COURSE, credits: [{ ...credit, url: "javascript:alert(1)" }] })).toThrow(/credits/);
   });
 
   it("refuses a newer format instead of guessing", () => {

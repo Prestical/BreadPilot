@@ -9,7 +9,10 @@ const MULTILIB = "avr5";
 /** The programs compile() calls, and the ones avr-gcc itself calls for them. */
 const BIN = ["avr-gcc", "avr-g++", "avr-gcc-ar", "avr-objcopy", "avr-size", "avr-ar", "avr-as", "avr-ld"];
 
-const copy = (from, to, filter) => cpSync(from, to, { recursive: true, ...(filter ? { filter } : {}) });
+/** In Arduino's Windows build but loaded by none of its programs (their import tables), so it isn't shipped. */
+const UNUSED = /[\\/]libiconv-2\.dll$/i;
+
+const copy = (from, to, filter) => cpSync(from, to, { recursive: true, filter: (p) => !UNUSED.test(p) && (!filter || filter(p)) });
 
 /**
  * Every link in `dir` becomes the file it points to. cpSync rewrites avr-gcc's relative link to its
@@ -49,7 +52,7 @@ export function makeBundle(src, out) {
   mkdirSync(join(gccOut, "bin"), { recursive: true });
   for (const f of readdirSync(join(gcc, "bin"))) {
     // Windows builds keep their DLLs beside the programs.
-    if (BIN.includes(f.replace(/\.exe$/, "")) || f.endsWith(".dll")) cpSync(join(gcc, "bin", f), join(gccOut, "bin", f));
+    if (BIN.includes(f.replace(/\.exe$/, "")) || f.endsWith(".dll")) copy(join(gcc, "bin", f), join(gccOut, "bin", f));
   }
   copy(join(gcc, "libexec"), join(gccOut, "libexec"));
   const lib = join(gcc, "lib", "gcc", "avr");

@@ -73,10 +73,32 @@ function unpack(archive, target) {
   rmSync(tmp, { recursive: true, force: true });
 }
 
+/**
+ * Packs a checked .tar.gz again without one folder: Arduino's build scripts carry ready-made Windows
+ * DLLs (libiconv among them) and its core FTDI's Windows drivers, which aren't sources and aren't ours to pass on.
+ */
+function withoutFolder(archive, folder, target) {
+  const tmp = `${target}.unpack`;
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  const run = (...a) => {
+    if (spawnSync("tar", a, { stdio: "inherit", env: { ...process.env, COPYFILE_DISABLE: "1" } }).status !== 0) throw new Error(`could not repack ${archive}`);
+  };
+  run("-xf", archive, "-C", tmp);
+  const [top] = readdirSync(tmp);
+  if (!existsSync(join(tmp, top, folder))) throw new Error(`${archive} has no folder ${folder}`);
+  rmSync(join(tmp, top, folder), { recursive: true });
+  run("-czf", target, "-C", tmp, top);
+  rmSync(tmp, { recursive: true, force: true });
+}
+
 if (args.includes("--sources")) {
   const out = join(DIR, "sources");
   // Saved under toolchain.json's names (codeload.github.com's URLs end in the tag alone).
-  for (const f of PINS.sources.files) await download(f.url, f.sha256, out, f.name);
+  for (const f of PINS.sources.files) {
+    if (f.without) withoutFolder(await download(f.url, f.sha256, join(DIR, "archives"), f.name), f.without, join(out, f.name));
+    else await download(f.url, f.sha256, out, f.name);
+  }
   log(`${PINS.sources.files.length} source archives in ${out}: attach them to the release`);
   process.exit(0);
 }

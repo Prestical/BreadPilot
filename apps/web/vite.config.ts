@@ -1,6 +1,7 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { existsSync, readFileSync } from "node:fs";
+import { pageLicenses } from "./tools/page-licenses";
 
 // In dev, /api is proxied to the API running on the host (npm run dev:api).
 // In the desktop app the API serves the built page itself (apps/api/src/app.ts).
@@ -15,8 +16,23 @@ const hasCourse1 = existsSync(new URL("../../data/lessons/course-1/course.json",
 
 const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 
+/**
+ * MicroPython's loader imports a few Node modules, but only after it has seen that it runs in Node,
+ * which a page never does. The browser build gets an empty module for them, by name, so Vite's warning
+ * about Node modules stays meaningful: it now shows only when something new pulls one in.
+ */
+const NODE_ONLY = new Set(["node:module", "path", "url", "fs"]);
+const micropythonNodeModules = (): Plugin => ({
+  name: "micropython-node-modules",
+  enforce: "pre",
+  resolveId: (id, importer) => (NODE_ONLY.has(id) && importer?.includes("micropython-webassembly-pyscript") ? "\0micropython-node-only" : null),
+  load: (id) => (id === "\0micropython-node-only" ? "export default {};" : null),
+});
+
+const licenses = pageLicenses();
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), micropythonNodeModules(), licenses.page],
   define: { __APP_VERSION__: JSON.stringify(version), __HAS_COURSE_1__: JSON.stringify(hasCourse1) },
   // The 3D chunk (three.js + drei, ~265 kB gzipped) is lazy-loaded after the page shell.
   build: { chunkSizeWarningLimit: 1100 },
@@ -31,7 +47,7 @@ export default defineConfig({
   },
   preview: { host: "127.0.0.1", headers: ISOLATION },
   // The preview's Web Worker (packages/sim browser-worker.mjs) is an ES module: it imports MicroPython.
-  worker: { format: "es" },
+  worker: { format: "es", plugins: () => [micropythonNodeModules(), licenses.worker()] },
   // MicroPython's loader finds its .wasm by URL; pre-bundling it would move it away from that file.
   optimizeDeps: { exclude: ["@micropython/micropython-webassembly-pyscript"] },
 });

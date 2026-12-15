@@ -7,6 +7,7 @@ import type { KeyCheck, ReasoningEffort, SettingsView } from "../projects/types"
 import { useApp } from "../store";
 import { LocalModels } from "./LocalModels";
 import { ModelDownloads } from "./ModelDownloads";
+import { Credits } from "./Credits";
 import { dataKeysText } from "./dataKeys";
 import { SETTINGS_TABS, tabForKey, type SettingsTab } from "./settingsTabs";
 import { Icon } from "./Icon";
@@ -111,8 +112,9 @@ export function SettingsDialog() {
         </div>
         <div className="settings-body" role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${tab}`}>
           <p className="settings-intro">{current.intro}</p>
-          {loadError && <p className="settings-note note-bad">{loadError}</p>}
-          {!view && !loadError && <p className="muted">Loading…</p>}
+          {tab === "credits" && <Credits />}
+          {loadError && tab !== "credits" && <p className="settings-note note-bad">{loadError}</p>}
+          {!view && !loadError && tab !== "credits" && <p className="muted">Loading…</p>}
           {view && tab === "local" && <LocalAiSection view={view} onChange={changed} />}
           {view && tab === "openai" && <OpenAiSection view={view} onChange={changed} title="Your API key" />}
           {view && tab === "general" && (

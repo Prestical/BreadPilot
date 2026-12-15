@@ -155,7 +155,6 @@ function QuestionView({ p, c }: { p: PredictPage | ExplainPage | CodePage; c: Ct
   const predict = p.kind === "predict" ? p : undefined;
   const later = predict && revealsLater(c.lm, c.page);
   const reveal = locked && !later;
-  const ready = (a?.choice ?? -1) >= 0 && (!predict?.reasons || (a?.reason ?? -1) >= 0);
 
   // An explain page looks back at its prediction: what the learner said, and what really happens.
   let before = null;
@@ -183,30 +182,16 @@ function QuestionView({ p, c }: { p: PredictPage | ExplainPage | CodePage; c: Ct
       <p className="lesson-question">
         <RichText text={q.question} />
       </p>
-      <Choices choices={q.choices} picked={a?.choice} right={reveal ? q.answer : undefined} locked={locked} label="Your answer" onPick={(choice) => tutAnswer({ choice })} />
+      <Choices choices={q.choices} picked={a?.choice} right={reveal ? q.answer : undefined} locked={reveal} label="Your answer" onPick={(choice) => tutAnswer({ choice })} />
       {predict?.reasons && (
         <>
           <p className="lesson-question small">Why?</p>
-          <Choices choices={predict.reasons} picked={a?.reason} right={reveal ? predict.reasonAnswer : undefined} locked={locked} label="Your reason" onPick={(reason) => tutAnswer({ reason })} />
+          <Choices choices={predict.reasons} picked={a?.reason} right={reveal ? predict.reasonAnswer : undefined} locked={reveal} label="Your reason" onPick={(reason) => tutAnswer({ reason })} />
         </>
       )}
-      {predict?.sure && !locked && (
-        <div className="row sure-row" role="group" aria-label="How sure are you?">
-          <button type="button" aria-pressed={a?.sure === true} onClick={() => tutAnswer({ sure: true })}>
-            I'm sure
-          </button>
-          <button type="button" aria-pressed={a?.sure === false} onClick={() => tutAnswer({ sure: false })}>
-            I'm guessing
-          </button>
-        </div>
-      )}
-      {!locked ? (
-        <button type="button" className="primary lock-btn" disabled={!ready} onClick={() => tutAnswer({ locked: true })}>
-          Lock in my answer
-        </button>
-      ) : later ? (
+      {!locked ? null : later ? (
         <p className="task">
-          <Icon name="check" /> Locked in. Keep going to see what really happens.
+          <Icon name="check" /> Keep going to see what really happens.
         </p>
       ) : (
         <p className={`feedback ${a!.choice === q.answer ? "good" : "bad"}`} role="status">

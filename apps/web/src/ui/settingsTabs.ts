@@ -3,13 +3,14 @@
 
 import type { IconName } from "./Icon";
 
-export type SettingsTab = "local" | "openai" | "general" | "privacy";
+export type SettingsTab = "local" | "openai" | "general" | "privacy" | "credits";
 
 export const SETTINGS_TABS: { id: SettingsTab; label: string; icon: IconName; intro: string }[] = [
   { id: "local", label: "Local AI", icon: "monitor", intro: "The free AI that runs on this computer. Pick and download its model here." },
   { id: "openai", label: "OpenAI", icon: "sparkle", intro: "Optional: a stronger paid AI from OpenAI, used when you pick it in the model menu." },
   { id: "general", label: "General", icon: "settings", intro: "How BreadPilot looks, new versions, and the tour." },
   { id: "privacy", label: "Privacy", icon: "lock", intro: "Where your projects and keys are kept, and opening BreadPilot in a web browser." },
+  { id: "credits", label: "Credits", icon: "book", intro: "The projects and people BreadPilot builds on, and their licenses." },
 ];
 
 /** Arrow keys, Home and End move between the tabs (WAI-ARIA tabs pattern); other keys: null. */

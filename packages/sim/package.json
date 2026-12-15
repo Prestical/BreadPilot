@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "sim": "node --import tsx scripts/run-project.ts",
     "eval:mutants": "node --import tsx scripts/eval-mutants.ts",
-    "sim:fixtures": "node --import tsx scripts/sim-fixtures.ts"
+    "sim:fixtures": "node --import tsx scripts/sim-fixtures.ts",
+    "timing:uno": "node --import tsx scripts/uno-timing.ts"
   },
   "dependencies": {
     "@breadpilot/circuit-core": "*",

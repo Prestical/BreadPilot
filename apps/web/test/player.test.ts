@@ -2,11 +2,12 @@
 // the example course that has one page of every kind (test/fixtures/example-course).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { lintCourse } from "@breadpilot/lessons";
 import { readCourseFolder, SIM_DEPS } from "../../../packages/lessons/src/files";
 import { COURSES, courseFrom, type CourseModel } from "../src/lessons/course";
 import { answerKey, canAdvance, learnViewFor, lessonDone, lessonState, PLAYABLE, readProgress, stepCount } from "../src/tutorial/player";
+import { lessonKey } from "../src/tutorial/keys";
 import * as player from "../src/tutorial/playerState";
 import { tutorialScene } from "../src/tutorial/scene";
 
@@ -30,7 +31,6 @@ function playThrough(c: CourseModel): player.TutorialState {
     if (page.kind === "predict" || page.kind === "explain" || (page.kind === "code" && page.stage === "predict")) {
       const q = page.kind === "code" ? page.question! : page;
       t = player.answer(c, t, { choice: q.answer, ...(page.kind === "predict" && page.reasons ? { reason: page.reasonAnswer! } : {}) });
-      t = player.answer(c, t, { locked: true });
     }
     // Your turn: the lesson's own circuit is a right answer.
     if (page.kind === "yourTurn") t = player.turnCheck(c, t, c.lessons[t.lesson]!.builds[page.circuit]!);
@@ -61,16 +61,54 @@ describe("the example course", () => {
 describe("Next waits for the learner", () => {
   const at = (kind: string) => lm.lesson.pages.findIndex((p) => p.kind === kind);
 
-  it("a question page opens Next only once the answer is locked in", () => {
+  it("a question page opens Next only once an answer is chosen, which saves it", () => {
     const q = at("predict");
     let t = player.goPage(player.initialTut(0, readProgress(null, EXAMPLE)), q);
     expect(canAdvance(lm, q, 0, false, t.answers)).toBe(false);
     t = player.answer(EXAMPLE, t, { choice: 1 });
-    expect(player.next(EXAMPLE, t)).toBe(t); // chosen but not locked
-    t = player.answer(EXAMPLE, t, { locked: true });
+    const page = lm.lesson.pages[q]!;
+    if (page.kind === "predict" && page.reasons) {
+      expect(player.next(EXAMPLE, t)).toBe(t); // the page also asks why
+      t = player.answer(EXAMPLE, t, { reason: 0 });
+    }
     expect(player.next(EXAMPLE, t).page).toBe(q + 1);
-    // A locked answer stays.
-    expect(player.answer(EXAMPLE, t, { choice: 0 }).answers[answerKey(lm, q)]!.choice).toBe(1);
+    // Its answer shows on a later page, so it can still be changed.
+    expect(player.answer(EXAMPLE, t, { choice: 0 }).answers[answerKey(lm, q)]).toMatchObject({ choice: 0, locked: true });
+  });
+
+  it("the → key starts the lesson where it stopped, waits for an answer and goes on to the next lesson", () => {
+    const q = at("predict");
+    const begin = player.initialTut(0, readProgress(null, EXAMPLE));
+    expect(player.forward(EXAMPLE, begin)).toMatchObject({ intro: false, page: 0 });
+    const stopped = { ...player.goPage(begin, q), intro: true };
+    const t = player.forward(EXAMPLE, stopped);
+    expect(t).toMatchObject({ intro: false, page: q });
+    expect(player.forward(EXAMPLE, t)).toBe(t);
+    const two = { ...EXAMPLE, lessons: [lm, lm] };
+    expect(player.forward(two, { ...t, finished: true })).toMatchObject({ lesson: 1, intro: true, finished: false });
+    expect(player.forward(EXAMPLE, { ...t, finished: true })).toMatchObject({ lesson: 0, finished: true });
+  });
+
+  it("only a plain ← or → outside text fields, knobs and open windows turns the page", () => {
+    const press = (key: string, more: object = {}, inField = false) => lessonKey({ key, target: { closest: () => (inField ? {} : null) }, ...more } as unknown as KeyboardEvent);
+    let open = false;
+    vi.stubGlobal("document", { querySelector: () => (open ? {} : null) });
+    try {
+      expect([press("ArrowRight"), press("ArrowLeft"), press("Enter")]).toEqual(["next", "back", null]);
+      expect([press("ArrowRight", { repeat: true }), press("ArrowLeft", { metaKey: true }), press("ArrowLeft", { altKey: true }), press("ArrowRight", {}, true)]).toEqual([null, null, null, null]);
+      open = true;
+      expect(press("ArrowRight")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("an answer stays once the right one is shown", () => {
+    const q = at("explain");
+    let t = player.goPage(player.initialTut(0, readProgress(null, EXAMPLE)), q);
+    t = player.answer(EXAMPLE, t, { choice: 1 });
+    expect(t.answers[answerKey(lm, q)]!.locked).toBe(true);
+    expect(player.answer(EXAMPLE, t, { choice: 0 })).toBe(t);
   });
 
   it("a tour click task opens Next only after the right click", () => {

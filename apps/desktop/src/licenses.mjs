@@ -1,16 +1,18 @@
 // Help → Licenses: BreadPilot's license, its NOTICE, the third-party notices and the full text of
-// every license the bundled compiler needs, shown inside the app (offline). Built from the files
+// every license the bundled compiler and the page's packages need, shown inside the app (offline). Built from the files
 // themselves, so what the window shows is what ships.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** The files to show, in order: [title, path]. `base` is the app folder; `licenses` the folder of license texts. */
-export function licenseFiles(base, licenses) {
+/** The files to show, in order: [title, path]. `base` is the app folder; `licenses` the folder of license texts; `web` the built page. */
+export function licenseFiles(base, licenses, web) {
   const files = [
     ["BreadPilot license (Apache-2.0)", join(base, "LICENSE")],
     ["NOTICE", join(base, "NOTICE")],
     ["Third-party notices", join(base, "THIRD_PARTY_NOTICES.md")],
+    // Written by the page's build (apps/web/tools/page-licenses.ts).
+    ...(web ? [["Packages built into the page", join(web, "third-party-licenses.txt")]] : []),
   ];
   if (existsSync(licenses)) {
     for (const name of readdirSync(licenses).filter((n) => n.endsWith(".txt")).sort()) files.push([name.replace(/\.txt$/, ""), join(licenses, name)]);

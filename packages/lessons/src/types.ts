@@ -21,6 +21,8 @@ export interface Course {
   /** Licence of the lesson texts and images, e.g. "CC-BY-4.0". */
   licence: string;
   authors: string[];
+  /** Open works the course's facts were checked with, named in the list of lessons. */
+  credits?: { title: string; by: string; licence: string; url: string }[];
   /** Words with a one-line meaning, shown when a lesson writes the word in **bold**. Keys lower case. */
   glossary?: Record<string, string>;
   /** Lesson ids in order; lesson `<id>` is the file `<id>.lesson.json` next to course.json. */
@@ -137,7 +139,7 @@ export interface PredictPage extends PageBase, Question {
   /** Optional second tier: why. */
   reasons?: string[];
   reasonAnswer?: number;
-  /** Ask how sure the learner is (third tier). */
+  /** How sure the learner is (third tier); lessons may have it, the app no longer asks. */
   sure?: boolean;
   /** The page that shows what really happens. */
   shownBy?: string;

@@ -8,6 +8,7 @@ import { BOARD_CHOICES, useBoardChoice } from "../boardChoice";
 import { Icon } from "../ui/Icon";
 import { answerKey, canAdvance, circuitOf, lessonDone, lessonNumber, stepCount } from "./player";
 import { ExplainCard, PageBody, pageTitle } from "./pages";
+import { resumePage } from "./playerState";
 import { RichText, TextScopeContext, type TextScope } from "./RichText";
 
 /**
@@ -72,7 +73,7 @@ function CoursePanel({ compact = false }: { compact?: boolean }) {
 
   // ----- Start screen: what the lesson is and what you'll be able to do after it -----
   if (tut.intro) {
-    const resume = tut.page > 0 && !lessonDone(lm, tut.completed) ? tut.page : 0;
+    const resume = resumePage(course, tut);
     const body = (
       <TextScopeContext.Provider value={scope}>
         <p className="eyebrow">
@@ -183,10 +184,10 @@ function CoursePanel({ compact = false }: { compact?: boolean }) {
       {/* On a your-turn page a click on the table builds, it doesn't explain. */}
       {!tut.explain && compact && p.kind !== "yourTurn" && <p className="explain-hint small muted">Click a part, a wire or a pin to see why it's there.</p>}
       <div className="row">
-        <button type="button" onClick={tutBack}>
+        <button type="button" onClick={tutBack} title="Back (← key)">
           ← Back
         </button>
-        <button type="button" className="primary" onClick={tutNext} disabled={!open}>
+        <button type="button" className="primary" onClick={tutNext} disabled={!open} title="Next (→ key)">
           {isLast ? "Finish" : "Next →"}
         </button>
       </div>

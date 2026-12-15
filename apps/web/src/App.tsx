@@ -15,6 +15,7 @@ import { PlaygroundPanel } from "./playground/PlaygroundPanel";
 import { PlaygroundCode } from "./playground/PlaygroundCode";
 import { LessonPanel } from "./tutorial/LessonPanel";
 import { tutorialScene } from "./tutorial/scene";
+import { lessonKey } from "./tutorial/keys";
 import { learnViewFor } from "./tutorial/player";
 import { COURSES } from "./lessons/course";
 import { ModeSwitch } from "./ui/ModeSwitch";
@@ -252,6 +253,20 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mode, codeOpen, stepIndex, setStep, lastStep, hasCode, setCodeOpen]);
+
+  // ← / → are Back and Next in the lessons too (a page that waits for an answer still waits).
+  useEffect(() => {
+    if (mode !== "learn") return;
+    const onKey = (e: KeyboardEvent) => {
+      const way = lessonKey(e);
+      if (!way) return;
+      e.preventDefault();
+      if (way === "next") useApp.getState().tutForward();
+      else useApp.getState().tutBack();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode]);
 
   // While a run is in progress or a plan waits, the overlay card has the stage, not the step.
   const showSteps = mode === "build" && !!view && !agent.busy && project?.state !== "AWAIT_APPROVAL" && !runningBuild;

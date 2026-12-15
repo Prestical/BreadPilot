@@ -21,7 +21,7 @@ const put = async (rel, text = "x") => {
 beforeEach(async () => {
   root ??= await mkdtemp(join(tmpdir(), "breadpilot-licences-"));
   stage = await mkdtemp(join(root, "stage-"));
-  for (const f of ["LICENSE", "NOTICE", "main.mjs", "package.json", "engine/desktop.js", "engine/sim/avr/uno.mjs", "web/index.html", "migrations/0001_init.sql"]) await put(f);
+  for (const f of ["LICENSE", "NOTICE", "main.mjs", "package.json", "engine/desktop.js", "engine/sim/avr/uno.mjs", "web/index.html", "web/third-party-licenses.txt", "migrations/0001_init.sql"]) await put(f);
   await put("THIRD_PARTY_NOTICES.md", NOTICES);
   await put("node_modules/avr8js/package.json", JSON.stringify({ name: "avr8js", version: "0.21.1", license: "MIT" }));
   await put("node_modules/avr8js/LICENSE", "MIT, Copyright (c) Uri Shaked");
@@ -30,7 +30,7 @@ beforeEach(async () => {
   await put("node_modules/@scope/pkg/node_modules/inner/package.json", JSON.stringify({ name: "inner", version: "2.0.0", license: "ISC" }));
   await put("node_modules/@scope/pkg/node_modules/inner/index.js");
   await put("node_modules/@scope/pkg/test/fixtures/node_modules/file1.js");
-  for (const t of ["GPL-3.0", "GCC-exception-3.1", "LGPL-2.1", "LGPL-3.0", "avr-libc"]) await put(`compiler/licenses/${t}.txt`);
+  for (const t of ["GPL-3.0", "GCC-exception-3.1", "LGPL-2.1", "LGPL-3.0", "avr-libc", "mingw-w64-runtime", "mingw-w64-winpthreads"]) await put(`compiler/licenses/${t}.txt`);
   await put("compiler/installed.json");
   await put("compiler/avr-core/1.8.8/cores/arduino/wiring.c", "/* GNU Lesser General Public License */");
   await put("compiler/avr-core/1.8.8/cores/arduino/CDC.cpp", "/* Permission to use, copy, modify, and/or distribute this software */");
@@ -67,17 +67,29 @@ describe("check-licences", () => {
     await put("extras/mystery.bin");
     await put("node_modules/nolicence/package.json", JSON.stringify({ name: "nolicence", version: "1.0.0" }));
     await put("node_modules/nolicence/index.js");
-    await put(`${GCC}/bin/libwinpthread-1.dll`);
+    await put(`${GCC}/bin/libiconv-2.dll`);
     const { problems } = checkLicences(stage);
     expect([...problems].sort()).toEqual(
       [
         "extras/mystery.bin: no licence known for this file",
-        // A Windows build's runtime libraries have to be looked at one by one before they ship.
-        `${GCC}/bin/libwinpthread-1.dll: no licence known for this file`,
+        // A Windows build's libraries are known one by one, by name.
+        "THIRD_PARTY_NOTICES.md: doesn't name mingw-w64, which ships",
+        `${GCC}/bin/libiconv-2.dll: no licence known for this file`,
         "node_modules/nolicence/index.js: no licence known for this file",
         "node_modules/nolicence/package.json: no licence known for this file",
       ].sort(),
     );
+  });
+
+  it("knows the two libraries a Windows build's compiler needs", async () => {
+    await put("THIRD_PARTY_NOTICES.md", `${NOTICES} mingw-w64`);
+    await put(`${GCC}/bin/avr-gcc.exe`);
+    await put(`${GCC}/bin/libwinpthread-1.dll`);
+    await put(`${GCC}/libexec/gcc/avr/7.3.0/liblto_plugin-0.dll`);
+    const { files, problems } = checkLicences(stage);
+    expect(problems).toEqual([]);
+    expect(licence(files, `${GCC}/bin/libwinpthread-1.dll`)).toBe("MIT AND BSD-3-Clause (mingw-w64 winpthreads)");
+    expect(licence(files, `${GCC}/libexec/gcc/avr/7.3.0/liblto_plugin-0.dll`)).toMatch(/^GPL-3.0-or-later/);
   });
 
   it("refuses every development-only Arduino tool (D16)", async () => {
@@ -96,10 +108,12 @@ describe("check-licences", () => {
 
   it("fails when a license text the compiler needs is missing, or the notices don't name what ships", async () => {
     await rm(join(stage, "compiler/licenses/GPL-3.0.txt"));
+    await rm(join(stage, "web/third-party-licenses.txt"));
     await put("THIRD_PARTY_NOTICES.md", NOTICES.replace("avr-gcc, ", "").replace("avr8js, ", ""));
     await rm(join(stage, "node_modules/avr8js/LICENSE"));
     const { problems } = checkLicences(stage);
     expect(problems).toEqual([
+      "web/third-party-licenses.txt: missing (the licenses of the packages built into the page)",
       "compiler/licenses/GPL-3.0.txt: missing (the compiler must ship with it)",
       "THIRD_PARTY_NOTICES.md: doesn't name avr-gcc, which ships",
       "THIRD_PARTY_NOTICES.md: doesn't name avr8js, which ships",

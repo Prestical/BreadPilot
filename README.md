@@ -34,12 +34,13 @@
   <img src="https://github.com/user-attachments/assets/4141d1e2-292a-452d-af97-f96f1ff2cd3a" alt="BreadPilot's 3D room switching between its three modes: Build, Learn at the whiteboard and the Playground table" width="640">
 </p>
 
-BreadPilot is a 3D electronics lab for the **Raspberry Pi Pico 2 W**. **Build** turns an idea like
-*"blink an LED when I press a button"* into a checked circuit, numbered wiring steps and MicroPython
-code. **Learn** teaches the basics in lessons at a whiteboard and a practice table, and the
-**Playground** lets you wire a circuit by hand and run your own code on it. Every program runs live
-on the 3D board before it becomes one file you drag onto the real Pico. It runs on your own
-computer with a local AI model; the lessons and the Playground need no AI at all.
+BreadPilot is a 3D electronics lab for the **Raspberry Pi Pico 2 W** and the **Arduino Uno R3**.
+**Build** turns an idea like *"blink an LED when I press a button"* into a checked circuit, numbered
+wiring steps and code: MicroPython for the Pico, Arduino C++ for the Uno. **Learn** teaches the
+basics in lessons at a whiteboard and a practice table, and the **Playground** lets you wire a
+circuit by hand and run your own code on it. Every program runs live on the 3D board before it goes
+to the real one: one file you drag onto the Pico, or an upload over USB to the Uno. It runs on your
+own computer with a local AI model; the lessons and the Playground need no AI at all.
 
 
 ---
@@ -49,15 +50,16 @@ computer with a local AI model; the lessons and the Playground need no AI at all
 | | |
 |---|---|
 | **Three modes, one 3D room** | **Build** (the AI builder, where the app opens), **Learn** (lessons) and **Playground** (build by hand). Switching turns the camera to the other table. |
-| **Lessons** | Course 1: eight lessons from the first LED to a small weather station. Each one reads, predicts, builds step by step, runs the code, explains what happened and changes the code. The last lesson has no build steps: you build it yourself and BreadPilot checks it. Click any part, wire, pin or code line to see why it's there. |
+| **Lessons** | Course 1: eight lessons from the first LED to a small weather station. Each one reads, predicts, builds step by step, runs the code, explains what happened and changes the code. The last lesson has no build steps: you build it yourself and BreadPilot checks it. The Arduino Uno R3 has its own eight lessons. Click any part, wire, pin or code line to see why it's there. |
 | **Playground** (Beta) | Place parts from a tray, draw wires with two clicks, then write code and run it. The circuit is checked after every change, each problem links to the lesson that explains it, and nothing runs until the circuit and the code are safe. |
 | **Idea → plan** | Type an idea. Clear ideas are planned at once; vague ones get a short plan for you to approve or change. |
 | **Checked wiring** | Code picks the pins, places the parts and draws every wire, then a validator checks for shorts, missing resistors, 5 V on a GPIO and more. |
 | **3D steps** | Each step pops up next to its part or wire, with a plain-English "why". Hover any hole to see what it's connected to. |
-| **Checked code** | MicroPython is generated and cross-checked against your wiring before you see it. You can edit it; edits are re-checked live. |
-| **Tested by running it** | Before a project is ready, its code runs on a simulated copy of the circuit (MicroPython 1.29, the Pico's own version) while each button is pressed, each knob turned and each sensor changed. A crash, or code that doesn't do what it says, goes back to the AI to fix. |
+| **Checked code** | MicroPython (Pico) or an Arduino sketch (Uno) is generated and cross-checked against your wiring before you see it. You can edit it; edits are re-checked live. |
+| **Tested by running it** | Before a project is ready, its code runs on a simulated copy of the circuit (MicroPython 1.29, the Pico's own version; for the Uno, the compiled sketch on a simulated ATmega328P) while each button is pressed, each knob turned and each sensor changed. A crash, or code that doesn't do what it says, goes back to the AI to fix. |
 | **Run on the board** | Programs run live on the 3D board before flashing: LEDs glow, the OLED shows its picture and buzzers sound. Press buttons, flip switches and turn knobs on the 3D parts themselves, or with the keyboard; sensors get sliders. |
 | **Build for Pico** | One `.uf2` file with MicroPython and your code. Drag it onto the Pico and it runs. |
+| **Send to Uno** | The desktop app compiles the sketch on your computer and uploads it over USB. No Arduino IDE needed. |
 | **Local first** | A desktop app for macOS, Windows and Linux, with a local AI model through [Ollama](https://ollama.com). Your projects are stored encrypted on your computer. An OpenAI model is optional, per project. Lessons and the Playground work offline with no AI. |
 
 ---
@@ -68,33 +70,77 @@ A tour of BreadPilot v0.5.0: Build, Learn and the Playground.
 
 https://github.com/user-attachments/assets/371369fc-5553-4180-867f-17fcc104cb1e
 
-<sub>Music: "Origami" by Scott Buckley</sub>
+<sub>Music: "Origami" by Scott Buckley, released under CC BY 4.0, www.scottbuckley.com.au</sub>
 
 ---
 
 ## Quick start
 
-1. **Download BreadPilot** for your computer from the
-   [latest release](https://github.com/Prestical/BreadPilot/releases/latest). Versions marked
-   **Pre-release** on the [Releases](https://github.com/Prestical/BreadPilot/releases) page are betas:
-   the newest features, before the full release.
-   Files:
-   `BreadPilot-…-arm64.dmg` (Mac with Apple silicon), `BreadPilot-…-x64.dmg` (Intel Mac, not
-   tested yet), `BreadPilot-…-Setup.exe` (Windows 10 and 11) or `BreadPilot-…-x86_64.AppImage` (Linux).
-2. **Install [Ollama](https://ollama.com/download)** for the free local AI, or skip it and use an
-   OpenAI key instead.
-3. **Open BreadPilot.** A short setup checks Ollama, lets you pick and download a local AI model
-   with one click (the default is 2.5 GB) and, if you like, takes an OpenAI key. A guided tour shows
-   the rest.
+Get the file for your system from the
+[latest release](https://github.com/Prestical/BreadPilot/releases/latest) and install it as below.
+BreadPilot isn't signed with a paid developer certificate yet, so macOS and Windows ask once more
+before the first start. Download it only from this repository; every release has a `SHA256SUMS.txt` to
+check your file.
 
-BreadPilot isn't signed with a paid developer certificate yet, so the first start needs one extra
-click:
+### macOS
 
-| System | First start |
-|---|---|
-| **macOS** | Drag BreadPilot into Applications and open it. If macOS says it "could not verify" BreadPilot, click **Done**, then **System Settings → Privacy & Security → Open Anyway**. On macOS 14 and older: right-click the app → **Open**. |
-| **Windows** | Run the setup (no administrator rights needed). If Windows says "Windows protected your PC", click **More info → Run anyway**. |
-| **Linux** | Make the AppImage executable (`chmod +x BreadPilot-*.AppImage`) and run it. If it doesn't start, install FUSE (`sudo apt install libfuse2`, on Ubuntu 24.04 `libfuse2t64`). BreadPilot keeps its key in your keyring (GNOME Keyring or KWallet). |
+Needs macOS 13 or newer.
+
+1. Download `BreadPilot-…-arm64.dmg` for a Mac with Apple silicon (M1 or newer), or
+   `BreadPilot-…-x64.dmg` for an Intel Mac (not tested yet).
+2. Open the file and drag **BreadPilot** into **Applications**.
+3. Open BreadPilot. If macOS says it "could not verify" the app, click **Done**, then go to
+   **System Settings → Privacy & Security** and click **Open Anyway**. On macOS 14 and older,
+   right-click the app and choose **Open** instead.
+4. **For the Arduino Uno R3 on Apple silicon:** the Arduino compiler needs Apple's Rosetta 2. Many Macs
+   already have it. If yours doesn't, BreadPilot tells you, and this command in Terminal installs it:
+
+   ```bash
+   softwareupdate --install-rosetta --agree-to-license
+   ```
+
+### Windows
+
+Needs 64-bit Windows 10 or 11.
+
+1. Download `BreadPilot-…-Setup.exe` and run it. It installs for your user account, so no administrator
+   rights are needed.
+2. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+3. Open **BreadPilot** from the Start menu.
+
+### Linux
+
+Needs a 64-bit Intel or AMD computer.
+
+1. Download `BreadPilot-…-x86_64.AppImage`.
+2. Make it executable and start it, in the folder you downloaded it to:
+
+   ```bash
+   chmod +x BreadPilot-*.AppImage
+   ./BreadPilot-*.AppImage
+   ```
+
+3. If it doesn't start because FUSE is missing, start it with `--appimage-extract-and-run` after the
+   file name.
+4. BreadPilot keeps its key in your keyring (GNOME Keyring or KWallet). Without one it still works, but
+   it doesn't save an OpenAI key.
+5. **For the Arduino Uno R3:** sending a program needs permission to use the USB port. If the board
+   can't be opened, add yourself to the port's group (`dialout` on Ubuntu, Debian and Fedora, `uucp` on
+   Arch), then log out and in again:
+
+   ```bash
+   sudo usermod -aG dialout $USER
+   ```
+
+### First start
+
+A short setup helps you choose the AI for **Build**. Lessons and the Playground need none.
+
+- **Free local AI:** install [Ollama](https://ollama.com/download). BreadPilot then downloads a model
+  with one click (the default is 2.5 GB).
+- **OpenAI:** add your own key instead. OpenAI bills you for its use.
+
+A guided tour shows the rest. To update, install the new version over the old one: your projects stay.
 
 Your projects are saved encrypted on your computer (see [Your data](#your-data)). The OpenAI key,
 if you add one in **Settings**, is stored encrypted too and only ever sent to OpenAI.
@@ -129,15 +175,20 @@ BreadPilot opens in **Build**. The mode switch at the top turns the camera to th
 5. **Open `</> Code`** to read, copy, edit or download `main.py`. **Run on the board** runs the code
    on the 3D board first: the screen, LEDs and buzzer react while you press the buttons and turn the
    knobs. Then press **Build for Pico**: hold BOOTSEL while plugging the Pico in, and drag the file
-   onto the drive that appears.
+   onto the drive that appears. For an Arduino Uno R3 the code is an Arduino sketch, and **Send to
+   Uno** uploads it over USB.
+
+The microcontroller button, left of the mode switch, chooses the board for all three modes. A project
+keeps the board it was made for.
 
 The **Power** switch on the 3D view wires parts to the breadboard rails (default) or straight to the
-Pico's pins; the code stays the same.
+Pico's pins; the code stays the same. The Uno always uses the rails.
 
 **Learn: lessons at the whiteboard**
 
 Open **Lessons** in the sidebar and pick any lesson; none has to be done first. Reading and questions
 happen at the whiteboard, building and running at the table. A lesson remembers where you stopped.
+The ← → keys turn the pages.
 
 **Playground: build it yourself** (Beta)
 
@@ -177,10 +228,18 @@ Large (model 10 GB and more)
 
 ## Supported hardware
 
-Everything runs from the Pico's 3.3 V. Up to three analog parts (GP26-GP28) and two I2C parts per
-project. Resistors and pull-ups are added for you.
+Resistors and pull-ups are added for you.
 
-**Board:** Raspberry Pi Pico 2 W / 2 WH (its own LED, temperature sensor and Wi-Fi included).
+| Board | Code | Parts |
+|---|---|---|
+| Raspberry Pi Pico 2 W / 2 WH | MicroPython | Every part below, from the Pico's 3.3 V. Up to three analog parts (GP26-GP28) and two I2C parts per project. The board's own LED, temperature sensor and Wi-Fi work too. |
+| Arduino Uno R3 | Arduino C++ | LED, push button and potentiometer, from the Uno's 5 V, plus the board's own LED. The other parts haven't been checked at 5 V yet, so projects that need them are refused. |
+
+Uploading to the Uno needs the desktop app. The
+default local AI model is often wrong about the logic of Uno programs: see the
+[test results](docs/results/arduino-uno-r3.md).
+
+**Parts**
 
 | Basic parts | Notes |
 |---|---|
@@ -228,30 +287,35 @@ project. Resistors and pull-ups are added for you.
 
 ```mermaid
 flowchart LR
-    A([Your idea]) --> B[AI: understand<br/>and plan]
+    A([Your idea<br/>and board]) --> B[AI: understand<br/>and plan]
     B -->|vague| C{You approve<br/>or change}
     C --> B
     B -->|clear| D[Layout engine<br/>picks pins and holes]
     D --> E{Safety<br/>validator}
     E -->|problem| B
     E -->|safe| F[Build steps<br/>in 3D]
-    F --> G[AI: write<br/>MicroPython]
+    F --> G[AI: write<br/>the code]
     G --> H{Code checker}
     H -->|problem| G
-    H -->|passes| S{Simulated<br/>test run}
+    H -->|Pico| S{Simulated<br/>test run}
+    H -->|Uno| K{Compiler}
+    K -->|error| G
+    K -->|compiles| S
     S -->|crash or a claim<br/>that didn't hold| G
     S -->|passes| T[Run on the board<br/>live in 3D]
-    T --> I([Build for Pico<br/>.uf2])
-    H -->|still failing after 4 tries| J([Handoff bundle])
+    T -->|Pico| I([Build for Pico<br/>.uf2])
+    T -->|Uno| U([Send to Uno<br/>over USB])
+    G -->|still failing after 4 tries| J([Handoff bundle])
 ```
 
-| Stage | Who does it |
-|---|---|
-| Understand the idea, write the plan, write the code | AI model (small, focused prompts with a fixed JSON format) |
-| Pick pins, place parts, route wires, write the steps and their "why" | Code (`packages/circuit-core`) |
-| Check the circuit (shorts, resistors, voltages, pin functions) | Code: the validator, in the API **and** again in your browser |
-| Check the code against the wiring | Code: the MicroPython checker |
-| Run the code on its circuit (crashes, what it says it does) | Code: the behaviour simulator (official MicroPython WebAssembly build) |
+| Stage | Raspberry Pi Pico 2 W | Arduino Uno R3 |
+|---|---|---|
+| Understand the idea, write the plan and the code | AI model: small, focused prompts with a fixed JSON format; MicroPython | The same; Arduino C++ |
+| Pick pins, place parts, route wires, write the steps and their "why" | Code (`packages/circuit-core`); the Pico sits in the breadboard | The same; the Uno lies beside the breadboard |
+| Check the circuit (shorts, resistors, voltages, pin functions) | Code: the validator, in the API **and** again in the page, with the Pico's 3.3 V limits | The same, with the Uno's 5 V limits |
+| Check the code against the wiring | Code: the MicroPython checker | Code: the Arduino C++ checker, then the bundled compiler (avr-gcc) |
+| Run the code on its circuit (crashes, what it says it does) | The official MicroPython WebAssembly build | The compiled program on avr8js, a simulated ATmega328P |
+| Put it on the real board | One `.uf2` file you drag onto the Pico | Upload over USB from the desktop app, read back and compared |
 
 ### What the checks don't cover
 
@@ -261,11 +325,11 @@ but passing them doesn't prove that a project works or is safe. They don't cover
 | Area | Not checked |
 |---|---|
 | The real board | The checks see the wiring BreadPilot drew, not the breadboard on your desk: a wire one hole off, a loose or broken jumper, a bent leg, a resistor of another value or a damaged part. Compare the board with the 3D view before plugging in USB. |
-| What the code does | The behaviour simulator runs the program on a simulated copy of its circuit while a fixed test presses each button, turns each knob and changes each sensor. It catches crashes, and code that doesn't do what the AI says it does (such as a button that works the wrong way round). One test run isn't every situation: logic that only shows after many presses, at other sensor values or after a long time can pass. A claim the AI words loosely checks little: when working programs were broken on purpose, about 6 in 10 were caught, and fewer with the small local model. A claim that still doesn't hold after one fix is shown as a thing to check, not an error. Wi-Fi and the internet aren't simulated, a buzzer's sound plays but isn't checked, sensor readings are plausible values rather than measurements, and the simulator uses double-precision numbers where the Pico uses single. Code you edit is checked and can be run on the board, but it doesn't get the automatic test run. |
+| What the code does | The behaviour simulator runs the program on a simulated copy of its circuit while a fixed test presses each button, turns each knob and changes each sensor. It catches crashes, and code that doesn't do what the AI says it does (such as a button that works the wrong way round). One test run isn't every situation: logic that only shows after many presses, at other sensor values or after a long time can pass. A claim the AI words loosely checks little: when working programs were broken on purpose, about 6 in 10 were caught, and fewer with the small local model. A claim that still doesn't hold after one fix is shown as a thing to check, not an error. Wi-Fi and the internet aren't simulated, a buzzer's sound plays but isn't checked, sensor readings are plausible values rather than measurements, and the simulator uses double-precision numbers where the Pico uses single. A simulated button has no contact bounce, so a real one can count twice if the code doesn't wait. Code you edit is checked and can be run on the board, but it doesn't get the automatic test run. |
 | Lessons and the Playground | A hand-built circuit gets the same validator and code checker, but no automatic test run: your program runs only when you run it. Without code, each wired pin is given the role its parts need (an LED's pin an output, a button's an input with pull-up). A "your turn" check compares the parts, their values and what is joined to what, not the code. |
 | Part facts | Some parts are described from the usual values of the most common module, not from a datasheet. Modules with the same name can differ in pin order, voltage or active level: follow the labels on your board. |
 | Currents | GPIO and resistor currents are counted through resistors and LEDs in series. Current a module takes through its signal pins isn't counted, module supply currents are typical values, and code that changes a pin's drive strength isn't checked. |
-| Power | Projects run from the Pico's 3.3 V pin and USB. Batteries, external supplies, 5 V modules and mains are not supported, so they aren't checked. |
+| Power | Projects run from USB, through the Pico's 3.3 V pin or the Uno's 5 V pin. Batteries, external supplies, 5 V modules and mains are not supported, so they aren't checked. |
 | Handoff bundles | Parts in a handoff bundle that BreadPilot doesn't support, and code another assistant writes from it, are not checked. |
 | Code changed elsewhere | The code panel's Edit mode checks code as you type; code changed or copied outside BreadPilot isn't checked. |
 | Many switches | With more than 8 switch contacts, shorts are still found in every combination, but the LED checks only look at none, one, two or all switches pressed. |
@@ -281,16 +345,21 @@ flowchart TB
     end
     subgraph App["Desktop app (Electron)"]
         API[api in a background process<br/>Fastify · agent pipeline · RAG · serves the page]
-        SIM[behaviour simulator<br/>MicroPython WebAssembly]
+        SIM[behaviour simulator<br/>MicroPython WebAssembly · avr8js]
+        AVR[Arduino compiler<br/>avr-gcc, a separate program]
         DB[(PGlite + pgvector in memory<br/>saved as one encrypted file)]
     end
     LLM[Ollama on your machine<br/>or OpenAI, optional]
+    UNO[(Arduino Uno R3)]
     PARTS[[parts/<br/>one folder per part]]
     DOCS[[docs/hardware<br/>datasheets]]
 
     UI <-- launch token --> API
     UI --> TRY
     API --> SIM
+    API -->|sketch| AVR
+    AVR -->|.hex| API
+    UI -->|upload over USB| UNO
     API <--> DB
     API <--> LLM
     PARTS -. built into .-> CC1
@@ -300,12 +369,19 @@ flowchart TB
 
 - **Part packs** (`parts/`) are built into the app: the AI gets their exact facts in its prompts,
   and the layout, validator and checker read the same data.
-- **The behaviour simulator** (`packages/sim`) runs the program on MicroPython's official WebAssembly
-  build with a simulated `machine` module, the circuit's electrical model and register-level copies of
-  the I2C and 1-Wire chips, so the parts' real drivers run unchanged. The pipeline runs it on a
-  virtual clock; **Run on the board** runs the same code live in the page, in real time, and the 3D
-  board shows it.
-- **Documentation search (RAG)** indexes the datasheets and the verified pinout when the API starts
+- **The behaviour simulator** (`packages/sim`) runs the program on the circuit's electrical model. Pico
+  programs run on MicroPython's official WebAssembly build with a simulated `machine` module and
+  register-level copies of the I2C and 1-Wire chips, so the parts' real drivers run unchanged. Uno
+  programs run compiled, instruction by instruction, on avr8js; their timing was
+  [compared with a real board](docs/results/arduino-uno-r3.md#simulator-timing-against-a-real-board).
+  The pipeline runs both on a virtual clock; **Run on the board** runs the same code live in the page,
+  in real time, and the 3D board shows it.
+- **The Arduino compiler** (`packages/arduino`) is avr-gcc with the Arduino AVR core, bundled in the
+  desktop app and used offline. It turns a sketch into a `.hex` file, the same one the simulator runs
+  and the Uno gets.
+- **The upload** (`packages/upload`) talks to the Uno's own bootloader over USB, then reads the program
+  back to check it.
+- **Documentation search (RAG)** indexes the Pico datasheet and both boards' verified pinouts when the API starts
   (hybrid vector + full-text search) and adds the most relevant paragraphs to the code prompt.
 - **The database** is PGlite (Postgres compiled to WebAssembly) running inside the app. It is
   saved as one AES-256-GCM encrypted file; the key is protected by your operating system's secure
@@ -325,11 +401,15 @@ BreadPilot/
 │   ├── circuit-core/     Shared TypeScript: connection format, validator, layout, steps,
 │                         code checker, part pack loader, UF2 builder
 │   ├── sim/              Behaviour simulator: MicroPython WebAssembly, simulated circuit and
-│                         chips, the automatic test run and its findings, live runs
+│                         chips, the automatic test run and its findings, live runs; avr8js
+│                         for the Uno
+│   ├── arduino/          Compiles Arduino sketches with the bundled avr-gcc
+│   ├── upload/           Uploads a program to the Uno over USB
 │   └── lessons/          Lesson format: types, strict reader, linter (circuits, code and
 │                         claims checked in the simulator)
 ├── parts/                Part packs: one folder per part
 ├── data/                 Verified board and breadboard data, lesson format, eval sets, firmware
+├── tools/arduino/        Fetches the pinned Arduino compiler; its license texts
 ├── docs/                 Datasheets and MicroPython source facts, test results
 └── db/migrations/        SQL, applied when the API starts
 ```
@@ -408,6 +488,7 @@ npm test
 <summary><strong>Building the installers</strong></summary>
 
 ```bash
+npm run arduino:fetch -- --no-cli           # the pinned Arduino compiler for this computer
 npm run template -w @breadpilot/api         # ready-made database: needs Ollama with nomic-embed-text
 npm run dist:mac -w @breadpilot/desktop     # or dist:linux, dist:win
 ```
@@ -420,7 +501,12 @@ The installers land in `apps/desktop/release/`. The app is built from an allowli
 the app contains your home folder path, user name, computer name, git e-mail address, the OpenAI
 key from `.env`, the development key, anything shaped like an OpenAI key, or private files
 (`.env`, `.local`, notes, `.claude`, source maps). Only the installers stay in `release/`; a Mac can
-build all three systems' installers.
+build all three systems' installers. Each needs the Arduino compiler for its own system:
+
+```bash
+npm run arduino:fetch -- --no-cli --host win32-x64 --dir <folder>     # or linux-x64
+BREADPILOT_STAGE_TOOLCHAIN=<folder> npm run dist:win -w @breadpilot/desktop
+```
 
 </details>
 
@@ -454,6 +540,9 @@ npm run eval:parts -w @breadpilot/api -- [--openai] [--model <ollama tag>] [--js
 # Arduino Uno R3 test: 26 ideas, and 14 kept apart (results: docs/results/arduino-uno-r3.md)
 npm run eval:uno [-- --openai]
 npm run eval:uno:holdout [-- --openai]
+
+# Simulator timing against a real Arduino Uno R3 (macOS, Linux). --board replaces the program on the board
+npm run timing:uno [-- --board] [--json <file>]
 
 # Change test: builds 5 projects, asks for one change each, checks the parts that stay didn't move
 npm run eval:changes -w @breadpilot/api -- [--openai] [--model <ollama tag>] [--only 1,3] [--json <file>]
@@ -538,7 +627,7 @@ usually just one folder in `parts/` (see [Adding a new part](#adding-a-new-part)
 
 Built a project on a real board? A
 [hardware report](https://github.com/Prestical/BreadPilot/issues/new?template=hardware-report.yml)
-(the app opens it for you after **Build for Pico**) is one of the most useful contributions.
+(for the Pico, the app opens it for you after **Build for Pico**) is one of the most useful contributions.
 
 ---
 
@@ -548,10 +637,35 @@ BreadPilot is licensed under the **[Apache License 2.0](LICENSE)**: you may use,
 share it, also commercially. If you redistribute it or build on it, keep the [`NOTICE`](NOTICE) file
 and its credit to the original project and author, and mark the files you changed.
 
-Third-party files (MicroPython firmware, datasheets, npm packages, and in the desktop app the Arduino
-compiler: avr-gcc under GPL-3.0, the Arduino AVR core under LGPL-2.1) keep their own licenses: see
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), or Help → Licenses in the app. Each release that
-includes the compiler also carries its exact sources.
+The lessons' texts and pictures, which ship in the desktop app only, are licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+BreadPilot includes or uses other people's work, which keeps its own license:
+
+| What | License |
+|---|---|
+| [Electron](https://www.electronjs.org), with Chromium, Node.js and FFmpeg inside | MIT; the parts inside it in `LICENSES.chromium.html`, which ships with the app |
+| [MicroPython](https://micropython.org) firmware, WebAssembly build and `micropython-lib` drivers | MIT |
+| [avr8js](https://github.com/wokwi/avr8js), the simulated ATmega328P | MIT |
+| [littlefs](https://github.com/littlefs-project/littlefs) WebAssembly build | ISC; littlefs BSD-3-Clause |
+| avr-gcc: GCC and GNU binutils | GPL-3.0-or-later; GCC's runtime library with the GCC Runtime Library Exception 3.1 |
+| GMP and MPFR, inside the compiler | LGPL-3.0-or-later |
+| MPC, inside the compiler | LGPL-2.1-or-later |
+| Arduino AVR core, also inside every compiled Uno program | LGPL-2.1-or-later |
+| avr-libc and the AVR device headers | Modified BSD |
+| mingw-w64 runtime and winpthreads (Windows) | Permissive licenses (MIT, BSD and similar) |
+| NSIS installer (Windows) | zlib/libpng; its LZMA module CPL-1.0 |
+| AppImage runtime (Linux) | MIT, with libfuse (LGPL-2.1), squashfuse, zstd, zlib and musl inside |
+| React, three.js, react-three-fiber, drei, zustand and the page's other packages | MIT |
+| Fastify, PGlite with pgvector, pdf.js, zod and the engine's other packages | MIT, ISC, BSD-3-Clause, Apache-2.0, BlueOak-1.0.0 |
+| Raspberry Pi Pico 2 W datasheet | CC BY-ND 4.0 |
+| Demo music: ["Origami"](https://www.scottbuckley.com.au/library/origami/) by Scott Buckley | CC BY 4.0 |
+
+Owners, file locations and source links are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The
+app shows the license texts under **Settings → Credits**, and the desktop app also under
+**Help → Licenses**. Each release that includes the Arduino
+compiler also carries its exact source code. Ollama and the AI models aren't part of BreadPilot: you
+download them separately, under their own licenses.
 
 BreadPilot is not affiliated with or endorsed by Raspberry Pi Ltd or Arduino. "Raspberry Pi Pico 2 W"
 and "Arduino Uno R3" only name the boards BreadPilot works with.

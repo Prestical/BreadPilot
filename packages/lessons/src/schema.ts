@@ -242,7 +242,7 @@ function page(v: unknown, path: string): Page {
 }
 
 export function parseCourse(v: unknown, path = "course.json"): Course {
-  const head = obj(v, path, ["format", "id", "version", "title", "summary", "board", "language", "licence", "authors", "glossary?", "lessons"]);
+  const head = obj(v, path, ["format", "id", "version", "title", "summary", "board", "language", "licence", "authors", "credits?", "glossary?", "lessons"]);
   const format = num(head.format, `${path}.format`, 1, Number.MAX_SAFE_INTEGER, true);
   if (format > LESSON_FORMAT) fail(`${path}.format`, `this course needs a newer BreadPilot (format ${format}; this version reads up to ${LESSON_FORMAT})`);
   const lessons = list(head.lessons, `${path}.lessons`, (x, p) => str(x, p, { pattern: ID }), 1);
@@ -258,6 +258,16 @@ export function parseCourse(v: unknown, path = "course.json"): Course {
     language: str(head.language, `${path}.language`, { pattern: LANGUAGE }),
     licence: text(head.licence, `${path}.licence`),
     authors: texts(head.authors, `${path}.authors`, 1),
+    credits: opt(
+      head,
+      "credits",
+      (x, p) =>
+        list(x, p, (v, at) => {
+          const c = obj(v, at, ["title", "by", "licence", "url"]);
+          return { title: text(c.title, `${at}.title`), by: text(c.by, `${at}.by`), licence: text(c.licence, `${at}.licence`), url: str(c.url, `${at}.url`, { pattern: /^https:\/\/[^\s"<>]+$/ }) };
+        }, 1),
+      path,
+    ),
     glossary: opt(head, "glossary", (x, p) => record(x, p, text, /^[a-z0-9][a-z0-9 '-]*$/), path),
     lessons,
   });
