@@ -229,5 +229,90 @@
       }
     ],
     "packageIndex": "https://downloads.arduino.cc/packages/package_index.json"
+  },
+  "sources": {
+    "$comment": "The exact sources of what the app ships (GPL-3.0 and LGPL-2.1 need them offered): downloaded by fetch.mjs --sources, checked and attached to each GitHub release beside the installers. The avr-gcc build is Arduino's toolchain-avr recipe at the pinned tag: GCC from GNU, binutils, avr-libc and the device headers from Atmel's modified sources, and GMP, MPFR and MPC, which are linked into the compiler programs.",
+    "files": [
+      {
+        "name": "gcc-7.3.0.tar.xz",
+        "url": "https://ftp.gnu.org/gnu/gcc/gcc-7.3.0/gcc-7.3.0.tar.xz",
+        "sha256": "832ca6ae04636adbb430e865a1451adf6979ab44ca1c8374f61fba65645ce15c",
+        "size": 62462388,
+        "what": "GCC 7.3.0",
+        "licence": "GPL-3.0-or-later; runtime library GCC Runtime Library Exception 3.1"
+      },
+      {
+        "name": "avr-binutils.tar.bz2",
+        "url": "https://downloads.arduino.cc/tools/opensource/Atmel-AVR-GNU-Toolchain/3.6.1/avr-binutils.tar.bz2",
+        "sha256": "7f2ee50c3867ca13be47aee7925c4c9182b15cb5fe6ace23849ee9005081a340",
+        "size": 40602308,
+        "what": "Atmel AVR binutils 2.26 (Atmel AVR 8-bit GNU Toolchain 3.6.1 sources)",
+        "licence": "GPL-3.0-or-later"
+      },
+      {
+        "name": "avr-libc.tar.bz2",
+        "url": "https://downloads.arduino.cc/tools/opensource/Atmel-AVR-GNU-Toolchain/3.6.1/avr-libc.tar.bz2",
+        "sha256": "8dd2a70c6fac96f151eaa1110c109b5579f4f75da76be08e8434475dab8ae575",
+        "size": 3142203,
+        "what": "Atmel avr-libc 2.0.0 (Atmel AVR 8-bit GNU Toolchain 3.6.1 sources)",
+        "licence": "BSD-3-Clause (avr-libc)"
+      },
+      {
+        "name": "avr8-headers.zip",
+        "url": "https://downloads.arduino.cc/tools/opensource/Atmel-AVR-GNU-Toolchain/3.6.1/avr8-headers.zip",
+        "sha256": "95242c5a2ecb1c8d92a316f3ef29991e5c41eb62821875fbcadd4d72ef918a62",
+        "size": 2971885,
+        "what": "Atmel AVR 8-bit device headers",
+        "licence": "BSD-3-Clause"
+      },
+      {
+        "name": "SOURCES.README",
+        "url": "https://downloads.arduino.cc/tools/opensource/Atmel-AVR-GNU-Toolchain/3.6.1/SOURCES.README",
+        "sha256": "23056d44a95397a35b88bd47a0979a4d10e390990b5ee84c22749b85b4d52bfc",
+        "size": 1874,
+        "what": "Atmel's list of the toolchain sources",
+        "licence": "(text)"
+      },
+      {
+        "name": "gmp-5.0.2.tar.bz2",
+        "url": "https://ftp.gnu.org/gnu/gmp/gmp-5.0.2.tar.bz2",
+        "sha256": "dbc2db76fdd4e99f85d5e35aa378ed62c283e0d586b91bd8703aff75a7804c28",
+        "size": 2024576,
+        "what": "GMP 5.0.2 (linked into the compiler)",
+        "licence": "LGPL-3.0-or-later"
+      },
+      {
+        "name": "mpfr-3.1.0.tar.bz2",
+        "url": "https://ftp.gnu.org/gnu/mpfr/mpfr-3.1.0.tar.bz2",
+        "sha256": "74a7bbbad168dd1cc414f1c9210b8fc16ccfc8e422d34b3371a8978e31eab680",
+        "size": 1203891,
+        "what": "MPFR 3.1.0 (linked into the compiler)",
+        "licence": "LGPL-3.0-or-later"
+      },
+      {
+        "name": "mpc-0.9.tar.gz",
+        "url": "https://www.multiprecision.org/downloads/mpc-0.9.tar.gz",
+        "sha256": "fd3efe422f0d454592059e80f2c00d1a2e381bf2beda424c5094abd4deb049ac",
+        "size": 565953,
+        "what": "MPC 0.9 (linked into the compiler)",
+        "licence": "LGPL-2.1-or-later"
+      },
+      {
+        "name": "toolchain-avr-7.3.0-atmel3.6.1-arduino7.tar.gz",
+        "url": "https://codeload.github.com/arduino/toolchain-avr/tar.gz/refs/tags/7.3.0-atmel3.6.1-arduino7",
+        "sha256": "7d9e539ceb40c214a7d4a677e5140eb20854e330a8fce6d5b1b0605ba9144ed8",
+        "size": 880939,
+        "what": "Arduino's build scripts and patches for avr-gcc 7.3.0-atmel3.6.1-arduino7",
+        "licence": "GPL-2.0-or-later (scripts); each patch under the licence of what it patches"
+      },
+      {
+        "name": "ArduinoCore-avr-1.8.8.tar.gz",
+        "url": "https://codeload.github.com/arduino/ArduinoCore-avr/tar.gz/refs/tags/1.8.8",
+        "sha256": "e37de8a50ccf3a6a43aee2d482c066519ec05fb7fff63f57fd9daf0fd238b808",
+        "size": 7945284,
+        "what": "Arduino AVR core 1.8.8 (the shipped core is its own source; this is the tagged repository)",
+        "licence": "LGPL-2.1-or-later"
+      }
+    ]
   }
 }

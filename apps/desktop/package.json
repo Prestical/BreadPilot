@@ -9,11 +9,11 @@
     "predev": "npm run build -w @breadpilot/api && npm run build -w @breadpilot/web",
     "dev": "electron .",
     "build:all": "npm run build -w @breadpilot/api && npm run build -w @breadpilot/web",
-    "stage": "npm run build:all && node scripts/stage.mjs && node scripts/check-leaks.mjs .stage",
+    "stage": "npm run build:all && node scripts/stage.mjs && node scripts/check-leaks.mjs .stage && node scripts/check-licences.mjs .stage",
     "dist": "npm run stage && electron-builder --publish never && node scripts/check-leaks.mjs release && node scripts/clean-release.mjs",
-    "dist:mac": "npm run stage && electron-builder --mac --publish never && node scripts/check-leaks.mjs release && node scripts/clean-release.mjs",
-    "dist:win": "npm run stage && electron-builder --win --publish never && node scripts/check-leaks.mjs release && node scripts/clean-release.mjs",
-    "dist:linux": "npm run stage && electron-builder --linux --publish never && node scripts/check-leaks.mjs release && node scripts/clean-release.mjs",
+    "dist:mac": "npm run build:all && node scripts/stage.mjs --os darwin && node scripts/check-leaks.mjs .stage && node scripts/check-licences.mjs .stage && electron-builder --mac --publish never && node scripts/check-leaks.mjs release && node scripts/clean-release.mjs",
+    "dist:win": "npm run build:all && node scripts/stage.mjs --os win32 && node scripts/check-leaks.mjs .stage && node scripts/check-licences.mjs .stage && electron-builder --win --publish never && node scripts/check-leaks.mjs release && node scripts/clean-release.mjs",
+    "dist:linux": "npm run build:all && node scripts/stage.mjs --os linux && node scripts/check-leaks.mjs .stage && node scripts/check-licences.mjs .stage && electron-builder --linux --publish never && node scripts/check-leaks.mjs release && node scripts/clean-release.mjs",
     "dist:dir": "npm run stage && electron-builder --dir --publish never && node scripts/check-leaks.mjs release"
   },
   "devDependencies": {

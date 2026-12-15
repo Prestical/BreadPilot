@@ -7,6 +7,10 @@
 // name, the computer's name, the git e-mail address, every key, token and password in the repo's .env,
 // the development database key from .local; anything shaped like an OpenAI key; private file and folder names. Compressed files
 // (the ready-made database) are unpacked and checked too, and so are the installers themselves.
+// M22 U8 also: the private names in .local/private-words.txt (one per line; BREADPILOT_PRIVATE_WORDS can
+// name another file; the check refuses to run without one), and in BreadPilot's own files (not npm
+// packages, not the bundled compiler): Turkish text, Arduino logo images and the ARDUINO / UNO
+// wordmark lettering (BreadPilot says "Arduino Uno R3" in plain text only).
 // Reports file + rule, never the value.
 // Exit code 1 when anything is found.
 
@@ -67,7 +71,40 @@ async function secretsHere() {
     add(`${name} from .env`, value);
   }
   add("development database key", (await readFile(join(REPO, ".local/data/dev-key.hex"), "utf8").catch(() => "")).trim());
+  (await privateWords()).forEach((w, i) => {
+    for (const v of new Set([w, w.toLowerCase(), w.toUpperCase(), w[0].toUpperCase() + w.slice(1).toLowerCase()])) add(`private name ${i + 1}`, v);
+  });
   return out;
+}
+
+/** Names that must never ship (a private repository's name …): kept out of this public file, read from .local. */
+async function privateWords() {
+  const file = process.env.BREADPILOT_PRIVATE_WORDS ?? join(REPO, ".local/private-words.txt");
+  const text = await readFile(file, "utf8").catch(() => {
+    throw new Error(`no list of private names at ${file}: put them there, one per line (the check needs at least one).`);
+  });
+  const words = text.split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean);
+  if (!words.length) throw new Error(`${file} lists no private names`);
+  return words;
+}
+
+/** BreadPilot's own text files: not npm packages, not the bundled compiler (whose headers say ARDUINO). */
+const OWN_TEXT = /\.(m?js|cjs|html|css|json|md|txt|py|sql|svg|ino|ya?ml)$/;
+const isOwnText = (rel) => OWN_TEXT.test(rel) && !rel.split(sep).some((s) => s === "node_modules" || s === "compiler");
+/** Letters only Turkish uses (ğ ş ı İ), written plainly or as JavaScript/JSON escapes. */
+const TURKISH = /[\u011e\u011f\u015e\u015f\u0130\u0131]|\\u0(?:11[ef]|15[ef]|13[01])/i;
+/** The wordmark lettering in capitals, as a word of its own (not ARDUINO_AVR_UNO or -DARDUINO=…). */
+const WORDMARK = /(?<![\w-])(?:ARDUINO|GENUINO|UNO)(?![\w=])/;
+/** Image and 3D-model files named after the maker: a logo, most likely. */
+const LOGO_FILE = /(arduino|genuino).*\.(png|svg|jpe?g|gif|webp|ico|icns|bmp|tiff?|glb|gltf|ktx2)$/i;
+
+/** Adds a finding for Turkish text or the Arduino wordmark in one of BreadPilot's own files. */
+function checkOwn(findings, rel, buf) {
+  if (!isOwnText(rel)) return;
+  const text = buf.toString("utf8");
+  if (TURKISH.test(text)) findings.push(`${rel}: contains Turkish text`);
+  if (WORDMARK.test(text)) findings.push(`${rel}: contains the ARDUINO / UNO wordmark lettering`);
+  if (rel.endsWith(".svg") && /arduino|genuino/i.test(text)) findings.push(`${rel}: an image that mentions Arduino (a logo?)`);
 }
 
 async function* files(dir) {
@@ -181,15 +218,17 @@ async function scan(target, { dmgLayout = false } = {}) {
     const rel = relative(target, f.path);
     const layoutFile = dmgLayout && rel === ".DS_Store";
     if (!layoutFile && PRIVATE_NAMES.some((re) => re.test(f.name))) findings.push(`${rel}: private file name`);
+    if (LOGO_FILE.test(f.name)) findings.push(`${rel}: an image named after Arduino (a logo?)`);
     if (f.dir) continue;
     const st = await lstat(f.path);
     if (!st.isFile()) continue;
     const buf = await readFile(f.path);
     scanned++;
     check(secrets, findings, rel, buf);
+    checkOwn(findings, rel, buf);
     if (f.name.endsWith(".gz")) check(secrets, findings, `${rel} (unpacked)`, quiet(() => gunzipSync(buf)) || Buffer.alloc(0));
   }
-  console.log(`checked ${scanned} files in ${target} against ${secrets.length} private values from this computer, the OpenAI key shape and ${PRIVATE_NAMES.length} private names`);
+  console.log(`checked ${scanned} files in ${target} against ${secrets.length} private values from this computer, the OpenAI key shape and ${PRIVATE_NAMES.length} private names; BreadPilot's own files also for Turkish text and Arduino logos or lettering`);
   return report(findings);
 }
 

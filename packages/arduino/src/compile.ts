@@ -50,7 +50,7 @@ export interface CompileOptions {
   toolchain?: Toolchain;
   /** The whole compile stops after this long (default 20 s). */
   timeoutMs?: number;
-  /** Where the built core is kept between compiles (default `<toolchain>/cache`). */
+  /** Where the built core is kept between compiles (default BREADPILOT_AVR_CACHE, else `<toolchain>/cache`: an installed app's own folder is read-only, so the desktop app points it at its data folder). */
   cacheDir?: string;
   /** The folder the compile's own temporary folder goes in (default the system's temp folder). */
   workRoot?: string;
@@ -131,7 +131,7 @@ export async function compile(source: string, options: CompileOptions = {}): Pro
   const timer = setTimeout(() => abort.abort(), options.timeoutMs ?? 20_000);
   const work = mkdtempSync(join(options.workRoot ?? tmpdir(), "bp-sketch-"));
   try {
-    const core = await coreArchive(tc, options.cacheDir ?? join(tc.root, "cache"), abort.signal);
+    const core = await coreArchive(tc, options.cacheDir ?? process.env.BREADPILOT_AVR_CACHE ?? join(tc.root, "cache"), abort.signal);
     const cpp = join(work, "sketch.ino.cpp");
     writeFileSync(cpp, sketchToCpp(source, "sketch.ino"));
     const obj = join(work, "sketch.ino.cpp.o");

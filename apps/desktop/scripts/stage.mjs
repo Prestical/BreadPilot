@@ -5,21 +5,30 @@
 // scripts/check-leaks.mjs checks the result anyway.
 //
 //   npm run build -w @breadpilot/api && npm run build -w @breadpilot/web
-//   node scripts/stage.mjs
+//   node scripts/stage.mjs [--os darwin|win32|linux]     (default: this computer's)
+//
+// The Arduino compiler (M22, D7) comes from tools/arduino/fetched, cut down by tools/arduino/bundle.mjs;
+// it must be the build for the installer's operating system: for another one, fetch it first with
+// node tools/arduino/fetch.mjs --no-cli --host <os-arch> --dir <folder> and set BREADPILOT_STAGE_TOOLCHAIN=<folder>.
 
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { makeBundle } from "../../../tools/arduino/bundle.mjs";
 import { stageLock } from "./stage-lock.mjs";
 
 const DESKTOP = resolve(import.meta.dirname, "..");
 const REPO = resolve(DESKTOP, "../..");
 const STAGE = join(DESKTOP, ".stage");
+const args = process.argv.slice(2);
+/** The operating system the installers are for. */
+const TARGET_OS = args.includes("--os") ? args[args.indexOf("--os") + 1] : process.platform;
+const TOOLCHAIN = resolve(process.env.BREADPILOT_STAGE_TOOLCHAIN ?? join(REPO, "tools/arduino/fetched"));
 
 /** The desktop app's own code (named, not "every file in src": src may hold other files). */
-const APP_FILES = ["main.mjs", "keychain.mjs", "keyfile.mjs", "log.mjs", "menu.mjs", "problems.mjs", "serial.mjs", "windowState.mjs"];
+const APP_FILES = ["main.mjs", "keychain.mjs", "keyfile.mjs", "licenses.mjs", "log.mjs", "menu.mjs", "problems.mjs", "serial.mjs", "windowState.mjs"];
 /** Packages the engine loads at runtime (esbuild leaves them out of desktop.js). */
-const ENGINE_PACKAGES = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@fastify/static", "@micropython/micropython-webassembly-pyscript", "fastify", "pdfjs-dist", "zod"];
+const ENGINE_PACKAGES = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@fastify/static", "@micropython/micropython-webassembly-pyscript", "avr8js", "fastify", "pdfjs-dist", "zod"];
 
 /**
  * The oldest Electron the installers may carry: 44.10.1 has Node 24.22.1, the October 2026 Node
@@ -101,6 +110,27 @@ async function lockedVersion(rootLock, pkg) {
   return locked;
 }
 
+/**
+ * The Arduino compiler for the target system, cut down to what an Uno sketch needs, with its license
+ * texts (compiler/licenses). Only the shipped parts: never arduino-cli or its tools (D16), which
+ * bundle.mjs doesn't copy and scripts/check-licences.mjs refuses.
+ */
+async function stageCompiler() {
+  const info = JSON.parse(
+    await readFile(join(TOOLCHAIN, "installed.json"), "utf8").catch(() => {
+      throw new Error(`no Arduino compiler in ${TOOLCHAIN}: run node tools/arduino/fetch.mjs --no-cli first (the app ships it, D7).`);
+    }),
+  );
+  if (info.host.split("-")[0] !== TARGET_OS) {
+    throw new Error(`${TOOLCHAIN} holds the Arduino compiler for ${info.host}, but these installers are for ${TARGET_OS}: fetch that one (node tools/arduino/fetch.mjs --no-cli --host ${TARGET_OS}-x64 --dir <folder>) and set BREADPILOT_STAGE_TOOLCHAIN=<folder>.`);
+  }
+  const licences = (await readdir(join(REPO, "tools/arduino/licenses"))).sort();
+  const shipped = (await readdir(join(TOOLCHAIN, "licenses")).catch(() => [])).sort();
+  if (licences.join() !== shipped.join()) throw new Error(`${TOOLCHAIN}/licenses has ${shipped.join(", ") || "nothing"} but tools/arduino/licenses has ${licences.join(", ")}: run node tools/arduino/fetch.mjs --no-cli again.`);
+  makeBundle(TOOLCHAIN, join(STAGE, "compiler"));
+  return `Arduino compiler for ${info.host} (avr-gcc ${info.avrGcc}, core ${info.core})`;
+}
+
 async function main() {
   const desktopPkg = JSON.parse(await readFile(join(DESKTOP, "package.json"), "utf8"));
   await checkElectron(desktopPkg);
@@ -136,6 +166,7 @@ async function main() {
     if (n.endsWith(".pinout.generated.md")) await copyOne(join(REPO, "data/boards", n), join(STAGE, "rag/data/boards", n));
   }
   for (const f of ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]) await copyOne(join(REPO, f), join(STAGE, f));
+  const compiler = await stageCompiler();
   const template = join(DESKTOP, "build/template.tar.gz");
   const hasTemplate = await stat(template).then(() => true, () => false);
   if (hasTemplate) await copyOne(template, join(STAGE, "template.tar.gz"));
@@ -177,7 +208,7 @@ async function main() {
 
   const pruned = await prune(join(STAGE, "node_modules"));
 
-  console.log(`staged ${STAGE} (${pruned} unneeded package files removed): ${APP_FILES.length} app files, engine (+ ${sim} simulator files), ${web} web files, ${sql} migrations, ${pdfs} PDFs, template: ${hasTemplate ? "yes" : "no (docs are indexed on first start)"}, packages: ${Object.entries(dependencies).map(([k, v]) => `${k}@${v}`).join(", ")}`);
+  console.log(`staged ${STAGE} (${pruned} unneeded package files removed): ${APP_FILES.length} app files, engine (+ ${sim} simulator files), ${compiler}, ${web} web files, ${sql} migrations, ${pdfs} PDFs, template: ${hasTemplate ? "yes" : "no (docs are indexed on first start)"}, packages: ${Object.entries(dependencies).map(([k, v]) => `${k}@${v}`).join(", ")}`);
 }
 
 main().catch((err) => {

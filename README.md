@@ -544,8 +544,13 @@ BreadPilot is licensed under the **[Apache License 2.0](LICENSE)**: you may use,
 share it, also commercially. If you redistribute it or build on it, keep the [`NOTICE`](NOTICE) file
 and its credit to the original project and author, and mark the files you changed.
 
-Third-party files (MicroPython firmware, datasheets, npm packages) keep their own licenses: see
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Third-party files (MicroPython firmware, datasheets, npm packages, and in the desktop app the Arduino
+compiler: avr-gcc under GPL-3.0, the Arduino AVR core under LGPL-2.1) keep their own licenses: see
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), or Help → Licenses in the app. Each release that
+includes the compiler also carries its exact sources.
+
+BreadPilot is not affiliated with or endorsed by Raspberry Pi Ltd or Arduino. "Raspberry Pi Pico 2 W"
+and "Arduino Uno R3" only name the boards BreadPilot works with.
 
 > **Warning:** BreadPilot gives wiring and code suggestions for real electronics. Its checks can be
 > incomplete (see [What the checks don't cover](#what-the-checks-dont-cover)) and AI output can be

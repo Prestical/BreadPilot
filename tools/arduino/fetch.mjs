@@ -1,7 +1,9 @@
 // M22 (Uno R3): downloads the pinned Arduino AVR toolchain (toolchain.json), checks every archive's SHA-256 and unpacks it.
 // With --no-cli only what the app will ship (core, avr-gcc, licences); without it also arduino-cli and the tools its
 // `core install` needs, for development and tests only (reference builds; never shipped).
-// Usage: node tools/arduino/fetch.mjs [--dir <folder>] [--host darwin-arm64|darwin-x64|win32-x64|linux-x64|linux-arm64] [--no-cli]
+// With --sources only the exact source archives of what the app ships (toolchain.json "sources"), checked, into <dir>/sources: they go on
+// each GitHub release beside the installers (GPL-3.0 / LGPL).
+// Usage: node tools/arduino/fetch.mjs [--dir <folder>] [--host darwin-arm64|darwin-x64|win32-x64|linux-x64|linux-arm64] [--no-cli] [--sources]
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -33,9 +35,9 @@ async function sha256(file) {
 }
 
 /** Downloads `url` into `folder` unless a file with the right SHA-256 is already there; a wrong checksum is an error, never a warning. */
-async function download(url, sum, folder) {
+async function download(url, sum, folder, name = url.split("/").pop()) {
   mkdirSync(folder, { recursive: true });
-  const file = join(folder, url.split("/").pop());
+  const file = join(folder, name);
   if (existsSync(file) && (await sha256(file)) === sum) return file;
   for (let attempt = 1; ; attempt++) {
     try {
@@ -53,7 +55,7 @@ async function download(url, sum, folder) {
     rmSync(file);
     throw new Error(`checksum mismatch for ${url}: expected ${sum}, got ${got}`);
   }
-  log("ok", url.split("/").pop());
+  log("ok", name);
   return file;
 }
 
@@ -69,6 +71,14 @@ function unpack(archive, target) {
   mkdirSync(dirname(target), { recursive: true });
   renameSync(top.length === 1 ? join(tmp, top[0]) : tmp, target);
   rmSync(tmp, { recursive: true, force: true });
+}
+
+if (args.includes("--sources")) {
+  const out = join(DIR, "sources");
+  // Saved under toolchain.json's names (codeload.github.com's URLs end in the tag alone).
+  for (const f of PINS.sources.files) await download(f.url, f.sha256, out, f.name);
+  log(`${PINS.sources.files.length} source archives in ${out}: attach them to the release`);
+  process.exit(0);
 }
 
 const gcc = PINS.avrGcc.hosts[HOST];

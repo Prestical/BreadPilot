@@ -5,7 +5,7 @@ import { Menu, shell } from "electron";
 
 const REPO_URL = "https://github.com/Prestical/BreadPilot";
 
-/** `actions`: openLog(), openDataFolder(). */
+/** `actions`: openLog(), openDataFolder(), showLicenses(). */
 export function buildMenu({ isMac, dev, actions }) {
   const view = [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" }];
   if (dev) view.unshift({ role: "reload" }, { role: "toggleDevTools" }, { type: "separator" });
@@ -22,6 +22,9 @@ export function buildMenu({ isMac, dev, actions }) {
         { type: "separator" },
         { label: "BreadPilot on GitHub", click: () => shell.openExternal(REPO_URL) },
         { label: "Report a Problem…", click: () => shell.openExternal(`${REPO_URL}/issues/new`) },
+        { type: "separator" },
+        { label: "Licenses", click: actions.showLicenses },
+        ...(isMac ? [] : [{ role: "about" }]),
       ],
     },
   ];

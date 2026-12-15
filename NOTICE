@@ -8,4 +8,5 @@ Version 2.0 requires you to include these attribution notices in a NOTICE file, 
 documentation, or wherever your work shows third-party notices (for example an "about" screen).
 
 This product bundles third-party components under their own licenses, including the MicroPython
-firmware (MIT License). See THIRD_PARTY_NOTICES.md.
+firmware (MIT License), avr8js (MIT License) and, in the desktop app, the Arduino AVR core
+(LGPL-2.1) and avr-gcc (GPL-3.0 with the GCC Runtime Library Exception). See THIRD_PARTY_NOTICES.md.

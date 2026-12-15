@@ -70,6 +70,21 @@ describe.skipIf(!toolchain)(`compile() with the bundled toolchain${toolchain ? "
     expect(r.size!.ram).toBeGreaterThan(0);
   }, 60_000);
 
+  // M22 U8: an installed app's compiler folder is read-only, so the desktop app keeps the built core in its data folder.
+  it("keeps the built core where BREADPILOT_AVR_CACHE says", async () => {
+    const cache = mkdtempSync(join(tmpdir(), "bp-avr-cache-"));
+    const before = process.env.BREADPILOT_AVR_CACHE;
+    process.env.BREADPILOT_AVR_CACHE = cache;
+    try {
+      expect((await compile(read("blink-builtin.ino"))).ok).toBe(true);
+      const [key] = readdirSync(cache);
+      expect(readdirSync(join(cache, key!))).toContain("core.a");
+    } finally {
+      if (before === undefined) delete process.env.BREADPILOT_AVR_CACHE;
+      else process.env.BREADPILOT_AVR_CACHE = before;
+    }
+  }, 60_000);
+
   const program = (loop: string, setup = "  pinMode(13, OUTPUT);") => `void setup() {\n${setup}\n}\n\nvoid loop() {\n${loop}\n}\n`;
   const broken: [string, string, { key: string; line?: number; name?: string }][] = [
     ["a missing ; (shown on the line that needs it)", "void setup() {\n  pinMode(13, OUTPUT)\n}\n\nvoid loop() {\n}\n", { key: "missingSemicolon", line: 2 }],

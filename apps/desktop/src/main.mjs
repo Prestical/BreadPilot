@@ -15,6 +15,7 @@ import { join, resolve } from "node:path";
 import { brokenName, openLog } from "./log.mjs";
 import { KeychainError, macKeychain } from "./keychain.mjs";
 import { KeyFileError, loadKey } from "./keyfile.mjs";
+import { licenseFiles, licensesHtml } from "./licenses.mjs";
 import { buildMenu } from "./menu.mjs";
 import { pickPort } from "./serial.mjs";
 import { crashProblem, filesToSetAside, keyMoveNotice, startupProblem } from "./problems.mjs";
@@ -26,8 +27,8 @@ const HERE = import.meta.dirname;
 const STAGED = existsSync(join(HERE, "engine", "desktop.js"));
 const REPO = resolve(HERE, "../../..");
 const PATHS = STAGED
-  ? { engine: join(HERE, "engine/desktop.js"), web: join(HERE, "web"), migrations: join(HERE, "migrations"), docs: join(HERE, "rag"), template: join(HERE, "template.tar.gz") }
-  : { engine: join(REPO, "apps/api/dist/desktop.js"), web: join(REPO, "apps/web/dist"), migrations: join(REPO, "db/migrations"), docs: REPO, template: join(REPO, "apps/desktop/build/template.tar.gz") };
+  ? { engine: join(HERE, "engine/desktop.js"), web: join(HERE, "web"), migrations: join(HERE, "migrations"), docs: join(HERE, "rag"), template: join(HERE, "template.tar.gz"), compiler: join(HERE, "compiler"), notices: HERE }
+  : { engine: join(REPO, "apps/api/dist/desktop.js"), web: join(REPO, "apps/web/dist"), migrations: join(REPO, "db/migrations"), docs: REPO, template: join(REPO, "apps/desktop/build/template.tar.gz"), compiler: join(REPO, "tools/arduino/fetched"), notices: REPO };
 // The ready-made database (docs already indexed) for a first start; without it the docs are indexed then.
 const TEMPLATE = existsSync(PATHS.template) ? PATHS.template : undefined;
 const DEV = !app.isPackaged;
@@ -157,7 +158,10 @@ async function startEngine() {
   } catch (err) {
     return { type: "error", kind: err instanceof KeyError ? err.kind : "other", message: err.message };
   }
-  api = utilityProcess.fork(PATHS.engine, [], { serviceName: "BreadPilot API", stdio: "pipe" });
+  // The Arduino compiler (M22): bundled in the app (scripts/stage.mjs), fetched by tools/arduino/fetch.mjs while developing.
+  // The core it builds once is kept in the app-data folder: the installed app's own folder is read-only.
+  const env = { ...process.env, BREADPILOT_AVR_TOOLCHAIN: PATHS.compiler, BREADPILOT_AVR_CACHE: join(USER_DIR, "cache", "arduino") };
+  api = utilityProcess.fork(PATHS.engine, [], { serviceName: "BreadPilot API", stdio: "pipe", env });
   pipeToLog(api.stdout);
   pipeToLog(api.stderr);
   const child = api;
@@ -361,6 +365,27 @@ async function createWindow(pairingUrl) {
   await win.loadURL(pairingUrl);
 }
 
+/** The license texts of BreadPilot and of everything it bundles (M22 U8), in a window of their own: plain text, no scripts. */
+let licensesWin = null;
+function showLicenses() {
+  if (licensesWin) return licensesWin.focus();
+  const files = licenseFiles(PATHS.notices, join(PATHS.compiler, "licenses"));
+  licensesWin = new BrowserWindow({ width: 760, height: 720, title: "Licenses", autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } });
+  licensesWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  licensesWin.webContents.on("will-navigate", (e, url) => {
+    if (!url.startsWith("data:")) e.preventDefault();
+  });
+  licensesWin.on("closed", () => (licensesWin = null));
+  void licensesWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(licensesHtml(files))}`);
+}
+
+// About (macOS app menu, Linux/Windows About dialogs): the license and the Arduino non-affiliation line (D2).
+app.setAboutPanelOptions({
+  applicationName: "BreadPilot",
+  copyright: "Copyright 2026 BreadPilot contributors. Apache License 2.0.",
+  credits: "Works with the Raspberry Pi Pico 2 W and the Arduino Uno R3. BreadPilot is not affiliated with or endorsed by Raspberry Pi Ltd or Arduino. Help → Licenses lists the bundled software and its licenses.",
+});
+
 app.whenReady().then(async () => {
   log = await openLog(join(USER_DIR, "logs")).catch(() => log);
   log.write("main", `BreadPilot ${app.getVersion()} starting (Electron ${process.versions.electron}, ${process.platform}-${process.arch})`);
@@ -368,7 +393,7 @@ app.whenReady().then(async () => {
     buildMenu({
       isMac: process.platform === "darwin",
       dev: DEV,
-      actions: { openLog: () => shell.showItemInFolder(log.path), openDataFolder: () => void shell.openPath(USER_DIR) },
+      actions: { openLog: () => shell.showItemInFolder(log.path), openDataFolder: () => void shell.openPath(USER_DIR), showLicenses },
     }),
   );
   const ready = await startWithChoices("BreadPilot can't start");
