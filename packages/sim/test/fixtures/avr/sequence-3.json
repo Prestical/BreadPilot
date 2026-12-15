@@ -1,0 +1,161 @@
+{
+ "build": {
+  "boardId": "arduino-uno-r3",
+  "parts": [
+   {
+    "ref": "R1",
+    "type": "resistor",
+    "legs": {
+     "a": "4h",
+     "b": "7h"
+    },
+    "props": {
+     "ohms": 220
+    }
+   },
+   {
+    "ref": "LED1",
+    "type": "led-5mm",
+    "legs": {
+     "anode": "7g",
+     "cathode": "8g"
+    },
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "ref": "R2",
+    "type": "resistor",
+    "legs": {
+     "a": "10h",
+     "b": "13h"
+    },
+    "props": {
+     "ohms": 220
+    }
+   },
+   {
+    "ref": "LED2",
+    "type": "led-5mm",
+    "legs": {
+     "anode": "13g",
+     "cathode": "14g"
+    },
+    "props": {
+     "color": "green"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 29,
+     "label": "GND"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 18,
+     "label": "GND"
+    },
+    "color": "black"
+   },
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 17,
+     "label": "D2"
+    },
+    "to": {
+     "kind": "hole",
+     "row": 4,
+     "col": "j",
+     "label": "R1.a"
+    },
+    "color": "yellow"
+   },
+   {
+    "from": {
+     "kind": "hole",
+     "row": 8,
+     "col": "j",
+     "label": "LED1.cathode"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 8,
+     "label": "GND"
+    },
+    "color": "black"
+   },
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 18,
+     "label": "D3"
+    },
+    "to": {
+     "kind": "hole",
+     "row": 10,
+     "col": "j",
+     "label": "R2.a"
+    },
+    "color": "green"
+   },
+   {
+    "from": {
+     "kind": "hole",
+     "row": 14,
+     "col": "j",
+     "label": "LED2.cathode"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 14,
+     "label": "GND"
+    },
+    "color": "black"
+   }
+  ],
+  "gpioModes": {
+   "D2": "out",
+   "D3": "out"
+  }
+ },
+ "steps": [
+  {
+   "pin": 2,
+   "level": 1,
+   "ms": 80
+  },
+  {
+   "pin": 3,
+   "level": 0,
+   "ms": 340
+  },
+  {
+   "pin": 2,
+   "level": 0,
+   "ms": 60
+  },
+  {
+   "pin": 2,
+   "level": 0,
+   "ms": 20
+  },
+  {
+   "pin": 2,
+   "level": 0,
+   "ms": 160
+  },
+  {
+   "pin": 3,
+   "level": 1,
+   "ms": 320
+  }
+ ]
+}

@@ -10,6 +10,12 @@
 //         "<LDR> dark" / "bright", "<NTC> warm" / "cold", "<chip> temperature high" / "low", ...
 //   then  "<LED> on" / "off": on (off) for at least 100 ms (or half the time) of one of those times
 //         "<LED> blinks": it changes at least 3 times within one of those times
+//   M22 (both boards): when "running" = the whole run (a circuit with no inputs, like a light sequence);
+//         "<LED> on for <N> s" / "off for <N> s": each complete on (off) stretch in those times is N s, give or take
+//         max(10 %, 20 ms); first/last partial stretches don't count and at least one complete one must exist;
+//         "<LED> blinks every <N> s": each complete period between two turn-ons is N s (same tolerance);
+//         "<A> then <B> [then <C> ...]": whenever A's on-stretch ends, B comes on within 50 ms (and so on down
+//         the chain), at least once and with no step ever broken. "running" isn't in the AI's word list (claimWords).
 //         "<LED> brighter" / "dimmer": brighter (dimmer) at the end of the time than at its start
 //         (a sweep) or than just before it
 //         "<module> on" / "off": a buzzer or motor, like an LED
@@ -20,6 +26,7 @@
 import type { Build } from "@breadpilot/circuit-core";
 import { electricalModel, type ElectricalModel } from "./circuit";
 import type { Finding } from "./findings";
+import { normClaim, parseOrder, parseTiming } from "./claimText";
 import type { SimResult } from "./run";
 import { QUANTITIES, testRun, USE_WORD, type TestRun } from "./scenario";
 
@@ -81,9 +88,10 @@ function spans(list: [number, number][] | undefined, test: (v: number) => boolea
 const UNITS: Record<string, string> = { temperature: "C", humidity: "%", pressure: "hPa", ax: "g", gz: "degrees/s", "": "lux" };
 
 /** Every "when" word of a circuit with the times the test run makes it true (and, in `values`, what it means). */
-function whenWindows(model: ElectricalModel, run: TestRun, build: Build, values: Record<string, string> = {}): Map<string, Window[]> {
+function whenWindows(model: ElectricalModel, run: TestRun, build: Build, values: Record<string, string> = {}, opts: { running?: boolean } = {}): Map<string, Window[]> {
   const words = new Map<string, Window[]>();
   const end = run.seconds * S;
+  if (opts.running) words.set("running", [{ from: 0, to: end }]);
   // One word per switch (slide switches have none: two sides). It means the times the test uses it:
   // the contact closed, or open for a switch closed at rest (a tilt switch tilted).
   for (const s of model.switches.filter((x) => !x.group)) {
@@ -150,15 +158,17 @@ export function claimWords(build: Build, model = electricalModel(build), run?: T
   return { when, then: [...thenWords(model).keys()], values: Object.fromEntries(Object.entries(values).filter(([k, v]) => v && when.includes(k))) };
 }
 
-/** "When BTN1 is pressed." → "btn1 pressed": case, filler words and full stops don't matter. */
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[.!]+$/, "")
-    .replace(/^(when|while|if|whenever)\s+/, "")
-    .replace(/\b(is|are|gets|goes|turns|stays|the)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+const norm = normClaim;
+/** Two outputs follow each other when the second comes on within this long of the first going off. */
+const ORDER_GAP = 50 * MS;
+type Output = { ref: string; kind: "led" | "actuator" };
+/** A stretch of an output being on: `to` is undefined while the run ended with it still on. */
+interface Stretch {
+  from: number;
+  to?: number;
+}
+/** Seconds with at most 2 decimals. */
+const secs2 = (us: number) => String(Math.round(us / 10_000) / 100);
 
 /** A value over time from on-change events (0 before the first). */
 function series(events: SimResult["events"], kind: string, ref: string): [number, number][] {
@@ -208,6 +218,42 @@ const changes = (s: [number, number][], from: number, to: number) => {
   }
   return n;
 };
+/** Every on-stretch of an output over the whole run. */
+function onStretches(s: [number, number][]): Stretch[] {
+  const out: Stretch[] = [];
+  let was = false;
+  for (const [at, x] of s) {
+    if (x > 0 === was) continue;
+    was = x > 0;
+    if (was) out.push({ from: at });
+    else if (out.length) out.at(-1)!.to = at;
+  }
+  return out;
+}
+/** Lengths of the complete stretches of `want` inside (from, to): ones the run started or ended in the middle of are left out. */
+function completeStretches(s: [number, number][], want: (v: number) => boolean, from: number, to: number): number[] {
+  const out: number[] = [];
+  let was = want(valueAt(s, from));
+  let start: number | undefined;
+  for (const [at, x] of s) {
+    if (at <= from || at >= to || want(x) === was) continue;
+    was = want(x);
+    if (was) start = at;
+    else if (start !== undefined) out.push(at - start);
+  }
+  return out;
+}
+/** Times inside (from, to) the output turns on. */
+function turnOns(s: [number, number][], from: number, to: number): number[] {
+  const out: number[] = [];
+  let was = valueAt(s, from) > 0;
+  for (const [at, x] of s) {
+    if (at <= from || at >= to || x > 0 === was) continue;
+    was = x > 0;
+    if (was) out.push(at);
+  }
+  return out;
+}
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((100 * part) / whole) : 0);
 const secs = (us: number) => `${(us / S).toFixed(1)} s`;
 
@@ -219,9 +265,11 @@ export function checkClaims(claims: Claim[], result: SimResult, model: Electrica
   const out: Finding[] = [];
   const notes: string[] = [];
   const checked: CheckedClaim[] = [];
-  const whens = whenWindows(model, run, build);
+  const whens = whenWindows(model, run, build, {}, { running: true });
   const thens = thenWords(model);
   const findWord = <T>(map: Map<string, T>, text: string) => [...map].find(([k]) => norm(k) === norm(text));
+  const outputs = new Map<string, Output>([...model.leds.map((l) => [l.ref, { ref: l.ref, kind: "led" as const }] as const), ...model.actuators.map((a) => [a.ref, { ref: a.ref, kind: "actuator" as const }] as const)].map(([r, o]) => [r.toLowerCase(), o]));
+  const seriesOf = (o: Output) => series(result.events, o.kind, o.ref);
   const lastT = result.virtualMs * MS;
   const settled = run.phases[0]!.to;
 
@@ -233,14 +281,18 @@ export function checkClaims(claims: Claim[], result: SimResult, model: Electrica
       return;
     }
     const w = findWord(whens, c.when);
-    const th = findWord(thens, c.then);
+    // Timing and order claims name outputs inside the claim's words, so they are resolved here, not from the word list.
+    const timing = parseTiming(c.then);
+    const order = timing ? null : parseOrder(c.then);
+    const named = (timing ? [timing.ref] : (order ?? [])).map((r) => outputs.get(r.toLowerCase()));
+    const th: [string, Then | Output] | undefined = timing || order ? (named.every(Boolean) ? [c.then, named[0]!] : undefined) : findWord(thens, c.then);
     if (!w || !th) {
       checked.push({ ...c, held: null });
       notes.push(`Claim ${said} can't be checked: "${!w ? c.when : c.then}" isn't one of the words for this circuit.`);
       return;
     }
     const [whenWord, all] = w;
-    const then = th[1];
+    const then = th[1] as Then;
     const windows = all.filter((x) => x.from < lastT).map((x) => ({ ...x, to: Math.min(x.to, lastT) }));
     if (!windows.length) {
       checked.push({ ...c, held: null });
@@ -250,7 +302,52 @@ export function checkClaims(claims: Claim[], result: SimResult, model: Electrica
     const during = `while ${whenWord}`;
     let held: boolean;
     let what = "";
-    if (then.kind === "frame") {
+    if (timing || order) {
+      const lit = (v: number) => v > 0;
+      if (timing) {
+        const s = seriesOf(then as Output);
+        const want = timing.kind === "off" ? (v: number) => !lit(v) : lit;
+        const target = timing.seconds * S;
+        const tolerance = Math.max(0.1 * target, 20 * MS);
+        const lengths = timing.kind === "every" ? windows.flatMap((x) => turnOns(s, x.from, x.to).flatMap((t, k, list) => (k ? [t - list[k - 1]!] : []))) : windows.flatMap((x) => completeStretches(s, want, x.from, x.to));
+        const bad = lengths.find((d) => Math.abs(d - target) > tolerance);
+        held = lengths.length > 0 && bad === undefined;
+        const kind = timing.kind === "every" ? "blinked every" : timing.kind === "on" ? "stayed on for" : "stayed off for";
+        const none = timing.kind === "every" ? "never turned on twice" : timing.kind === "on" ? "never had a complete on stretch" : "never had a complete off stretch";
+        what = bad !== undefined ? `${then.ref} ${kind} ${secs2(bad)} s, not ${timing.seconds} s ${during}` : `${then.ref} ${none} ${during}`;
+      } else {
+        const refs = named.map((o) => o!);
+        const stretches = refs.map((o) => onStretches(seriesOf(o)));
+        const every = [...outputs.values()].map((o) => ({ o, st: onStretches(seriesOf(o)) }));
+        const inWindow = (t: number) => windows.some((x) => t >= x.from && t <= x.to);
+        let full = 0;
+        let broken: string | undefined;
+        for (const first of stretches[0]!) {
+          let cur = first;
+          let complete = true;
+          for (let k = 1; k < refs.length && complete; k++) {
+            const end = cur.to;
+            if (end === undefined || (k === 1 && !inWindow(end))) {
+              complete = false;
+              break;
+            }
+            const next = stretches[k]!.find((x) => x !== cur && Math.abs(x.from - end) <= ORDER_GAP);
+            if (!next) {
+              complete = false;
+              if (end <= lastT - ORDER_GAP) {
+                const other = every.filter(({ st }) => st.some((x) => Math.abs(x.from - end) <= ORDER_GAP && x !== cur)).map(({ o }) => o.ref)[0];
+                broken ??= other ? `after ${refs[k - 1]!.ref} went off, ${other} came on, not ${refs[k]!.ref} ${during}` : `after ${refs[k - 1]!.ref} went off, nothing came on right away ${during}`;
+              }
+              break;
+            }
+            cur = next;
+          }
+          if (complete) full++;
+        }
+        held = full > 0 && !broken;
+        what = broken ?? `the order from ${refs[0]!.ref} to ${refs.at(-1)!.ref} never happened all the way through ${during}`;
+      }
+    } else if (then.kind === "frame") {
       const frames = result.events.filter((e) => e.kind === "frame" && e.a === then.ref);
       held = windows.some((x) => {
         const before = frames.filter((f) => f.t < x.from).at(-1)?.b;

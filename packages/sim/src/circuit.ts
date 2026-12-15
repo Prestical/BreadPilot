@@ -24,6 +24,10 @@ export interface ElectricalModel {
   supplies: { node: number; volts: number; pin: string }[];
   /** Header GPIOs and their node. */
   gpios: { gpio: number; node: number }[];
+  /** ADC channels by the board file's `ADCn` functions (Pico GP26 = 0, Uno A0 = 0). */
+  adc: { ch: number; gpio: number }[];
+  /** The board's logic level: an output driven HIGH sits at this voltage (3.3 V on the Pico, 5 V on the Uno). */
+  high: number;
   /** Module outputs: drive their node to the module's supply (or 0) by what the module senses. */
   drivers: { ref: string; node: number; supplyNode: number; kind: "digital" | "analog"; activeLow: boolean; levelKnown: boolean }[];
   /** Module inputs that switch something on (a buzzer, a motor), by their pin level. */
@@ -36,7 +40,8 @@ export interface ElectricalModel {
   inputHighMinV: number;
   inputLowMaxV: number;
   pullUpOhms: number;
-  pullDownOhms: number;
+  /** null when the chip has no internal pull-downs (the Uno's ATmega328P): a pin set to pull down then floats. */
+  pullDownOhms: number | null;
 }
 
 /** The middle of a [min, max] range on a log scale (resistances spread by factors, not by ohms). */
@@ -52,7 +57,9 @@ export function electricalModel(build: Build): ElectricalModel {
   const index = new Map(nets.all.map((n, i) => [n.id, i]));
   const legNode = (part: ResolvedPart, leg: string) => index.get(nets.legNet(part, leg).id)!;
   const pinNode = (phys: number) => index.get(nets.pinNet(phys).id)!;
-  const g = resolved.board.electrical.gpioCurrent!;
+  // Input levels and pulls: the board's chip (the Pico's RP2350, or the Uno's ATmega328P: pull-ups only).
+  const e = resolved.board.electrical;
+  const g = e.pinCurrent ?? e.gpioCurrent!;
   const has = (part: ResolvedPart, leg: string) => part.legs[leg] !== undefined;
 
   const model: ElectricalModel = {
@@ -64,6 +71,8 @@ export function electricalModel(build: Build): ElectricalModel {
     leds: [],
     supplies: [],
     gpios: [],
+    adc: [],
+    high: e.logicVoltage,
     drivers: [],
     actuators: [],
     i2c: [],
@@ -71,13 +80,19 @@ export function electricalModel(build: Build): ElectricalModel {
     inputHighMinV: g.inputHighMinV,
     inputLowMaxV: g.inputLowMaxV,
     pullUpOhms: middle(g.pullUpOhms),
-    pullDownOhms: middle(g.pullDownOhms),
+    pullDownOhms: g.pullDownOhms ? middle(g.pullDownOhms) : null,
   };
 
   for (const pin of resolved.board.pins) {
     if (pin.type === "ground") model.supplies.push({ node: pinNode(pin.phys), volts: 0, pin: pin.name });
     else if (pin.type === "power" && typeof pin.voltage === "number") model.supplies.push({ node: pinNode(pin.phys), volts: pin.voltage, pin: pin.name });
-    else if (pin.type === "gpio" && pin.gpio !== undefined) model.gpios.push({ gpio: pin.gpio, node: pinNode(pin.phys) });
+    else if (pin.type === "gpio" && pin.gpio !== undefined) {
+      model.gpios.push({ gpio: pin.gpio, node: pinNode(pin.phys) });
+      for (const f of pin.functions ?? []) {
+        const m = /^ADC(\d+)$/.exec(f);
+        if (m && pin.sameAs === undefined) model.adc.push({ ch: Number(m[1]), gpio: pin.gpio });
+      }
+    }
   }
 
   for (const part of resolved.parts) {

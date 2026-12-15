@@ -1,0 +1,19 @@
+{
+  "name": "@breadpilot/upload",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Sends a compiled program to an Arduino Uno R3 over its USB serial line, as the Arduino IDE's Upload does (STK500 version 1, the Uno's bootloader), through a small serial-link interface (M22 U7). No Node and no browser code.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@breadpilot/arduino": "*",
+    "@breadpilot/circuit-core": "*",
+    "@breadpilot/sim": "*"
+  }
+}

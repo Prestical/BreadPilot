@@ -5,6 +5,7 @@ import type { Build } from "@breadpilot/circuit-core";
 import { electricalModel } from "./circuit";
 import { checkClaims, type CheckedClaim, type Claim } from "./claims";
 import { findings, type Finding } from "./findings";
+import { runUnoProgram } from "./avr/run";
 import { runProgram, type SimResult } from "./run";
 import { testRun, type TestRun } from "./scenario";
 
@@ -53,5 +54,23 @@ export async function checkBehaviour(opts: { code: string; circuit: Build; files
     };
     c.notes.push(`The program uses random: a claim that didn't happen was tried again with other random numbers (up to ${MORE_SEEDS.length + 1} runs) and counts as held if it happened in any of them.`);
   }
+  return { findings: [...found.findings, ...c.findings], notes: [...found.notes, ...c.notes], claims: c.claims, result, run };
+}
+
+/** A compiled Uno program runs at least this long (virtual seconds), so a timed pattern (a 7 s light cycle) is seen at least twice. */
+const MIN_UNO_SECONDS = 20;
+
+/**
+ * The same check for a compiled Arduino Uno program (M22 U6): its .hex runs on the emulated ATmega328P
+ * (avr8js) against the same circuit model and automatic test run, and its findings and claims are read the
+ * same way. The C++ source only names lines in a finding.
+ */
+export async function checkUnoBehaviour(opts: { hex: string; source: string; circuit: Build; claims?: Claim[]; wallMs?: number }): Promise<BehaviourCheck> {
+  const model = electricalModel(opts.circuit);
+  const base = testRun(model);
+  const run = { ...base, seconds: Math.max(base.seconds, MIN_UNO_SECONDS) };
+  const result = await runUnoProgram({ hex: opts.hex, circuit: opts.circuit, scenario: run.scenario, virtualSeconds: run.seconds, ...(opts.wallMs ? { wallMs: opts.wallMs } : {}) });
+  const found = findings(result, model, run, opts.source, { arduino: true });
+  const c = checkClaims(opts.claims ?? [], result, model, run, opts.circuit);
   return { findings: [...found.findings, ...c.findings], notes: [...found.notes, ...c.notes], claims: c.claims, result, run };
 }

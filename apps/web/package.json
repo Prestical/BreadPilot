@@ -18,6 +18,7 @@
     "@breadpilot/circuit-core": "*",
     "@breadpilot/lessons": "*",
     "@breadpilot/sim": "*",
+    "@breadpilot/upload": "*",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",
     "littlefs": "0.1.0",
@@ -27,6 +28,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@breadpilot/arduino": "*",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/three": "^0.186.0",

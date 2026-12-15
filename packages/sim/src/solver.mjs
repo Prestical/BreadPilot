@@ -10,6 +10,8 @@
 // forward through it, and open otherwise: its state is iterated until it agrees with the solution.
 
 const HIGH = 3.3;
+/** The board's logic level (models made before boards had their own voltage: the Pico's 3.3 V). */
+const highOf = (model) => model.high ?? HIGH;
 
 /** The parts' state at time t from a scenario of [[t_us, value], ...] lists. */
 export function stateAt(scenario, t) {
@@ -94,8 +96,8 @@ export function solveCircuit(model, state, pins) {
   for (const s of model.supplies) fix(group[s.node], s.volts, s.pin);
   for (const { gpio, node } of model.gpios) {
     const p = pins[gpio];
-    if (p?.mode === "out") fix(group[node], p.level ? HIGH : 0, `GP${gpio}`);
-    if (p?.mode === "pwm") fix(group[node], p.duty > 0 ? HIGH : 0, `GP${gpio}`);
+    if (p?.mode === "out") fix(group[node], p.level ? highOf(model) : 0, `GP${gpio}`);
+    if (p?.mode === "pwm") fix(group[node], p.duty > 0 ? highOf(model) : 0, `GP${gpio}`);
   }
   // Module outputs, from their supply (only when the module is powered).
   for (const d of model.drivers) {
@@ -135,8 +137,8 @@ export function solveCircuit(model, state, pins) {
   const pulls = [];
   for (const { gpio, node } of model.gpios) {
     const p = pins[gpio];
-    if (p?.mode === "in" && p.pull === 1) pulls.push([group[node], HIGH, 1 / model.pullUpOhms]);
-    if (p?.mode === "in" && p.pull === 2) pulls.push([group[node], 0, 1 / model.pullDownOhms]);
+    if (p?.mode === "in" && p.pull === 1) pulls.push([group[node], highOf(model), 1 / model.pullUpOhms]);
+    if (p?.mode === "in" && p.pull === 2 && model.pullDownOhms) pulls.push([group[node], 0, 1 / model.pullDownOhms]);
   }
 
   // Unknown groups get indices; LEDs that conduct add a current unknown each.
@@ -244,15 +246,18 @@ export function readPin(model, solved, gpio, pull) {
   const entry = model.gpios.find((g) => g.gpio === gpio);
   if (!entry) return { level: pull === 1 ? 1 : 0, volts: null, floating: true, between: false };
   const v = solved.volts(entry.node);
-  if (v === null || v === undefined || Number.isNaN(v)) return { level: pull === 1 ? 1 : 0, volts: null, floating: pull !== 1 && pull !== 2, between: false };
+  // A pull-down holds the pin only on a chip that has one (the ATmega328P has pull-ups only).
+  const held = pull === 1 || (pull === 2 && !!model.pullDownOhms);
+  if (v === null || v === undefined || Number.isNaN(v)) return { level: pull === 1 ? 1 : 0, volts: null, floating: !held, between: false };
   if (v >= model.inputHighMinV) return { level: 1, volts: v, floating: false, between: false };
   if (v <= model.inputLowMaxV) return { level: 0, volts: v, floating: false, between: false };
-  return { level: v >= HIGH / 2 ? 1 : 0, volts: v, floating: false, between: true };
+  return { level: v >= highOf(model) / 2 ? 1 : 0, volts: v, floating: false, between: true };
 }
 
 /** Volts on an ADC channel (0-3 = GP26-GP29); a floating input reads 0 here (on the board: noise). */
 export function readAdc(model, solved, ch) {
-  const entry = model.gpios.find((g) => g.gpio === 26 + ch);
+  const gpio = model.adc?.find((a) => a.ch === ch)?.gpio ?? 26 + ch;
+  const entry = model.gpios.find((g) => g.gpio === gpio);
   const v = entry ? solved.volts(entry.node) : null;
   return { volts: v === null || v === undefined || Number.isNaN(v) ? 0 : v, floating: v === null || v === undefined };
 }

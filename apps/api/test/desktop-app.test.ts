@@ -125,6 +125,10 @@ describe("security headers", () => {
       for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect(res.headers[name], `${url} ${name}`).toBe(value);
     }
   });
+
+  it("allow serial for the page itself only (M22: uploading to an Uno R3), and keep camera, microphone, location and USB off", () => {
+    expect(SECURITY_HEADERS["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=(), usb=(), serial=(self)");
+  });
 });
 
 describe("logging in the desktop app", () => {

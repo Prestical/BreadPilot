@@ -13,10 +13,12 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "sim": "node --import tsx scripts/run-project.ts",
-    "eval:mutants": "node --import tsx scripts/eval-mutants.ts"
+    "eval:mutants": "node --import tsx scripts/eval-mutants.ts",
+    "sim:fixtures": "node --import tsx scripts/sim-fixtures.ts"
   },
   "dependencies": {
     "@breadpilot/circuit-core": "*",
-    "@micropython/micropython-webassembly-pyscript": "1.29.0-6"
+    "@micropython/micropython-webassembly-pyscript": "1.29.0-6",
+    "avr8js": "0.21.1"
   }
 }

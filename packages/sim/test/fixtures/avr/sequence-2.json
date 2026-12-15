@@ -1,0 +1,255 @@
+{
+ "build": {
+  "boardId": "arduino-uno-r3",
+  "parts": [
+   {
+    "ref": "R1",
+    "type": "resistor",
+    "legs": {
+     "a": "4h",
+     "b": "7h"
+    },
+    "props": {
+     "ohms": 220
+    }
+   },
+   {
+    "ref": "LED1",
+    "type": "led-5mm",
+    "legs": {
+     "anode": "7g",
+     "cathode": "8g"
+    },
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "ref": "R2",
+    "type": "resistor",
+    "legs": {
+     "a": "10h",
+     "b": "13h"
+    },
+    "props": {
+     "ohms": 220
+    }
+   },
+   {
+    "ref": "LED2",
+    "type": "led-5mm",
+    "legs": {
+     "anode": "13g",
+     "cathode": "14g"
+    },
+    "props": {
+     "color": "green"
+    }
+   },
+   {
+    "ref": "R3",
+    "type": "resistor",
+    "legs": {
+     "a": "16h",
+     "b": "19h"
+    },
+    "props": {
+     "ohms": 220
+    }
+   },
+   {
+    "ref": "LED3",
+    "type": "led-5mm",
+    "legs": {
+     "anode": "19g",
+     "cathode": "20g"
+    },
+    "props": {
+     "color": "yellow"
+    }
+   },
+   {
+    "ref": "R4",
+    "type": "resistor",
+    "legs": {
+     "a": "22h",
+     "b": "25h"
+    },
+    "props": {
+     "ohms": 150
+    }
+   },
+   {
+    "ref": "LED4",
+    "type": "led-5mm",
+    "legs": {
+     "anode": "25g",
+     "cathode": "26g"
+    },
+    "props": {
+     "color": "blue"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 29,
+     "label": "GND"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 18,
+     "label": "GND"
+    },
+    "color": "black"
+   },
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 17,
+     "label": "D2"
+    },
+    "to": {
+     "kind": "hole",
+     "row": 4,
+     "col": "j",
+     "label": "R1.a"
+    },
+    "color": "yellow"
+   },
+   {
+    "from": {
+     "kind": "hole",
+     "row": 8,
+     "col": "j",
+     "label": "LED1.cathode"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 8,
+     "label": "GND"
+    },
+    "color": "black"
+   },
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 18,
+     "label": "D3"
+    },
+    "to": {
+     "kind": "hole",
+     "row": 10,
+     "col": "j",
+     "label": "R2.a"
+    },
+    "color": "green"
+   },
+   {
+    "from": {
+     "kind": "hole",
+     "row": 14,
+     "col": "j",
+     "label": "LED2.cathode"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 14,
+     "label": "GND"
+    },
+    "color": "black"
+   },
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 19,
+     "label": "D4"
+    },
+    "to": {
+     "kind": "hole",
+     "row": 16,
+     "col": "j",
+     "label": "R3.a"
+    },
+    "color": "blue"
+   },
+   {
+    "from": {
+     "kind": "hole",
+     "row": 20,
+     "col": "j",
+     "label": "LED3.cathode"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 20,
+     "label": "GND"
+    },
+    "color": "black"
+   },
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 20,
+     "label": "D5"
+    },
+    "to": {
+     "kind": "hole",
+     "row": 22,
+     "col": "j",
+     "label": "R4.a"
+    },
+    "color": "orange"
+   },
+   {
+    "from": {
+     "kind": "hole",
+     "row": 26,
+     "col": "j",
+     "label": "LED4.cathode"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 26,
+     "label": "GND"
+    },
+    "color": "black"
+   }
+  ],
+  "gpioModes": {
+   "D2": "out",
+   "D3": "out",
+   "D4": "out",
+   "D5": "out"
+  }
+ },
+ "steps": [
+  {
+   "pin": 5,
+   "level": 0,
+   "ms": 200
+  },
+  {
+   "pin": 3,
+   "level": 0,
+   "ms": 220
+  },
+  {
+   "pin": 4,
+   "level": 0,
+   "ms": 320
+  },
+  {
+   "pin": 2,
+   "level": 1,
+   "ms": 300
+  }
+ ]
+}

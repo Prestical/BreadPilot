@@ -1,0 +1,109 @@
+{
+ "build": {
+  "boardId": "arduino-uno-r3",
+  "parts": [
+   {
+    "ref": "R1",
+    "type": "resistor",
+    "legs": {
+     "a": "4h",
+     "b": "7h"
+    },
+    "props": {
+     "ohms": 220
+    }
+   },
+   {
+    "ref": "LED1",
+    "type": "led-5mm",
+    "legs": {
+     "anode": "7g",
+     "cathode": "8g"
+    },
+    "props": {
+     "color": "red"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 29,
+     "label": "GND"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 18,
+     "label": "GND"
+    },
+    "color": "black"
+   },
+   {
+    "from": {
+     "kind": "pin",
+     "phys": 17,
+     "label": "D2"
+    },
+    "to": {
+     "kind": "hole",
+     "row": 4,
+     "col": "j",
+     "label": "R1.a"
+    },
+    "color": "yellow"
+   },
+   {
+    "from": {
+     "kind": "hole",
+     "row": 8,
+     "col": "j",
+     "label": "LED1.cathode"
+    },
+    "to": {
+     "kind": "rail",
+     "rail": "RR-",
+     "row": 8,
+     "label": "GND"
+    },
+    "color": "black"
+   }
+  ],
+  "gpioModes": {
+   "D2": "out"
+  }
+ },
+ "steps": [
+  {
+   "pin": 2,
+   "level": 1,
+   "ms": 320
+  },
+  {
+   "pin": 2,
+   "level": 1,
+   "ms": 200
+  },
+  {
+   "pin": 2,
+   "level": 0,
+   "ms": 20
+  },
+  {
+   "pin": 2,
+   "level": 1,
+   "ms": 100
+  },
+  {
+   "pin": 2,
+   "level": 1,
+   "ms": 180
+  },
+  {
+   "pin": 2,
+   "level": 0,
+   "ms": 140
+  }
+ ]
+}

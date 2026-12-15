@@ -30,7 +30,8 @@ const secs = (us: number) => `${(us / 1_000_000).toFixed(1)} s`;
 /** The phase running at time t (for "while BTN1 was held"). */
 const phaseAt = (run: TestRun, t: number): Phase | undefined => run.phases.find((p) => p.from <= t && t < p.to);
 
-export function findings(result: SimResult, model: ElectricalModel, run: TestRun, code: string): { findings: Finding[]; notes: string[] } {
+/** `arduino`: a compiled Uno program (M22): its words are Arduino's (no time.sleep(), no "On the Pico"). */
+export function findings(result: SimResult, model: ElectricalModel, run: TestRun, code: string, opts: { arduino?: boolean } = {}): { findings: Finding[]; notes: string[] } {
   const out: Finding[] = [];
   const notes: string[] = [];
   const lastT = result.virtualMs * 1000;
@@ -48,7 +49,7 @@ export function findings(result: SimResult, model: ElectricalModel, run: TestRun
         `The program stops with ${e.type}: ${e.message}` +
         (e.line ? ` on line ${e.line}${src ? ` (${src})` : ""}` : "") +
         (e.at ? `, inside ${e.at.file} line ${e.at.line}` : "") +
-        ` after ${secs(t)}${during && during.ref ? `, while ${during.label}` : ""}. On the Pico it stops there the same way.`,
+        ` after ${secs(t)}${during && during.ref ? `, while ${during.label}` : ""}.${opts.arduino ? "" : " On the Pico it stops there the same way."}`,
       ...(e.line ? { line: e.line } : {}),
     });
     return { findings: out, notes };
@@ -59,7 +60,9 @@ export function findings(result: SimResult, model: ElectricalModel, run: TestRun
       out.push({
         code: "S002",
         severity: "warning",
-        message: `From about ${secs(lastT)} the program never gives time back: a loop runs without time.sleep() and without reading any pin, so nothing else happens (inputs and the display freeze). If it waits for an interrupt, add time.sleep_ms(10) inside that loop.`,
+        message: opts.arduino
+          ? `From about ${secs(lastT)} the program never gives time back: a loop runs without waiting and without reading any pin, so nothing else happens (inputs and the display freeze).`
+          : `From about ${secs(lastT)} the program never gives time back: a loop runs without time.sleep() and without reading any pin, so nothing else happens (inputs and the display freeze). If it waits for an interrupt, add time.sleep_ms(10) inside that loop.`,
       });
       return { findings: out, notes };
     }
@@ -86,7 +89,8 @@ export function findings(result: SimResult, model: ElectricalModel, run: TestRun
 
   // The keys each input part is read through.
   const inputs: { ref: string; keys: string[] }[] = [];
-  const adcKeys = (gpios: number[]) => gpios.filter((g) => g >= 26 && g <= 29).map((g) => `adc:${g - 26}`);
+  // ADC channels by the board file's ADCn pins (the Pico's GP26 = 0, the Uno's A0 = 0).
+  const adcKeys = (gpios: number[]) => gpios.flatMap((g) => model.adc.filter((a) => a.gpio === g).map((a) => `adc:${a.ch}`));
   const switchRefs = new Set(model.switches.map((s) => s.ref));
   for (const ref of switchRefs) {
     const nodes = model.switches.filter((s) => s.ref === ref).flatMap((s) => [s.a, s.b]);

@@ -43,7 +43,9 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "x-frame-options": "DENY",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "permissions-policy": "camera=(), microphone=(), geolocation=(), usb=(), serial=()",
+  // Serial for the app's own page only (M22 U7: uploading to an Arduino Uno R3 over Web Serial); the desktop
+  // app also refuses serial to any other origin and shows only USB ports (apps/desktop/src/main.mjs).
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), usb=(), serial=(self)",
   // Cross-origin isolation (M8 8.C3): the Code tab's preview needs SharedArrayBuffer to feed a running
   // program its inputs in real time. Everything the page loads is its own, so nothing is blocked.
   "cross-origin-opener-policy": "same-origin",

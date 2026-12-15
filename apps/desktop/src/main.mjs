@@ -16,6 +16,7 @@ import { brokenName, openLog } from "./log.mjs";
 import { KeychainError, macKeychain } from "./keychain.mjs";
 import { KeyFileError, loadKey } from "./keyfile.mjs";
 import { buildMenu } from "./menu.mjs";
+import { pickPort } from "./serial.mjs";
 import { crashProblem, filesToSetAside, keyMoveNotice, startupProblem } from "./problems.mjs";
 import { readWindowState, restoreBounds, writeWindowState } from "./windowState.mjs";
 
@@ -274,6 +275,38 @@ let origin = "";
 const setOrigin = (url) => (origin = new URL(url).origin);
 
 
+/** Set once per session: a second window (macOS reopens one) must not answer the same request twice. */
+let serialReady = false;
+/**
+ * Web Serial for uploading to an Arduino Uno R3: only BreadPilot's own page gets serial ports (other
+ * permissions keep Electron's default, as before); one Uno-like board is taken straight away, more than
+ * one (or only unknown USB devices) are shown in a short list, and none gives none.
+ */
+function setUpSerial(ses) {
+  serialReady = true;
+  const ours = (url) => {
+    try {
+      return !!origin && new URL(url).origin === origin;
+    } catch {
+      return false;
+    }
+  };
+  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => (permission === "serial" ? ours(requestingOrigin) : true));
+  ses.setDevicePermissionHandler((d) => (d.deviceType === "serial" ? ours(d.origin) : false));
+  ses.on("select-serial-port", (event, ports, wc, callback) => {
+    event.preventDefault();
+    if (!ours(wc.getURL())) return callback("");
+    log.write("main", `serial ports: ${ports.map((p) => `${p.portName} vendor ${p.vendorId ?? "-"} product ${p.productId ?? "-"}`).join("; ") || "none"}`);
+    const pick = pickPort(ports, "Unknown USB device");
+    if (pick.kind === "port") return callback(pick.portId);
+    if (pick.kind === "none") return callback("");
+    void dialog
+      .showMessageBox(win, { type: "question", message: "Which board is your Arduino Uno R3?", detail: "More than one USB device is plugged in. Pick the one the program should go to.", buttons: [...pick.ports.map((p) => p.label), "Cancel"], cancelId: pick.ports.length, noLink: true })
+      .then(({ response }) => callback(pick.ports[response]?.portId ?? ""))
+      .catch(() => callback(""));
+  });
+}
+
 async function createWindow(pairingUrl) {
   const saved = await readWindowState(WINDOW_FILE);
   const { bounds, maximized } = restoreBounds(saved, screen.getAllDisplays().map((d) => d.workArea));
@@ -317,6 +350,8 @@ async function createWindow(pairingUrl) {
       external(url);
     }
   });
+  // M22 U7: the page asks for the Uno R3's serial port (Web Serial) to upload a program; only BreadPilot's own page may.
+  if (!serialReady) setUpSerial(win.webContents.session);
   win.webContents.on("console-message", (e) => {
     if (e.level === "error") log.write("page", `${e.message} (${e.sourceId}:${e.lineNumber})`);
   });
