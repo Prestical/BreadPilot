@@ -1,0 +1,1104 @@
+{
+ "board": "arduino-uno-r3",
+ "date": "2026-12-15",
+ "note": "verdict = the sketch read one by one by an AI coding assistant, not by an independent person; automaticPass = the eval tool (npm run eval:uno). See docs/results/arduino-uno-r3.md.",
+ "runs": [
+  {
+   "id": "A1",
+   "title": "Set A, first run",
+   "model": "qwen3:4b-instruct-2507-q4_K_M",
+   "ideas": "data/eval/agent-uno.jsonl",
+   "results": [
+    {
+     "n": 1,
+     "idea": "Blink an LED once per second",
+     "outcome": "finished",
+     "automaticPass": false,
+     "verdict": "wrong",
+     "reason": "blinks every 2 s, not every second",
+     "codeTries": 1,
+     "seconds": 20.3,
+     "parts": {
+      "led": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BLINK_DELAY = 1000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);\n  delay(BLINK_DELAY);\n  digitalWrite(LED_PIN, LOW);\n  delay(BLINK_DELAY);\n}"
+    },
+    {
+     "n": 2,
+     "idea": "Turn on a green LED while I hold a button",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 3,
+     "seconds": 43.8,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BUTTON_PIN = 2;\nconst int BLINK_DELAY = 100;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BUTTON_PIN);\n  if (buttonState == LOW) {\n    digitalWrite(LED_PIN, HIGH);\n  } else {\n    digitalWrite(LED_PIN, LOW);\n  }\n  delay(10);\n}"
+    },
+    {
+     "n": 3,
+     "idea": "Use a knob to control how bright a blue LED is",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 27.4,
+     "parts": {
+      "led": 1,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int POT_PIN = A0;\nconst int MAX_BRIGHTNESS = 255;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(POT_PIN, INPUT);\n}\n\n// Main loop\nvoid loop() {\n  int potValue = analogRead(POT_PIN);\n  int brightness = map(potValue, 0, 1023, 0, MAX_BRIGHTNESS);\n  analogWrite(LED_PIN, brightness);\n  delay(50);\n}\n"
+    },
+    {
+     "n": 4,
+     "idea": "Blink the Uno's built-in LED twice per second",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "blinks 10 times per second, not twice",
+     "codeTries": 1,
+     "seconds": 20.8,
+     "parts": {},
+     "sketch": "// Settings\nconst int LED_PIN = LED_BUILTIN;\nconst int BLINK_DELAY = 50  ;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);\n  delay(BLINK_DELAY);\n  digitalWrite(LED_PIN, LOW);\n  delay(BLINK_DELAY);\n}"
+    },
+    {
+     "n": 5,
+     "idea": "An LED on pin 9 that is on for 2 seconds and off for 1 second, again and again",
+     "outcome": "finished",
+     "automaticPass": false,
+     "verdict": "wrong",
+     "reason": "the LED is on pin 3, not pin 9",
+     "codeTries": 2,
+     "seconds": 30.7,
+     "parts": {
+      "led": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int ON_DURATION = 2000;\nconst int OFF_DURATION = 1000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(3, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(3, HIGH);        // Turn LED on\n  delay(ON_DURATION);                 // Wait 2 seconds\n  digitalWrite(3, LOW);        // Turn LED off\n  delay(OFF_DURATION);               // Wait 1 second\n}"
+    },
+    {
+     "n": 6,
+     "idea": "Blink a red LED and a yellow LED in turns, each one on for half a second",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 27.3,
+     "parts": {
+      "led": 2
+     },
+     "sketch": "// Settings\nconst int RED_LED_PIN = 3;\nconst int YELLOW_LED_PIN = 5;\nconst int BLINK_DELAY = 500; // half second\n\n\n// Set up the parts\nvoid setup() {\n  pinMode(RED_LED_PIN, OUTPUT);\n  pinMode(YELLOW_LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(RED_LED_PIN, HIGH);  // Red LED turns on\n  delay(BLINK_DELAY);               // Wait half a second\n  digitalWrite(RED_LED_PIN, LOW);   // Red LED turns off\n  digitalWrite(YELLOW_LED_PIN, HIGH); // Yellow LED turns on\n  delay(BLINK_DELAY);               // Wait half a second\n  digitalWrite(YELLOW_LED_PIN, LOW); // Yellow LED turns off\n  // Cycle repeats automatically\n}"
+    },
+    {
+     "n": 7,
+     "idea": "When I press a button, light up a yellow LED for three seconds",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 44.7,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BUTTON_PIN = 2;\nconst int BLINK_DELAY = 3000; // 3 seconds\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BUTTON_PIN);\n  if (buttonState == LOW) { // Button pressed\n    digitalWrite(LED_PIN, HIGH); // Turn on LED1\n    delay(BLINK_DELAY); // Wait 3 seconds\n    digitalWrite(LED_PIN, LOW); // Turn off LED1\n  }\n  delay(10); // Small delay to avoid busy waiting\n}\n"
+    },
+    {
+     "n": 8,
+     "idea": "A traffic light with a red, a yellow and a green LED: red for 5 seconds, green for 5 seconds, yellow for 2 seconds, then repeat",
+     "outcome": "finished",
+     "automaticPass": false,
+     "verdict": "wrong",
+     "reason": "the yellow LED never lights",
+     "codeTries": 1,
+     "seconds": 32.3,
+     "parts": {
+      "led": 3
+     },
+     "sketch": "// Settings\nconst int RED_LED_PIN = 3;\nconst int YELLOW_LED_PIN = 5;\nconst int GREEN_LED_PIN = 6;\nconst int RED_DURATION = 5000;\nconst int GREEN_DURATION = 5000;\nconst int YELLOW_DURATION = -2000; // Invalid duration, will be ignored\n\n\n// Set up the parts\nvoid setup() {\n  pinMode(RED_LED_PIN, OUTPUT);\n  pinMode(YELLOW_LED_PIN, OUTPUT);\n  pinMode(GREEN_LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  // Red light: on for 5 seconds\n  digitalWrite(RED_LED_PIN, HIGH);\n  digitalWrite(YELLOW_LED_PIN, LOW);\n  digitalWrite(GREEN_LED_PIN, LOW);\n  delay(RED_DURATION);\n\n  // Green light: on for 5 seconds\n  digitalWrite(RED_LED_PIN, LOW);\n  digitalWrite(YELLOW_LED_PIN, LOW);\n  digitalWrite(GREEN_LED_PIN, HIGH);\n  delay(GREEN_DURATION);\n\n  // Yellow light: on for -2 seconds (invalid, so skipped)\n  // Since duration is negative, skip this step\n  // Cycle restarts automatically\n}\n"
+    },
+    {
+     "n": 9,
+     "idea": "Each press of a button switches a white LED on or off",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "switches again every 50 ms while the button is held, so a normal press gives a random result",
+     "codeTries": 1,
+     "seconds": 28.8,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BUTTON_PIN = 2;\nbool ledState = false;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BUTTON_PIN);\n  if (buttonState == LOW) {\n    ledState = !ledState;\n    digitalWrite(LED_PIN, ledState ? HIGH : LOW);\n  }\n  delay(50);\n}"
+    },
+    {
+     "n": 10,
+     "idea": "Three LEDs light up one after another, each for 300 milliseconds, again and again",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 30.1,
+     "parts": {
+      "led": 3
+     },
+     "sketch": "// Settings\nconst int RED_LED_PIN = 3;\nconst int GREEN_LED_PIN = 5;\nconst int YELLOW_LED_PIN = 6;\nconst int BLINK_DELAY = 300;\n\n// Set up the parts\nvoid setup() {\n  pinMode(RED_LED_PIN, OUTPUT);\n  pinMode(GREEN_LED_PIN, OUTPUT);\n  pinMode(YELLOW_LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(RED_LED_PIN, HIGH);  // Red LED on\n  delay(BLINK_DELAY);\n  digitalWrite(RED_LED_PIN, LOW);  // Red LED off\n\n  digitalWrite(GREEN_LED_PIN, HIGH); // Green LED on\n  delay(BLINK_DELAY);\n  digitalWrite(GREEN_LED_PIN, LOW); // Green LED off\n\n  digitalWrite(YELLOW_LED_PIN, HIGH); // Yellow LED on\n  delay(BLINK_DELAY);\n  digitalWrite(YELLOW_LED_PIN, LOW); // Yellow LED off\n\n  // Repeat the sequence\n}"
+    },
+    {
+     "n": 11,
+     "idea": "Two buttons and two LEDs: each button turns on its own LED while it is held",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 49.2,
+     "parts": {
+      "led": 2,
+      "button": 2
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int BTN1_PIN = 2;\nconst int BTN2_PIN = 4;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  pinMode(BTN2_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  bool btn1Pressed = digitalRead(BTN1_PIN) == LOW;\n  bool btn2Pressed = digitalRead(BTN2_PIN) == LOW;\n\n  if (btn1Pressed) {\n    digitalWrite(LED1_PIN, HIGH);\n  } else {\n    digitalWrite(LED1_PIN, LOW);\n  }\n\n  if (btn2Pressed) {\n    digitalWrite(LED2_PIN, HIGH);\n  } else {\n    digitalWrite(LED2_PIN, LOW);\n  }\n\n  delay(50);\n}"
+    },
+    {
+     "n": 12,
+     "idea": "A knob sets how fast an LED blinks",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 33.9,
+     "parts": {
+      "led": 1,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int POT_PIN = A0;\nconst int BLINK_DELAY_BASE = 500;\nconst int MAX_BRIGHTNESS = 255;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(LED_BUILTIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  int potValue = analogRead(POT_PIN);\n  int brightness = map(potValue, 0, 1023, 0, MAX_BRIGHTNESS);\n  int blinkDelay = map(potValue, 0, 1023, BLINK_DELAY_BASE, 100);\n\n  digitalWrite(LED_PIN, HIGH);\n  delay(blinkDelay);\n  digitalWrite(LED_PIN, LOW);\n  delay(blinkDelay);\n\n  analogWrite(LED_PIN, brightness);\n  delay(10);\n}\n"
+    },
+    {
+     "n": 13,
+     "idea": "Turn on one, two, three or four LEDs depending on how far a knob is turned",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "all four LEDs fade together",
+     "codeTries": 1,
+     "seconds": 45.9,
+     "parts": {
+      "pot": 1,
+      "led": 4
+     },
+     "sketch": "// Settings\nconst int POT_PIN = A0;\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int LED4_PIN = 9;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(LED4_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  int potValue = analogRead(POT_PIN);\n  int level = map(potValue, 0, 1023, 0, 255);\n\n  analogWrite(LED1_PIN, constrain(level, 0, 255));\n  analogWrite(LED2_PIN, constrain(level, 0, 255));\n  analogWrite(LED3_PIN, constrain(level, 0, 255));\n  analogWrite(LED4_PIN, constrain(level, 0, 255));\n\n  delay(10);\n}\n"
+    },
+    {
+     "n": 14,
+     "idea": "An LED that slowly gets brighter and darker, like breathing",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "breathes once, then only fades down and jumps back",
+     "codeTries": 2,
+     "seconds": 40.8,
+     "parts": {
+      "led": 1
+     },
+     "sketch": " // Settings\nconst int LED_PIN = 3;\nconst int BREATH_CYCLE = 2000; // Total time for one breathing cycle in milliseconds\nconst int BREATH_SPEED = 50;   // Speed of brightness change (smaller = slower)\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  unsigned long now = millis();\n  int brightness = 0;\n\n  // First half: from dim to bright\n  if (now < BREATH_CYCLE / 2) {\n    brightness = map(now, 0, BREATH_CYCLE / 2, 0, 255);\n  } \n  // Second half: from bright to dim\n  else {\n    brightness = map(now - BREATH_CYCLE / 2, 0, BREATH_CYCLE / 2, 255, 0);\n  }\n\n  analogWrite(LED_PIN, brightness);\n  delay(BREATH_SPEED);\n}"
+    },
+    {
+     "n": 15,
+     "idea": "A night light: a button switches a blue LED between off, dim and bright",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "partly right",
+     "reason": "works for presses under 0.2 s; a longer press skips steps",
+     "codeTries": 1,
+     "seconds": 41,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BUTTON_PIN = 2;\nconst int BLINK_DELAY = 100;\nint brightness = 0;\nbool state = false;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BUTTON_PIN);\n  if (buttonState == LOW) {\n    if (state == false) {\n      digitalWrite(LED_PIN, HIGH);\n      brightness = 100;\n      state = true;\n    } else if (brightness == 100) {\n      brightness = 50;\n      state = true;\n    } else {\n      brightness = 0;\n      state = false;\n    }\n    analogWrite(LED_PIN, brightness);\n    delay(200);\n  }\n  if (state) {\n    analogWrite(LED_PIN, brightness);\n  }\n}"
+    },
+    {
+     "n": 16,
+     "idea": "Blink SOS in Morse code with a red LED, again and again",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "not the SOS pattern",
+     "codeTries": 2,
+     "seconds": 51.4,
+     "parts": {
+      "led": 1
+     },
+     "sketch": " // Settings\nconst int LED_PIN = 3;\nconst int SHORT_BLINK = 1000;\nconst int LONG_BLINK = 2000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  // Three short blinks (1 second each)\n  digitalWrite(LED_PIN, HIGH);\n  delay(SHORT_BLINK);\n  digitalWrite(LED_PIN, LOW);\n  delay(SHORT_BLINK);\n  digitalWrite(LED_PIN, HIGH);\n  delay(SHORT_BLINK);\n  digitalWrite(LED_PIN, LOW);\n\n  // Three long blinks (2 seconds each)\n  digitalWrite(LED_PIN, HIGH);\n  delay(LONG_BLINK);\n  digitalWrite(LED_PIN, LOW);\n  delay(LONG_BLINK);\n  digitalWrite(LED_PIN, HIGH);\n  delay(LONG_BLINK);\n  digitalWrite(LED_PIN, LOW);\n\n  // Three short blinks (1 second each)\n  digitalWrite(LED_PIN, HIGH);\n  delay(SHORT_BLINK);\n  digitalWrite(LED_PIN, LOW);\n  delay(SHORT_BLINK);\n  digitalWrite(LED_PIN, HIGH);\n  delay(SHORT_BLINK);\n  digitalWrite(LED_PIN, LOW);\n\n  // Repeat forever\n}"
+    },
+    {
+     "n": 17,
+     "idea": "One button switches a white LED on and off with each press, and a knob sets how bright it is",
+     "outcome": "no working sketch",
+     "automaticPass": false,
+     "verdict": "wrong",
+     "reason": "no working sketch after 4 tries",
+     "codeTries": 4,
+     "seconds": 80.1,
+     "parts": {
+      "led": 1,
+      "button": 1,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BTN_PIN = 2;\nconst int POT_PIN = A0;\nconst int BLINK_DELAY = 50;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BTN_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BTN_PIN);\n  int potValue = analogRead(POT_PIN);\n  int brightness = map(potValue, 0, 1023, 0, 255);\n  \n  if (buttonState == LOW) {\n    digitalWrite(LED_PIN, !digitalRead(LED_PIN));\n  } else {\n    digitalWrite(LED_PIN, HIGH);\n  }\n  \n  analogWrite(LED_PIN, brightness);\n  delay(10);\n}"
+    },
+    {
+     "n": 18,
+     "idea": "A reaction game with a red LED, a green LED and a button: the red LED is on, after a random wait of 2 to 5 seconds the green LED turns on, and when I press the button the Serial monitor prints my reaction time in milliseconds",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "no Serial.begin(), and the green LED lights too early",
+     "codeTries": 2,
+     "seconds": 68.6,
+     "parts": {
+      "led": 2,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int BTN1_PIN = 2;\nconst int BLINK_DELAY = 500;\nconst int MIN_DELAY = 2000;\nconst int MAX_DELAY = 5000;\n\nunsigned long startDelay = 0;\nunsigned long buttonPressTime = 0;\nbool gameStarted = false;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  digitalWrite(LED1_PIN, HIGH);\n  digitalWrite(LED2_PIN, LOW);\n}\n\n// Main loop\nvoid loop() {\n  if (!gameStarted) {\n    startDelay = millis() + random(MIN_DELAY, MAX_DELAY);\n    gameStarted = true;\n    digitalWrite(LED1_PIN, LOW);\n    digitalWrite(LED2_PIN, HIGH);\n    delay(100);\n    digitalWrite(LED2_PIN, LOW);\n  }\n  \n  if (millis() >= startDelay) {\n    digitalWrite(LED2_PIN, HIGH);\n    gameStarted = true;\n  }\n  \n  if (digitalRead(BTN1_PIN) == LOW) {\n    buttonPressTime = millis();\n    unsigned long reactionTime = buttonPressTime - startDelay;\n    Serial.print(\"Reaction time: \");\n    Serial.println(reactionTime);\n    digitalWrite(LED2_PIN, LOW);\n    gameStarted = false;\n  }\n  \n  delay(10);\n}"
+    },
+    {
+     "n": 19,
+     "idea": "Four LEDs that run back and forth like a scanner, a knob sets the speed, and a button changes the direction",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "the knob sets the brightness, not the speed",
+     "codeTries": 1,
+     "seconds": 62.7,
+     "parts": {
+      "led": 4,
+      "pot": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int LED4_PIN = 9;\nconst int POT_PIN = A0;\nconst int BTN_PIN = 2;\n\n// Variables\nint potValue = 0;\nbool direction = true; // true = left to right, false = right to left\nint currentLED = 0;\nunsigned long lastTime = 0;\nconst int interval = 100; // base interval for scan\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(LED4_PIN, OUTPUT);\n  pinMode(BTN_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  // Read potentiometer value\n  potValue = analogRead(POT_PIN);\n  potValue = map(potValue, 0, 1023, 0, 255);\n  \n  // Get current time\n  unsigned long currentTime = millis();\n  \n  // Update scan position\n  if (currentTime - lastTime >= interval) {\n    lastTime = currentTime;\n    \n    // Turn off all LEDs\n    digitalWrite(LED1_PIN, LOW);\n    digitalWrite(LED2_PIN, LOW);\n    digitalWrite(LED3_PIN, LOW);\n    digitalWrite(LED4_PIN, LOW);\n    \n    // Light up next LED in sequence\n    if (direction) {\n      // Left to right\n      currentLED = (currentLED + 1) % 4;\n    } else {\n      // Right to left\n      currentLED = (currentLED - 1 + 4) % 4;\n    }\n    \n    // Turn on current LED with brightness based on pot\n    int brightness = constrain(potValue, 0, 255);\n    \n    switch (currentLED) {\n      case 0: digitalWrite(LED1_PIN, HIGH); analogWrite(LED1_PIN, brightness); break;\n      case 1: digitalWrite(LED2_PIN, HIGH); analogWrite(LED2_PIN, brightness); break;\n      case 2: digitalWrite(LED3_PIN, HIGH); analogWrite(LED3_PIN, brightness); break;\n      case 3: digitalWrite(LED4_PIN, HIGH); analogWrite(LED4_PIN, brightness); break;\n    }\n  }\n  \n  // Check button press to reverse direction\n  if (digitalRead(BTN_PIN) == LOW) {\n    direction = !direction;\n    delay(50); // Debounce\n  }\n}\n"
+    },
+    {
+     "n": 20,
+     "idea": "An electronic dice: when I press a button, a random number of six LEDs lights up",
+     "outcome": "finished",
+     "automaticPass": false,
+     "verdict": "wrong",
+     "reason": "never reads the button",
+     "codeTries": 1,
+     "seconds": 58.4,
+     "parts": {
+      "led": 6,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int LED4_PIN = 9;\nconst int LED5_PIN = 10;\nconst int LED6_PIN = 11;\nconst int BTN1_PIN = 2;\nconst int LED_COUNT = 6;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(LED4_PIN, OUTPUT);\n  pinMode(LED5_PIN, OUTPUT);\n  pinMode(LED6_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int roll = random(1, 7); // Random number from 1 to 6\n  \n  // Turn off all LEDs\n  digitalWrite(LED1_PIN, LOW);\n  digitalWrite(LED2_PIN, LOW);\n  digitalWrite(LED3_PIN, LOW);\n  digitalWrite(LED4_PIN, LOW);\n  digitalWrite(LED5_PIN, LOW);\n  digitalWrite(LED6_PIN, LOW);\n  \n  // Turn on the LEDs for the roll number\n  for (int i = 1; i <= roll; i++) {\n    int ledIndex = i;\n    int pinMap[6] = {3, 5, 6, 9, 10, 11};\n    int pin = pinMap[ledIndex - 1];\n    digitalWrite(pin, HIGH);\n  }\n  \n  // Wait a bit so the user sees it\n  delay(1000);\n}\n"
+    },
+    {
+     "n": 21,
+     "idea": "Make something fun with lights",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "open idea: any working light pattern counts",
+     "codeTries": 2,
+     "seconds": 196.8,
+     "parts": {
+      "led": 3,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int BTN1_PIN = 2;\nconst int BLINK_FAST = 100;\nconst int BLINK_SLOW = 500;\nconst int RESET_DELAY = 2000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  static unsigned long start_time = 0;\n  static int phase = 0; // 0: red, 1: green, 2: yellow\n  \n  if (millis() - start_time > RESET_DELAY) {\n    phase = (phase + 1) % 3;\n    start_time = millis();\n  }\n  \n  if (phase == 0) { // red: fast blink\n    digitalWrite(LED1_PIN, HIGH);\n    delay(BLINK_FAST);\n    digitalWrite(LED1_PIN, LOW);\n    delay(BLINK_FAST);\n  } else if (phase == 1) { // green: slow blink\n    digitalWrite(LED2_PIN, HIGH);\n    delay(BLINK_SLOW);\n    digitalWrite(LED2_PIN, LOW);\n    delay(BLINK_SLOW);\n  } else { // yellow: fast-slow-fast\n    digitalWrite(LED3_PIN, HIGH);\n    delay(BLINK_FAST);\n    digitalWrite(LED3_PIN, LOW);\n    delay(BLINK_SLOW);\n    digitalWrite(LED3_PIN, HIGH);\n    delay(BLINK_FAST);\n  }\n  \n  // Check if button is pressed\n  if (digitalRead(BTN1_PIN) == LOW) {\n    start_time = millis();\n    phase = 0;\n    delay(50);\n  }\n}"
+    },
+    {
+     "n": 22,
+     "idea": "A web page that switches an LED over Wi-Fi",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 3.5
+    },
+    {
+     "n": 23,
+     "idea": "Show a counter on an OLED display when I press a button",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 5.1
+    },
+    {
+     "n": 24,
+     "idea": "Light a red LED when the room is warmer than 25 degrees",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 5.5
+    },
+    {
+     "n": 25,
+     "idea": "Switch an LED from my phone over Bluetooth",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 3.6
+    },
+    {
+     "n": 26,
+     "idea": "Play a melody on a buzzer when I press a button",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 4.5
+    }
+   ]
+  },
+  {
+   "id": "A2",
+   "title": "Set A again, after fixes made from A1",
+   "model": "qwen3:4b-instruct-2507-q4_K_M",
+   "ideas": "data/eval/agent-uno.jsonl",
+   "results": [
+    {
+     "n": 1,
+     "idea": "Blink an LED once per second",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 21.8,
+     "parts": {
+      "led": 1
+     },
+     "sketch": "/*\n * Project: Blinking LED\n * Goal: Make an LED blink once every second.\n * Behavior: The red LED turns on for 500ms, then off for 500ms, repeating.\n * This creates a smooth blinking effect that happens once per second.\n */\n\n// Settings\nconst int LED_PIN = 3;\nconst int BLINK_DELAY = 500;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);\n  delay(BLINK_DELAY);\n  digitalWrite(LED_PIN, LOW);\n  delay(BLINK_DELAY);\n}"
+    },
+    {
+     "n": 2,
+     "idea": "Turn on a green LED while I hold a button",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 34.8,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BUTTON_PIN = 2;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BUTTON_PIN);\n  if (buttonState == LOW) {\n    digitalWrite(LED_PIN, HIGH);\n  } else {\n    digitalWrite(LED_PIN, LOW);\n  }\n  delay(10);\n}"
+    },
+    {
+     "n": 3,
+     "idea": "Use a knob to control how bright a blue LED is",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 27.3,
+     "parts": {
+      "led": 1,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int POT_PIN = A0;\nconst int MAX_BRIGHTNESS = 255;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(POT_PIN, INPUT);\n}\n\n// Main loop\nvoid loop() {\n  int potValue = analogRead(POT_PIN);\n  int brightness = map(potValue, 0, 1023, 0, MAX_BRIGHTNESS);\n  analogWrite(LED_PIN, brightness);\n  delay(10);\n}\n"
+    },
+    {
+     "n": 4,
+     "idea": "Blink the Uno's built-in LED twice per second",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 22.3,
+     "parts": {},
+     "sketch": "// Settings\nconst int LED_PIN = LED_BUILTIN;\nconst int BLINK_DELAY = 250;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);\n  delay(BLINK_DELAY);\n  digitalWrite(LED_PIN, LOW);\n  delay(BLINK_DELAY);\n}"
+    },
+    {
+     "n": 5,
+     "idea": "An LED on pin 9 that is on for 2 seconds and off for 1 second, again and again",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 27.1,
+     "parts": {
+      "led": 1
+     },
+     "sketch": " // Settings\nconst int LED_PIN = 9;\nconst int ON_DELAY = 2000;\nconst int OFF_DELAY = 1000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);        // Turn LED on\n  delay(ON_DELAY);                    // Stay on for 2 seconds\n  digitalWrite(LED_PIN, LOW);        // Turn LED off\n  delay(OFF_DELAY);                  // Stay off for 1 second\n}\n"
+    },
+    {
+     "n": 6,
+     "idea": "Blink a red LED and a yellow LED in turns, each one on for half a second",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 35.8,
+     "parts": {
+      "led": 2
+     },
+     "sketch": "// Settings\nconst int RED_LED_PIN = 3;\nconst int YELLOW_LED_PIN = 5;\nconst int RED_ON_TIME = 500;\nconst int YELLOW_ON_TIME = 500;\n\n// Set up the parts\nvoid setup() {\n  pinMode(RED_LED_PIN, OUTPUT);\n  pinMode(YELLOW_LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(RED_LED_PIN, HIGH);  // Red LED on\n  delay(RED_ON_TIME);               // Stay on for 0.5 seconds\n  digitalWrite(RED_LED_PIN, LOW);   // Red LED off\n  digitalWrite(YELLOW_LED_PIN, HIGH); // Yellow LED on\n  delay(YELLOW_ON_TIME);            // Stay on for 0.5 seconds\n  digitalWrite(YELLOW_LED_PIN, LOW); // Yellow LED off\n}"
+    },
+    {
+     "n": 7,
+     "idea": "When I press a button, light up a yellow LED for three seconds",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 58.8,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BUTTON_PIN = 2;\nconst int BLINK_DELAY = 3000; // 3 seconds\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BUTTON_PIN);\n  if (buttonState == LOW) { // BTN1 pressed\n    digitalWrite(LED_PIN, HIGH); // LED1 on\n    delay(3000); // stay on for 3 seconds\n    digitalWrite(LED_PIN, LOW); // LED1 off\n  }\n  delay(10); // small delay to avoid busy waiting\n}"
+    },
+    {
+     "n": 8,
+     "idea": "A traffic light with a red, a yellow and a green LED: red for 5 seconds, green for 5 seconds, yellow for 2 seconds, then repeat",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 40.5,
+     "parts": {
+      "led": 3
+     },
+     "sketch": "/*\n * Traffic Light with LEDs\n * Cycles through red, green, and yellow LEDs with set durations.\n * Red: 5 seconds, Green: 5 seconds, Yellow: 2 seconds.\n * Uses pins 3 (red), 5 (yellow), 6 (green).\n */\n\n// Settings\nconst int RED_LED_PIN = 3;\nconst int YELLOW_LED_PIN = 5;\nconst int GREEN_LED_PIN = 6;\n\nconst int RED_DURATION = 5000;\nconst int GREEN_DURATION = 5000;\nconst int YELLOW_DURATION = 2000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(RED_LED_PIN, OUTPUT);\n  pinMode(YELLOW_LED_PIN, OUTPUT);\n  pinMode(GREEN_LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  // Red light on for 5 seconds\n  digitalWrite(RED_LED_PIN, HIGH);\n  digitalWrite(YELLOW_LED_PIN, LOW);\n  digitalWrite(GREEN_LED_PIN, LOW);\n  delay(RED_DURATION);\n\n  // Green light on for 5 seconds\n  digitalWrite(RED_LED_PIN, LOW);\n  digitalWrite(YELLOW_LED_PIN, LOW);\n  digitalWrite(GREEN_LED_PIN, HIGH);\n  delay(GREEN_DURATION);\n\n  // Yellow light on for 2 seconds\n  digitalWrite(RED_LED_PIN, LOW);\n  digitalWrite(YELLOW_LED_PIN, HIGH);\n  digitalWrite(GREEN_LED_PIN, LOW);\n  delay(YELLOW_DURATION);\n}\n"
+    },
+    {
+     "n": 9,
+     "idea": "Each press of a button switches a white LED on or off",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "switches again every 50 ms while the button is held",
+     "codeTries": 1,
+     "seconds": 33.7,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BTN_PIN = 2;\nbool ledOn = false;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BTN_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BTN_PIN);\n  if (buttonState == LOW) {\n    ledOn = !ledOn;\n    digitalWrite(LED_PIN, ledOn ? HIGH : LOW);\n  }\n  delay(50);\n}\n"
+    },
+    {
+     "n": 10,
+     "idea": "Three LEDs light up one after another, each for 300 milliseconds, again and again",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 38.7,
+     "parts": {
+      "led": 3
+     },
+     "sketch": "// Settings\nconst int RED_LED_PIN = 3;\nconst int GREEN_LED_PIN = 5;\nconst int YELLOW_LED_PIN = 6;\nconst int LED_DELAY = 300;\n\n// Set up the parts\nvoid setup() {\n  pinMode(RED_LED_PIN, OUTPUT);\n  pinMode(GREEN_LED_PIN, OUTPUT);\n  pinMode(YELLOW_LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(RED_LED_PIN, HIGH);  // Red LED on\n  delay(LED_DELAY);\n  digitalWrite(RED_LED_PIN, LOW);  // Red LED off\n\n  digitalWrite(GREEN_LED_PIN, HIGH);  // Green LED on\n  delay(LED_DELAY);\n  digitalWrite(GREEN_LED_PIN, LOW);  // Green LED off\n\n  digitalWrite(YELLOW_LED_PIN, HIGH);  // Yellow LED on\n  delay(LED_DELAY);\n  digitalWrite(YELLOW_LED_PIN, LOW);  // Yellow LED off\n}\n"
+    },
+    {
+     "n": 11,
+     "idea": "Two buttons and two LEDs: each button turns on its own LED while it is held",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 63.8,
+     "parts": {
+      "led": 2,
+      "button": 2
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int BTN1_PIN = 2;\nconst int BTN2_PIN = 4;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  pinMode(BTN2_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  bool btn1Pressed = digitalRead(BTN1_PIN) == LOW;\n  bool btn2Pressed = digitalRead(BTN2_PIN) == LOW;\n\n  if (btn1Pressed) {\n    digitalWrite(LED1_PIN, HIGH);\n  } else {\n    digitalWrite(LED1_PIN, LOW);\n  }\n\n  if (btn2Pressed) {\n    digitalWrite(LED2_PIN, HIGH);\n  } else {\n    digitalWrite(LED2_PIN, LOW);\n  }\n\n  delay(10);\n}"
+    },
+    {
+     "n": 12,
+     "idea": "A knob sets how fast an LED blinks",
+     "outcome": "finished",
+     "automaticPass": false,
+     "verdict": "right",
+     "reason": "the automatic check failed it unfairly: it was too strict for slow blinking",
+     "codeTries": 2,
+     "seconds": 56.6,
+     "parts": {
+      "led": 1,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int POT_PIN = A0;\nconst int BLINK_DELAY_MIN = 500;\nconst int BLINK_DELAY_MAX = 2000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(POT_PIN, INPUT);\n}\n\n// Main loop\nvoid loop() {\n  int potValue = analogRead(POT_PIN);\n  int delayTime = map(potValue, 0, 1023, BLINK_DELAY_MAX, BLINK_DELAY_MIN);\n  \n  digitalWrite(LED_PIN, HIGH);\n  delay(delayTime);\n  digitalWrite(LED_PIN, LOW);\n  delay(delayTime);\n}"
+    },
+    {
+     "n": 13,
+     "idea": "Turn on one, two, three or four LEDs depending on how far a knob is turned",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "lights one LED at a time instead of one to four",
+     "codeTries": 1,
+     "seconds": 69,
+     "parts": {
+      "pot": 1,
+      "led": 4
+     },
+     "sketch": "// Settings\nconst int POT_PIN = A0;\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int LED4_PIN = 9;\n\n// Map knob value (0-1023) to 0-255 for brightness\nconst int MAX_BRIGHTNESS = 255;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(LED4_PIN, OUTPUT);\n  Serial.begin(9600);\n}\n\n// Main loop\nvoid loop() {\n  int knobValue = analogRead(POT_PIN);\n  int brightness = map(knobValue, 0, 1023, 0, MAX_BRIGHTNESS);\n  \n  // Determine which LEDs to turn on based on knob position\n  bool led1On = (knobValue >= 0 && knobValue < 256);\n  bool led2On = (knobValue >= 256 && knobValue < 512);\n  bool led3On = (knobValue >= 512 && knobValue < 768);\n  bool led4On = (knobValue >= 768);\n  \n  // Turn LEDs on/off with brightness\n  digitalWrite(LED1_PIN, led1On ? HIGH : LOW);\n  analogWrite(LED1_PIN, led1On ? brightness : 0);\n  \n  digitalWrite(LED2_PIN, led2On ? HIGH : LOW);\n  analogWrite(LED2_PIN, led2On ? brightness : 0);\n  \n  digitalWrite(LED3_PIN, led3On ? HIGH : LOW);\n  analogWrite(LED3_PIN, led3On ? brightness : 0);\n  \n  digitalWrite(LED4_PIN, led4On ? HIGH : LOW);\n  analogWrite(LED4_PIN, led4On ? brightness : 0);\n  \n  // Optional: print debug info\n  Serial.print(\"POT: \");\n  Serial.print(knobValue);\n  Serial.print(\" | Bright: \");\n  Serial.println(brightness);\n  \n  delay(10);\n}\n"
+    },
+    {
+     "n": 14,
+     "idea": "An LED that slowly gets brighter and darker, like breathing",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "never fades down",
+     "codeTries": 1,
+     "seconds": 35.2,
+     "parts": {
+      "led": 1
+     },
+     "sketch": "/// Settings\nconst int LED_PIN = 3;\nconst int BREATH_CYCLE_LENGTH = 2000; // Total time for one breathing cycle (ms)\nconst int RISE_TIME = 1000;           // Time to go from dim to bright (ms)\nconst int FALL_TIME = 1000;           // Time to go from bright to dim (ms)\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  unsigned long now = millis();\n  unsigned long cycleStart = now - (now % BREATH_CYCLE_LENGTH);\n  unsigned long elapsed = now - cycleStart;\n\n  // Calculate brightness: 0 to 255\n  int brightness;\n  if (elapsed < RISE_TIME) {\n    brightness = (int)(elapsed / (float)RISE_TIME * 255);\n  } else if (elapsed < RISE_TIME + FALL_TIME) {\n    brightness = 255;\n  } else {\n    brightness = 255 - (int)((elapsed - RISE_TIME - FALL_TIME) / (float)FALL_TIME * 255);\n  }\n\n  analogWrite(LED_PIN, brightness);\n  delay(10); // Small delay to avoid overloading\n}\n"
+    },
+    {
+     "n": 15,
+     "idea": "A night light: a button switches a blue LED between off, dim and bright",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "plays a sequence while the button is held",
+     "codeTries": 1,
+     "seconds": 42.8,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BTN_PIN = 2;\nconst int BLINK_DELAY = 500;\nconst int BRIGHTNESS_LOW = 50;\nconst int BRIGHTNESS_HIGH = 255;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BTN_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BTN_PIN);\n  \n  if (buttonState == LOW) { // BTN1 pressed\n    digitalWrite(LED_PIN, HIGH);\n    analogWrite(LED_PIN, BRIGHTNESS_LOW);\n    delay(BLINK_DELAY);\n    analogWrite(LED_PIN, BRIGHTNESS_HIGH);\n    delay(BLINK_DELAY);\n    analogWrite(LED_PIN, BRIGHTNESS_LOW);\n    delay(BLINK_DELAY);\n    digitalWrite(LED_PIN, LOW);\n    delay(BLINK_DELAY);\n  } else {\n    digitalWrite(LED_PIN, LOW);\n  }\n}\n"
+    },
+    {
+     "n": 16,
+     "idea": "Blink SOS in Morse code with a red LED, again and again",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "the last letter has 20 ms gaps, too short to see",
+     "codeTries": 1,
+     "seconds": 48.8,
+     "parts": {
+      "led": 1
+     },
+     "sketch": "/// Settings\nconst int LED_PIN = 3;\nconst int DOT_ON = 100;\nconst int DOT_OFF = 200;\nconst int DASH_ON = 500;\nconst int DASH_OFF = 200;\nconst int FINAL_DOT_OFF = 20;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  // Three dots (SOS first part)\n  digitalWrite(LED_PIN, HIGH);\n  delay(DOT_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(DOT_OFF);\n  digitalWrite(LED_PIN, HIGH);\n  delay(DOT_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(DOT_OFF);\n  digitalWrite(LED_PIN, HIGH);\n  delay(DOT_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(DOT_OFF);\n\n  // Three dashes (middle part of SOS)\n  digitalWrite(LED_PIN, HIGH);\n  delay(DASH_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(DASH_OFF);\n  digitalWrite(LED_PIN, HIGH);\n  delay(DASH_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(DASH_OFF);\n  digitalWrite(LED_PIN, HIGH);\n  delay(DASH_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(DASH_OFF);\n\n  // Three dots (final part of SOS)\n  digitalWrite(LED_PIN, HIGH);\n  delay(DOT_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(FINAL_DOT_OFF);\n  digitalWrite(LED_PIN, HIGH);\n  delay(DOT_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(FINAL_DOT_OFF);\n  digitalWrite(LED_PIN, HIGH);\n  delay(DOT_ON);\n  digitalWrite(LED_PIN, LOW);\n  delay(FINAL_DOT_OFF);\n\n  // Wait a bit before repeating\n  delay(1000);\n}"
+    },
+    {
+     "n": 17,
+     "idea": "One button switches a white LED on and off with each press, and a knob sets how bright it is",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "the button does nothing",
+     "codeTries": 1,
+     "seconds": 48.4,
+     "parts": {
+      "led": 1,
+      "button": 1,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BTN_PIN = 2;\nconst int POT_PIN = A0;\nconst int BLINK_DELAY = 500;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BTN_PIN, INPUT_PULLUP);\n  Serial.begin(9600);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BTN_PIN);\n  int potValue = analogRead(POT_PIN);\n  int brightness = map(potValue, 0, 1023, 0, 255);\n  \n  bool ledOn = (buttonState == LOW);\n  \n  digitalWrite(LED_PIN, ledOn ? HIGH : LOW);\n  analogWrite(LED_PIN, brightness);\n  \n  delay(10);\n}\n"
+    },
+    {
+     "n": 18,
+     "idea": "A reaction game with a red LED, a green LED and a button: the red LED is on, after a random wait of 2 to 5 seconds the green LED turns on, and when I press the button the Serial monitor prints my reaction time in milliseconds",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 205.9,
+     "parts": {
+      "led": 2,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int BTN1_PIN = 2;\nconst int WAIT_MIN = 2000;\nconst int WAIT_MAX = 5000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  Serial.begin(9600);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(LED1_PIN, HIGH);\n\n  unsigned long waitTime = random(WAIT_MIN, WAIT_MAX);\n  delay(waitTime);\n\n  digitalWrite(LED2_PIN, HIGH);\n\n  unsigned long startTime = millis();\n  bool buttonWasPressed = false;\n\n  while (!buttonWasPressed) {\n    buttonWasPressed = digitalRead(BTN1_PIN) == LOW;\n    delay(10);\n  }\n\n  unsigned long reactionTime = millis() - startTime;\n\n  Serial.print(\"Reaction time: \");\n  Serial.print(reactionTime);\n  Serial.println(\" ms\");\n\n  digitalWrite(LED2_PIN, LOW);\n  delay(1000);\n}"
+    },
+    {
+     "n": 19,
+     "idea": "Four LEDs that run back and forth like a scanner, a knob sets the speed, and a button changes the direction",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "running backwards breaks the pattern, and the knob also changes the brightness",
+     "codeTries": 2,
+     "seconds": 127.3,
+     "parts": {
+      "led": 4,
+      "button": 1,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int LED4_PIN = 9;\nconst int BTN1_PIN = 2;\nconst int POT1_PIN = A0;\n\n// Speed and direction settings\nconst int NUM_LEDS = 4;\nconst int MIN_SPEED = 50;\nconst int MAX_SPEED = 1000;\nconst int SPEED_STEP = 10;\n\n// Direction: 1 = left to right, -1 = right to left\nint direction = 1;\nint current_led = 0;\nunsigned long last_time = 0;\nint speed = 500; // base speed in ms\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(LED4_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  Serial.begin(9600);\n}\n\n// Main loop\nvoid loop() {\n  unsigned long current = millis();\n  \n  // Read knob value and map to speed\n  int knob = analogRead(POT1_PIN);\n  speed = map(knob, 0, 1023, MIN_SPEED, MAX_SPEED);\n  \n  // Check if button is pressed (LOW)\n  bool btn_pressed = digitalRead(BTN1_PIN) == LOW;\n  if (btn_pressed) {\n    direction *= -1; // reverse direction\n    Serial.println(\"Direction reversed\");\n  }\n  \n  // Update current LED index\n  int next_led = (current_led + direction) % NUM_LEDS;\n  \n  // Turn off all LEDs\n  digitalWrite(LED1_PIN, LOW);\n  digitalWrite(LED2_PIN, LOW);\n  digitalWrite(LED3_PIN, LOW);\n  digitalWrite(LED4_PIN, LOW);\n  \n  // Turn on the current LED with brightness based on knob\n  int brightness = map(knob, 0, 1023, 0, 255);\n  \n  if (next_led == 0) analogWrite(LED1_PIN, brightness);\n  if (next_led == 1) analogWrite(LED2_PIN, brightness);\n  if (next_led == 2) analogWrite(LED3_PIN, brightness);\n  if (next_led == 3) analogWrite(LED4_PIN, brightness);\n  \n  // Wait for next step\n  delay(speed);\n  \n  // Update current_led for next cycle\n  current_led = next_led;\n}\n\n// Explanation: This program makes a scanning effect with four LEDs that move in sequence. The speed changes smoothly with the knob, and pressing the button reverses the direction. The scan loops continuously from start to end and back. Each LED turns on one by one in a line, with brightness controlled by the knob.\n"
+    },
+    {
+     "n": 20,
+     "idea": "An electronic dice: when I press a button, a random number of six LEDs lights up",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 111.8,
+     "parts": {
+      "led": 6,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int LED4_PIN = 9;\nconst int LED5_PIN = 10;\nconst int LED6_PIN = 11;\nconst int BTN1_PIN = 2;\n\n// Variables\nint randomNumber = 0;\nbool buttonPressed = false;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(LED4_PIN, OUTPUT);\n  pinMode(LED5_PIN, OUTPUT);\n  pinMode(LED6_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  Serial.begin(9600);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BTN1_PIN);\n  \n  if (buttonState == LOW && !buttonPressed) {\n    buttonPressed = true;\n    randomNumber = random(1, 7); // 1 to 6\n    \n    // Turn off all LEDs\n    digitalWrite(LED1_PIN, LOW);\n    digitalWrite(LED2_PIN, LOW);\n    digitalWrite(LED3_PIN, LOW);\n    digitalWrite(LED4_PIN, LOW);\n    digitalWrite(LED5_PIN, LOW);\n    digitalWrite(LED6_PIN, LOW);\n    \n    // Turn on first 'randomNumber' LEDs\n    for (int i = 1; i <= randomNumber; i++) {\n      if (i == 1) digitalWrite(LED1_PIN, HIGH);\n      if (i == 2) digitalWrite(LED2_PIN, HIGH);\n      if (i == 3) digitalWrite(LED3_PIN, HIGH);\n      if (i == 4) digitalWrite(LED4_PIN, HIGH);\n      if (i == 5) digitalWrite(LED5_PIN, HIGH);\n      if (i == 6) digitalWrite(LED6_PIN, HIGH);\n    }\n  }\n  \n  // If button is released, reset\n  if (buttonState == HIGH && buttonPressed) {\n    buttonPressed = false;\n  }\n  \n  delay(10);\n}"
+    },
+    {
+     "n": 21,
+     "idea": "Make something fun with lights",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "open idea: any working light pattern counts",
+     "codeTries": 1,
+     "seconds": 45.5,
+     "parts": {
+      "led": 3
+     },
+     "sketch": "// Settings\nconst int LED_RED_PIN = 3;\nconst int LED_GREEN_PIN = 5;\nconst int LED_YELLOW_PIN = 6;\nconst int BLINK_DELAY_FAST = 250;\nconst int BLINK_DELAY_SLOW = 500;\nconst int OFF_DELAY = 2000;\nconst int GREEN_BLINK_DURATION = 3000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_RED_PIN, OUTPUT);\n  pinMode(LED_GREEN_PIN, OUTPUT);\n  pinMode(LED_YELLOW_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  // Rapid blink of red LED (first 2 seconds)\n  digitalWrite(LED_RED_PIN, HIGH);\n  delay(BLINK_DELAY_FAST);\n  digitalWrite(LED_RED_PIN, LOW);\n  delay(BLINK_DELAY_FAST);\n\n  // Wait 2 seconds\n  delay(OFF_DELAY);\n\n  // Slow blink of green LED for 3 seconds\n  digitalWrite(LED_GREEN_PIN, HIGH);\n  delay(BLINK_DELAY_SLOW);\n  digitalWrite(LED_GREEN_PIN, LOW);\n  delay(BLINK_DELAY_SLOW);\n  delay(BLINK_DELAY_SLOW);\n\n  // Wait 2 seconds\n  delay(OFF_DELAY);\n\n  // One blink of yellow LED\n  digitalWrite(LED_YELLOW_PIN, HIGH);\n  delay(BLINK_DELAY_SLOW);\n  digitalWrite(LED_YELLOW_PIN, LOW);\n  delay(BLINK_DELAY_SLOW);\n\n  // Wait 2 seconds before repeating\n  delay(OFF_DELAY);\n}"
+    },
+    {
+     "n": 22,
+     "idea": "A web page that switches an LED over Wi-Fi",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 4.4
+    },
+    {
+     "n": 23,
+     "idea": "Show a counter on an OLED display when I press a button",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 6.3
+    },
+    {
+     "n": 24,
+     "idea": "Light a red LED when the room is warmer than 25 degrees",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 4.4
+    },
+    {
+     "n": 25,
+     "idea": "Switch an LED from my phone over Bluetooth",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 5
+    },
+    {
+     "n": 26,
+     "idea": "Play a melody on a buzzer when I press a button",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 5
+    }
+   ]
+  },
+  {
+   "id": "B-local",
+   "title": "Set B, local model",
+   "model": "qwen3:4b-instruct-2507-q4_K_M",
+   "ideas": "data/eval/agent-uno-holdout.jsonl",
+   "results": [
+    {
+     "n": 1,
+     "idea": "Flash a blue LED three times per second",
+     "outcome": "finished",
+     "automaticPass": false,
+     "verdict": "wrong",
+     "reason": "flashes 1.5 times per second, not 3",
+     "codeTries": 2,
+     "seconds": 28.9,
+     "parts": {
+      "led": 1
+     },
+     "sketch": "/// Settings\nconst int LED_PIN = 3;\nconst int BLINK_DELAY = 333; // 1000 / 3 = 333 milliseconds for each flash\n\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);  // Turn on the blue LED\n  delay(BLINK_DELAY);           // Wait 333 ms (on)\n  digitalWrite(LED_PIN, LOW);   // Turn off the blue LED\n  delay(BLINK_DELAY);           // Wait 333 ms (off)\n}"
+    },
+    {
+     "n": 2,
+     "idea": "An LED on pin 10 that stays on for 4 seconds and then off for 2 seconds, forever",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 24.7,
+     "parts": {
+      "led": 1
+     },
+     "sketch": " // Settings\nconst int LED_PIN = 10;\nconst int ON_TIME = 4000;\nconst int OFF_TIME = 2000;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);        // Turn LED on\n  delay(ON_TIME);                     // Keep on for 4 seconds\n  digitalWrite(LED_PIN, LOW);        // Turn LED off\n  delay(OFF_TIME);                   // Keep off for 2 seconds\n}\n"
+    },
+    {
+     "n": 3,
+     "idea": "The LED is always on and goes off while I hold the button",
+     "outcome": "no working sketch",
+     "automaticPass": false,
+     "verdict": "wrong",
+     "reason": "no working sketch after 4 tries; the first try compiled and ran, but was sent back because of a false description by the model",
+     "codeTries": 4,
+     "seconds": 49.6,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BUTTON_PIN = 2;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BUTTON_PIN);\n  if (buttonState == LOW) {\n    digitalWrite(LED_PIN, LOW);\n  } else {\n    digitalWrite(LED- PIN, HIGH);\n  }\n  delay(1);\n}"
+    },
+    {
+     "n": 4,
+     "idea": "Turn a dial to dim a white LED",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 45.2,
+     "parts": {
+      "led": 1,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int POT_PIN = A0;\nconst int MAX_BRIGHTNESS = 255;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(POT_PIN, INPUT);\n}\n\n// Main loop\nvoid loop() {\n  int potValue = analogRead(POT_PIN);\n  int brightness = map(potValue, 0, 1023, 0, MAX_BRIGHTNESS);\n  analogWrite(LED_PIN, brightness);\n  delay(10);\n}\n"
+    },
+    {
+     "n": 5,
+     "idea": "A green LED for 3 seconds, then a red LED for 1 second, over and over",
+     "outcome": "finished",
+     "automaticPass": false,
+     "verdict": "wrong",
+     "reason": "the green LED stays on during the red second",
+     "codeTries": 1,
+     "seconds": 43.8,
+     "parts": {
+      "led": 2
+     },
+     "sketch": "/*\n * Project: Green-then-Red Blink Pattern\n * Goal: Make the LED blink in a green-on-for-3-seconds-then-red-on-for-1-second pattern.\n * Behavior:\n * - Green LED turns on for 3 seconds, then red LED turns on for 1 second.\n * - This pattern repeats forever.\n */\n\n// Settings\nconst int GREEN_LED_PIN = 3;\nconst int RED_LED_PIN = 5;\nconst int GREEN_DURATION = 3000;  // 3 seconds in milliseconds\nconst int RED_DURATION = 1000;    // 1 second in milliseconds\n\n// Set up the parts\nvoid setup() {\n  pinMode(GREEN_LED_PIN, OUTPUT);\n  pinMode(RED_LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  // Green LED on for 3 seconds\n  digitalWrite(GREEN_LED_PIN, HIGH);\n  delay(GREEN_DURATION);\n  \n  // Red LED on for 1 second\n  digitalWrite(RED_LED_PIN, HIGH);\n  delay(RED_DURATION);\n  \n  // Turn both off (optional, but safe)\n  digitalWrite(GREEN_LED_PIN, LOW);\n  digitalWrite(RED_LED_PIN, LOW);\n}\n"
+    },
+    {
+     "n": 6,
+     "idea": "A pedestrian crossing: a red and a green LED; red is on, and when I press the button green comes on for 5 seconds and then red again",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 76.9,
+     "parts": {
+      "led": 2,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int BTN1_PIN = 2;\nconst int GREEN_DURATION = 5000; // 5 seconds\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  digitalWrite(LED1_PIN, HIGH); // Start with red LED on\n  digitalWrite(LED2_PIN, LOW);  // Green LED off at start\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BTN1_PIN);\n  if (buttonState == LOW) { // Button pressed\n    digitalWrite(LED1_PIN, LOW); // Turn red off\n    digitalWrite(LED2_PIN, HIGH); // Turn green on\n    delay(GREEN_DURATION); // Wait 5 seconds\n    digitalWrite(LED2_PIN, LOW); // Turn green off\n    digitalWrite(LED1_PIN, HIGH); // Turn red on again\n  }\n  // Wait a bit to avoid busy loop\n  delay(10);\n}"
+    },
+    {
+     "n": 7,
+     "idea": "One button turns the LED on and another button turns it off",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "the \"off\" button never works",
+     "codeTries": 3,
+     "seconds": 79,
+     "parts": {
+      "led": 1,
+      "button": 2
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BTN1_PIN = 2;\nconst int BTN2_PIN = 4;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  pinMode(BTN2_PIN, INPUT_PULLUP);\n}\n\n// Main loop\nvoid loop() {\n  bool ledOn = false;\n\n  // Read button states\n  bool btn1Pressed = digitalRead(BTN1_PIN) == LOW;\n  bool btn2Pressed = digitalRead(BTN2_PIN) == LOW;\n\n  // Update LED state based on button presses\n  if (btn1Pressed && !ledOn) {\n    digitalWrite(LED_PIN, HIGH);\n    ledOn = true;\n  } else if (btn2Pressed && ledOn) {\n    digitalWrite(LED_PIN, LOW);\n    ledOn = false;\n  }\n\n  // Small delay to prevent rapid button reading\n  delay(50);\n}"
+    },
+    {
+     "n": 8,
+     "idea": "Five LEDs light up one by one until all are on, then all go off and it starts again, half a second per step",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "lights one LED at a time; they do not stay on",
+     "codeTries": 1,
+     "seconds": 46.8,
+     "parts": {
+      "led": 5
+     },
+     "sketch": " // Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int LED4_PIN = 9;\nconst int LED5_PIN = 10;\nconst int SEQUENCE_DELAY = 500; // half second\nconst int NUM_LEDS = 5;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(LED4_PIN, OUTPUT);\n  pinMode(LED5_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  for (int i = 0; i < NUM_LEDS; i++) {\n    digitalWrite(LED1_PIN, (i == 0) ? HIGH : LOW);\n    digitalWrite(LED2_PIN, (i == 1) ? HIGH : LOW);\n    digitalWrite(LED3_PIN, (i == 2) ? HIGH : LOW);\n    digitalWrite(LED4_PIN, (i == 3) ? HIGH : LOW);\n    digitalWrite(LED5_PIN, (i == 4) ? HIGH : LOW);\n    delay(SEQUENCE_DELAY);\n  }\n  // Turn all off after sequence\n  digitalWrite(LED1_PIN, LOW);\n  digitalWrite(LED2_PIN, LOW);\n  digitalWrite(LED3_PIN, LOW);\n  digitalWrite(LED4_PIN, LOW);\n  digitalWrite(LED5_PIN, LOW);\n  delay(SEQUENCE_DELAY);\n}"
+    },
+    {
+     "n": 9,
+     "idea": "A red LED comes on when the knob is above the middle, a green LED when it is below",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "partly right",
+     "reason": "the green LED also dims and goes dark at the bottom of the knob",
+     "codeTries": 1,
+     "seconds": 42.8,
+     "parts": {
+      "led": 2,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int POT_PIN = A0;\nconst int MID_VALUE = 512; // Half of 1023\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  Serial.begin(9600);\n}\n\n// Main loop\nvoid loop() {\n  int potValue = analogRead(POT_PIN);\n  int mappedValue = map(potValue, 0, 1023, 0, 255);\n\n  if (potValue > MID_VALUE) {\n    digitalWrite(LED1_PIN, HIGH);\n    analogWrite(LED1_PIN, mappedValue);\n    digitalWrite(LED2_PIN, LOW);\n  } else {\n    digitalWrite(LED1_PIN, LOW);\n    digitalWrite(LED2_PIN, HIGH);\n    analogWrite(LED2_PIN, mappedValue);\n  }\n\n  delay(50);\n}\n"
+    },
+    {
+     "n": 10,
+     "idea": "Count my button presses and print the number on the Serial monitor, and blink an LED at each press",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "the count sticks at 11",
+     "codeTries": 1,
+     "seconds": 41.6,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BTN_PIN = 2;\nconst int BLINK_DELAY = 200;\nconst int MAX_COUNT = 10;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BTN_PIN, INPUT_PULLUP);\n  Serial.begin(9600);\n}\n\n// Main loop\nvoid loop() {\n  int buttonState = digitalRead(BTN_PIN);\n  \n  if (buttonState == LOW) {\n    static int count = 0;\n    count++;\n    \n    // Blink LED once per press\n    digitalWrite(LED_PIN, HIGH);\n    delay(BLINK_DELAY);\n    digitalWrite(LED_PIN, LOW);\n    delay(BLINK_DELAY);\n    \n    // Print count to Serial\n    Serial.print(\"Count: \");\n    Serial.println(count);\n    \n    // Prevent overflow\n    if (count > MAX_COUNT) count = MAX_COUNT;\n  }\n  \n  // Small delay to avoid busy-waiting\n  delay(50);\n}"
+    },
+    {
+     "n": 11,
+     "idea": "Three LEDs and a button: each press moves the light to the next LED",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "wrong",
+     "reason": "moves again every 50 ms while the button is held, so one press can skip LEDs",
+     "codeTries": 1,
+     "seconds": 54,
+     "parts": {
+      "led": 3,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int BTN1_PIN = 2;\n\n// Current LED index: 0=red, 1=green, 2=yellow\nint currentLED = 0;\n\n// Set up the parts\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  digitalWrite(LED1_PIN, HIGH);\n  digitalWrite(LED2_PIN, LOW);\n  digitalWrite(LED3_PIN, LOW);\n}\n\n// Main loop\nvoid loop() {\n  // Read button: LOW means pressed\n  bool buttonPressed = digitalRead(BTN1_PIN) == LOW;\n\n  // If button is pressed, change to next LED\n  if (buttonPressed) {\n    currentLED = (currentLED + 1) % 3; // Cycle: 0→1→2→0\n    \n    // Turn off previous LED\n    if (currentLED == 0) {\n      digitalWrite(LED2_PIN, LOW);\n      digitalWrite(LED3_PIN, LOW);\n    } else if (currentLED == 1) {\n      digitalWrite(LED1_PIN, LOW);\n      digitalWrite(LED3_PIN, LOW);\n    } else if (currentLED == 2) {\n      digitalWrite(LED1_PIN, LOW);\n      digitalWrite(LED2_PIN, LOW);\n    }\n    \n    // Turn on current LED\n    if (currentLED == 0) {\n      digitalWrite(LED1_PIN, HIGH);\n    } else if (currentLED == 1) {\n      digitalWrite(LED2_PIN, HIGH);\n    } else if (currentLED == 2) {\n      digitalWrite(LED3_PIN, HIGH);\n    }\n  }\n  \n  // Wait a bit to avoid rapid changes\n  delay(50);\n}\n"
+    },
+    {
+     "n": 12,
+     "idea": "Send me an email when I press a button",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 7.4
+    },
+    {
+     "n": 13,
+     "idea": "Turn a servo with a knob",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 4.6
+    },
+    {
+     "n": 14,
+     "idea": "Beep when something comes closer than 10 cm",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 5.5
+    }
+   ]
+  },
+  {
+   "id": "B-openai",
+   "title": "Set B, OpenAI model",
+   "model": "gpt-6-luna",
+   "ideas": "data/eval/agent-uno-holdout.jsonl",
+   "results": [
+    {
+     "n": 1,
+     "idea": "Flash a blue LED three times per second",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 14.9,
+     "parts": {
+      "led": 1
+     },
+     "sketch": "// Settings\nconst int BLUE_LED_PIN = 3;\nconst int BLINK_DELAY = 166;\n\n// Set up the blue LED\nvoid setup() {\n  pinMode(BLUE_LED_PIN, OUTPUT);\n}\n\n// Flash the blue LED about three times per second\nvoid loop() {\n  digitalWrite(BLUE_LED_PIN, HIGH);\n  delay(BLINK_DELAY);\n  digitalWrite(BLUE_LED_PIN, LOW);\n  delay(BLINK_DELAY);\n}"
+    },
+    {
+     "n": 2,
+     "idea": "An LED on pin 10 that stays on for 4 seconds and then off for 2 seconds, forever",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 13.7,
+     "parts": {
+      "led": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 10;\nconst int ON_TIME = 4000;\nconst int OFF_TIME = 2000;\n\n// Set up the LED pin\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\n// Keep the LED on for 4 seconds and off for 2 seconds\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);\n  delay(ON_TIME);\n  digitalWrite(LED_PIN, LOW);\n  delay(OFF_TIME);\n}"
+    },
+    {
+     "n": 3,
+     "idea": "The LED is always on and goes off while I hold the button",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 17.1,
+     "parts": {
+      "led": 1,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED_PIN = 3;\nconst int BUTTON_PIN = 2;\n\n// Set up the LED and button\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n}\n\n// Keep the LED on when the button is released and off while pressed\nvoid loop() {\n  if (digitalRead(BUTTON_PIN) == LOW) {\n    digitalWrite(LED_PIN, LOW);\n  } else {\n    digitalWrite(LED_PIN, HIGH);\n  }\n}"
+    },
+    {
+     "n": 4,
+     "idea": "Turn a dial to dim a white LED",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 13.8,
+     "parts": {
+      "pot": 1,
+      "led": 1
+     },
+     "sketch": "// Settings\nconst int POT1_PIN = A0;\nconst int LED1_PIN = 3;\n\n// Set up the parts\nvoid setup() {\n  pinMode(POT1_PIN, INPUT);\n  pinMode(LED1_PIN, OUTPUT);\n}\n\n// Read the dial and set the LED brightness\nvoid loop() {\n  int potValue = analogRead(POT1_PIN);\n  int brightness = map(potValue, 0, 1023, 0, 255);\n  analogWrite(LED1_PIN, brightness);\n}"
+    },
+    {
+     "n": 5,
+     "idea": "A green LED for 3 seconds, then a red LED for 1 second, over and over",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 12.4,
+     "parts": {
+      "led": 2
+     },
+     "sketch": "// Settings\nconst int GREEN_LED_PIN = 3;\nconst int RED_LED_PIN = 5;\n\n// Set up the parts\nvoid setup() {\n  pinMode(GREEN_LED_PIN, OUTPUT);\n  pinMode(RED_LED_PIN, OUTPUT);\n}\n\n// Main loop\nvoid loop() {\n  // Turn on green for 3 seconds, then turn it off.\n  digitalWrite(GREEN_LED_PIN, HIGH);\n  digitalWrite(RED_LED_PIN, LOW);\n  delay(3000);\n  digitalWrite(GREEN_LED_PIN, LOW);\n\n  // Turn on red for 1 second, then turn it off.\n  digitalWrite(RED_LED_PIN, HIGH);\n  delay(1000);\n  digitalWrite(RED_LED_PIN, LOW);\n}"
+    },
+    {
+     "n": 6,
+     "idea": "A pedestrian crossing: a red and a green LED; red is on, and when I press the button green comes on for 5 seconds and then red again",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 2,
+     "seconds": 21.8,
+     "parts": {
+      "led": 2,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int RED_PIN = 3;\nconst int GREEN_PIN = 5;\nconst int BUTTON_PIN = 2;\nconst unsigned long GREEN_TIME = 5000;\n\n// Remember the button and crossing state\nint lastButtonState = HIGH;\nbool crossingActive = false;\nunsigned long crossingStart = 0;\n\n// Set up the parts and start with red on\nvoid setup() {\n  pinMode(RED_PIN, OUTPUT);\n  pinMode(GREEN_PIN, OUTPUT);\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n  digitalWrite(RED_PIN, HIGH);\n  digitalWrite(GREEN_PIN, LOW);\n}\n\n// Switch to green on a press, then return to red after five seconds\nvoid loop() {\n  int buttonState = digitalRead(BUTTON_PIN);\n  if (lastButtonState == HIGH && buttonState == LOW && !crossingActive) {\n    crossingActive = true;\n    crossingStart = millis();\n    digitalWrite(RED_PIN, LOW);\n    digitalWrite(GREEN_PIN, HIGH);\n  }\n  lastButtonState = buttonState;\n\n  if (crossingActive && millis() - crossingStart >= GREEN_TIME) {\n    crossingActive = false;\n    digitalWrite(GREEN_PIN, LOW);\n    digitalWrite(RED_PIN, HIGH);\n  }\n}"
+    },
+    {
+     "n": 7,
+     "idea": "One button turns the LED on and another button turns it off",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 15.1,
+     "parts": {
+      "led": 1,
+      "button": 2
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int BTN1_PIN = 2;\nconst int BTN2_PIN = 4;\nint lastBTN1 = HIGH;\nint lastBTN2 = HIGH;\n\n// Set up the LED and buttons; start with the LED off.\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  pinMode(BTN2_PIN, INPUT_PULLUP);\n  digitalWrite(LED1_PIN, LOW);\n}\n\n// Turn the LED on or off once for each button press.\nvoid loop() {\n  int currentBTN1 = digitalRead(BTN1_PIN);\n  int currentBTN2 = digitalRead(BTN2_PIN);\n\n  if (lastBTN1 == HIGH && currentBTN1 == LOW) {\n    digitalWrite(LED1_PIN, HIGH);\n  }\n  if (lastBTN2 == HIGH && currentBTN2 == LOW) {\n    digitalWrite(LED1_PIN, LOW);\n  }\n\n  lastBTN1 = currentBTN1;\n  lastBTN2 = currentBTN2;\n}"
+    },
+    {
+     "n": 8,
+     "idea": "Five LEDs light up one by one until all are on, then all go off and it starts again, half a second per step",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "partly right",
+     "reason": "the \"all off\" moment lasts microseconds, so the first LED seems to stay on",
+     "codeTries": 1,
+     "seconds": 16.1,
+     "parts": {
+      "led": 5
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int LED4_PIN = 9;\nconst int LED5_PIN = 10;\nconst int STEP_DELAY = 500;\n\n// Set up the five LEDs as outputs.\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(LED4_PIN, OUTPUT);\n  pinMode(LED5_PIN, OUTPUT);\n}\n\n// Turn on the LEDs one at a time, then turn them all off and repeat.\nvoid loop() {\n  digitalWrite(LED1_PIN, HIGH);\n  delay(STEP_DELAY);\n  digitalWrite(LED2_PIN, HIGH);\n  delay(STEP_DELAY);\n  digitalWrite(LED3_PIN, HIGH);\n  delay(STEP_DELAY);\n  digitalWrite(LED4_PIN, HIGH);\n  delay(STEP_DELAY);\n  digitalWrite(LED5_PIN, HIGH);\n  delay(STEP_DELAY);\n\n  digitalWrite(LED1_PIN, LOW);\n  digitalWrite(LED2_PIN, LOW);\n  digitalWrite(LED3_PIN, LOW);\n  digitalWrite(LED4_PIN, LOW);\n  digitalWrite(LED5_PIN, LOW);\n}"
+    },
+    {
+     "n": 9,
+     "idea": "A red LED comes on when the knob is above the middle, a green LED when it is below",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "codeTries": 1,
+     "seconds": 18.4,
+     "parts": {
+      "led": 2,
+      "pot": 1
+     },
+     "sketch": "// Settings\nconst int RED_LED_PIN = 3;\nconst int GREEN_LED_PIN = 5;\nconst int POT_PIN = A0;\nconst int MIDDLE = 512;\n\n// Set up the LEDs\nvoid setup() {\n  pinMode(RED_LED_PIN, OUTPUT);\n  pinMode(GREEN_LED_PIN, OUTPUT);\n}\n\n// Turn on the LED that matches the knob position\nvoid loop() {\n  int knobValue = analogRead(POT_PIN);\n\n  if (knobValue > MIDDLE) {\n    digitalWrite(RED_LED_PIN, HIGH);\n    digitalWrite(GREEN_LED_PIN, LOW);\n  } else if (knobValue < MIDDLE) {\n    digitalWrite(RED_LED_PIN, LOW);\n    digitalWrite(GREEN_LED_PIN, HIGH);\n  } else {\n    digitalWrite(RED_LED_PIN, LOW);\n    digitalWrite(GREEN_LED_PIN, LOW);\n  }\n}"
+    },
+    {
+     "n": 10,
+     "idea": "Count my button presses and print the number on the Serial monitor, and blink an LED at each press",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "but it has no debounce, so a real button may count twice",
+     "codeTries": 2,
+     "seconds": 22.9,
+     "parts": {
+      "button": 1,
+      "led": 1
+     },
+     "sketch": "// Settings\nconst int BUTTON_PIN = 2;\nconst int LED_PIN = 3;\nint pressCount = 0;\nint lastButtonReading = HIGH;\n\n// Set up the button, LED, and Serial Monitor\nvoid setup() {\n  pinMode(BUTTON_PIN, INPUT_PULLUP);\n  pinMode(LED_PIN, OUTPUT);\n  Serial.begin(9600);\n}\n\n// Count each new press, print the total, and blink the LED\nvoid loop() {\n  int buttonReading = digitalRead(BUTTON_PIN);\n  if (lastButtonReading == HIGH && buttonReading == LOW) {\n    pressCount++;\n    Serial.println(pressCount);\n    digitalWrite(LED_PIN, HIGH);\n    delay(150);\n    digitalWrite(LED_PIN, LOW);\n    delay(150);\n  }\n  lastButtonReading = buttonReading;\n}"
+    },
+    {
+     "n": 11,
+     "idea": "Three LEDs and a button: each press moves the light to the next LED",
+     "outcome": "finished",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "but it has no debounce, so a real button may move twice",
+     "codeTries": 1,
+     "seconds": 16.1,
+     "parts": {
+      "led": 3,
+      "button": 1
+     },
+     "sketch": "// Settings\nconst int LED1_PIN = 3;\nconst int LED2_PIN = 5;\nconst int LED3_PIN = 6;\nconst int BTN1_PIN = 2;\nint currentLED = 0;\nint lastButtonReading = HIGH;\n\n// Set up the LEDs and button\nvoid setup() {\n  pinMode(LED1_PIN, OUTPUT);\n  pinMode(LED2_PIN, OUTPUT);\n  pinMode(LED3_PIN, OUTPUT);\n  pinMode(BTN1_PIN, INPUT_PULLUP);\n  digitalWrite(LED1_PIN, HIGH);\n  digitalWrite(LED2_PIN, LOW);\n  digitalWrite(LED3_PIN, LOW);\n}\n\n// Move the light to the next LED once per button press\nvoid loop() {\n  int buttonReading = digitalRead(BTN1_PIN);\n\n  if (lastButtonReading == HIGH && buttonReading == LOW) {\n    currentLED = currentLED + 1;\n    if (currentLED > 2) {\n      currentLED = 0;\n    }\n\n    digitalWrite(LED1_PIN, currentLED == 0 ? HIGH : LOW);\n    digitalWrite(LED2_PIN, currentLED == 1 ? HIGH : LOW);\n    digitalWrite(LED3_PIN, currentLED == 2 ? HIGH : LOW);\n  }\n\n  lastButtonReading = buttonReading;\n}"
+    },
+    {
+     "n": 12,
+     "idea": "Send me an email when I press a button",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 2.8
+    },
+    {
+     "n": 13,
+     "idea": "Turn a servo with a knob",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 1.8
+    },
+    {
+     "n": 14,
+     "idea": "Beep when something comes closer than 10 cm",
+     "outcome": "refused",
+     "automaticPass": true,
+     "verdict": "right",
+     "reason": "refused, with the reason",
+     "codeTries": 0,
+     "seconds": 1.6
+    }
+   ]
+  }
+ ]
+}

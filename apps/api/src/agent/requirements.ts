@@ -674,6 +674,9 @@ const NETWORK_ASKED = /\b(wi-?fi|wlan|bluetooth|ble|internet|network|web ?(?:sit
 /** "no Wi-Fi", "without using Bluetooth": asked not to have it. */
 const NETWORK_DECLINED = /\b(?:no|without|not|don't|never)\s+(?:(?:use|using|need|needing|want|any|a|an|the|require)\s+)*(?:wi-?fi|wlan|bluetooth|ble|internet|network)(?:\s*(?:,|or|and|nor)\s*(?:wi-?fi|wlan|bluetooth|ble|internet|network))*\b/gi;
 
+/** Something is or gets warm or cold, or is compared with a temperature. Not "a warm white LED" or "turned 90 degrees". */
+const WARMTH_ASKED = /\b(?:is|it's|gets?|becomes?|feels?|too)\s+(?:(?:too|very|really)\s+)?(?:warm|hot|cold|cool)(?:er)?\b(?!\s+(?:white|colou?rs?)\b)|\b(?:warmer|hotter|colder|cooler)\s+than\b|\b(?:celsius|fahrenheit)\b|\d\s*°\s*[CF]\b/i;
+
 /**
  * M22 U10a: what an idea asks of the Arduino Uno R3 that it doesn't have in BreadPilot: a part not
  * checked at 5 V yet, Wi-Fi or Bluetooth, the chip's own temperature. Empty on the Pico and for an idea
@@ -686,6 +689,9 @@ export function boardLimits(text: string, req: Requirements, board?: Board): str
   const asked = text.replace(NETWORK_DECLINED, " ");
   if (NETWORK_ASKED.test(asked)) out.push(/\b(bluetooth|ble)\b/i.test(asked) ? "Bluetooth" : "Wi-Fi or a network");
   if (chipTemperatureOnly(tokenize(text))) out.push("a temperature reading of its own (the Uno's chip has no sensor BreadPilot can read)");
+  // "warmer than 25 degrees" without the word temperature (M22 U10e); a part that measures it may be listed already.
+  const thermometer = (Object.keys(req.parts) as PartKind[]).some((k) => k === TEMPERATURE_PART || agentOf(k).words.claims?.includes("temperature-sensor"));
+  if (!thermometer && WARMTH_ASKED.test(text)) out.push("a temperature sensor");
   return [...new Set(out)];
 }
 

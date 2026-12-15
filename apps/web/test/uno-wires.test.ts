@@ -1,6 +1,7 @@
 // M22 U2 (decision D4): the Uno's wires, as the 3D scene draws them (model.ts resolvedWires → wires.ts routes,
 // lanes from circuit-core lanes.ts), measured with wireReport for a fixed set of engine layouts:
-// - no two wires cross seen from above (GND and 5V jumpers included), measured on the drawn curves;
+// - wires cross seen from above only in the big layouts listed in CROSSING (D4 until 15/12/2026: none at all; the
+//   owner then chose the rails next to the Uno over no crossings), measured on the drawn curves;
 // - no wire comes within a wire's width of another wire in 3D (TUBE_R × 2);
 // - no wire runs through a part's body or the Uno's tall pieces;
 // - signal wires leave the Uno's sockets in pin order (each header in its own order).
@@ -37,6 +38,9 @@ function drawnCrossings(ws: { path?: [number, number, number][] }[]): number {
 
 /** Layouts that reach the breadboard's second half (owner, 13/12/2026: crossings allowed there). */
 const SECOND_HALF = ["11 LED", "12 LED"];
+
+/** Layouts with crossing wires, and how many pairs cross as drawn. */
+const CROSSING: Record<string, number> = { "8 LED": 2, "9 LED": 5, "10 LED": 8, "11 LED": 18, "12 LED": 27, "4 LEDs + 2 buttons + knob": 3 };
 
 const many = (n: number, kind: string, props?: Record<string, string>): BlockRequest[] => Array.from({ length: n }, () => ({ kind, ...(props ? { props } : {}) }));
 
@@ -110,9 +114,10 @@ describe("the Uno's wires in 3D (D4)", () => {
     expect(refused).toEqual([]);
   });
 
-  it("has no two drawn wires crossing seen from above (past one half: accepted, listed)", () => {
-    expect(results.filter((r) => r.m.drawn > 0 && !SECOND_HALF.includes(r.name)).map((r) => `${r.name}: ${r.m.drawn}`)).toEqual([]);
-    expect(results.filter((r) => r.m.drawn > 0).map((r) => r.name)).toEqual(SECOND_HALF);
+  // Owner, 15/12/2026: GND and 5V always use the rails next to the Uno, "even if" some wires then cross. Only big
+  // projects do; the numbers are pinned so a layout change can't quietly add more.
+  it("crosses wires only in the big layouts the owner accepted, and no more than these", () => {
+    expect(Object.fromEntries(results.filter((r) => r.m.drawn > 0).map((r) => [r.name, r.m.drawn]))).toEqual(CROSSING);
   });
 
   it("keeps every wire at least a wire's width from every other wire in 3D, second half included", () => {

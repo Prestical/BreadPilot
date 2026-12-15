@@ -149,6 +149,16 @@ export function findings(result: SimResult, model: ElectricalModel, run: TestRun
     }
   }
 
+  // S003 on an Arduino board (M22 U10e): an LED the program sets up but that never lights, in a circuit with no
+  // inputs (a traffic light whose yellow was forgotten). With inputs it may wait for something the test doesn't do.
+  if (opts.arduino && !used.length) {
+    for (const led of model.leds) {
+      if (out.some((f) => f.code === "S003" && f.ref === led.ref) || !viaResistor(led.anode).concat(viaResistor(led.cathode)).some(setUp)) continue;
+      if (result.events.some((e) => e.kind === "led" && e.a === led.ref && Number(e.b) > 0)) continue;
+      out.push({ code: "S003", severity: "warning", ref: led.ref, message: `${led.ref} never lights in the whole test run (${secs(lastT)}): check that the program turns it on.` });
+    }
+  }
+
   // S005: a display that never shows anything.
   for (const c of model.i2c.filter((x) => x.type.startsWith("oled"))) {
     const frames = result.events.filter((e) => e.kind === "frame" && e.a === c.ref);

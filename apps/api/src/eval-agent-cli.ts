@@ -4,6 +4,11 @@
 //     = the 50-idea model test (data/eval/models.jsonl: 20 easy, 20 medium, 10 hard), PLAN §13.2.
 //   npm run eval:parts -w @breadpilot/api -- [--openai] [--json out.json]
 //     = the 10 projects with the M15 parts (data/eval/parts-m15.jsonl: slide switch, buzzer, DHT11), PLAN §13.10.
+//   npm run eval:uno
+//     = the 26 Arduino Uno R3 ideas (data/eval/agent-uno.jsonl), M22 U10e: --board arduino-uno-r3. Each project's
+//       compiled program is also checked against what the idea list says it must do (agent/eval-uno.ts).
+//       `npm run eval:uno:holdout` = 14 ideas kept apart, to see whether a fix made for the 26 helps in general.
+//       Needs the Arduino toolchain (npm run arduino:fetch), not the documentation index.
 //   --openai: run every idea on OpenAI's model (OPENAI_API_KEY, OPENAI_MODEL in .env) to compare with the local one.
 //   --think: override the model list's `think` value (only sent to models Ollama says can think).
 //   --max-swap-gb 2: stop the run when swap grew this much since the start (default 2).
@@ -18,7 +23,10 @@
 // is the stricter, user-level measure: right outcome, right parts, working code. Every result is
 // re-checked here with validateBuild + checkCode instead of trusting the pipeline's verdicts.
 
-import { behaviourCheck } from "./agent/behaviour";
+import { behaviourCheck, unoBehaviourCheck } from "./agent/behaviour";
+import { arduinoTools } from "./arduino";
+import { mustClaims, unoProblems, type UnoExpect } from "./agent/eval-uno";
+import { isArduinoBoard } from "./agent/packText";
 import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -40,7 +48,7 @@ interface Case {
   /** Model tests (data/eval/models.jsonl): how hard the project is. */
   difficulty?: Difficulty;
   /** outcome: "ready" (default) or "handoff" (e.g. more parts than fit). Unsupported ideas always expect a handoff. */
-  expect: { clarity: "clear" | "vague" | "unsupported"; parts?: Record<string, number>; outcome?: "ready" | "handoff" };
+  expect: { clarity: "clear" | "vague" | "unsupported"; parts?: Record<string, number>; outcome?: "ready" | "handoff" } & UnoExpect;
 }
 
 interface Result {
@@ -63,6 +71,8 @@ interface Result {
   /** Why the design had to be repaired. */
   designRetries: string[];
   note?: string;
+  /** Uno projects: what the finished project doesn't do (agent/eval-uno.ts); [] = all checked. */
+  problems?: string[];
   /** Memory right after this idea. */
   memory?: MemorySample;
   /** What the plan said the project must do, and the final code: for reviewing whether it really does it. */
@@ -114,8 +124,15 @@ const only = arg("only")?.split(",").map(Number);
 const maxSwapGb = Number(arg("max-swap-gb") ?? 2);
 if (!(maxSwapGb > 0)) throw new Error("--max-swap-gb takes a number above 0");
 const keepLoaded = process.argv.includes("--keep-loaded");
-const data = await openDataDir({ dir: config.DATA_DIR, key: await devKey(config.DATA_DIR) });
-const db = data.db;
+const boardId = arg("board") ?? "pico-2-w";
+const uno = isArduinoBoard(getBoard(boardId));
+const arduino = { ...arduinoTools(), behaviour: unoBehaviourCheck };
+if (uno) {
+  const blocked = await arduino.blocked();
+  if (blocked) throw new Error(`${blocked} In development: npm run arduino:fetch`);
+}
+// A sketch's prompt has no documentation excerpts, so an Uno run doesn't open the documentation index.
+const data = uno ? null : await openDataDir({ dir: config.DATA_DIR, key: await devKey(config.DATA_DIR) });
 const embedder = openAiEmbedder(config.LLM_BASE_URL, config.EMBED_MODEL);
 const ollama = ollamaModels({ baseUrl: () => config.LLM_BASE_URL });
 const thinkArg = arg("think");
@@ -133,8 +150,9 @@ const deps: AgentDeps = {
     ? createLlm({ api: "openai", baseUrl: config.OPENAI_BASE_URL, model, numCtx: config.LLM_NUM_CTX, temperature: config.LLM_TEMPERATURE, timeoutMs: config.OPENAI_TIMEOUT_MS, apiKey: config.OPENAI_API_KEY.trim(), reasoningEffort: config.OPENAI_REASONING_EFFORT })
     : createLlm({ api: config.LLM_API, baseUrl: config.LLM_BASE_URL, model, numCtx: config.LLM_NUM_CTX, temperature: config.LLM_TEMPERATURE, timeoutMs: config.LLM_TIMEOUT_MS, think }),
   store: memoryStore(),
-  search: async (q) => (await hybridSearch(db, embedder, q, { board: "pico-2-w", k: 2 })).hits.map((h) => ({ content: h.content, citation: h.citation })),
+  search: async (q) => (data ? (await hybridSearch(data.db, embedder, q, { board: "pico-2-w", k: 2 })).hits : []).map((h) => ({ content: h.content, citation: h.citation })),
   behaviour: behaviourCheck,
+  arduino,
 };
 
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "n/a");
@@ -151,8 +169,8 @@ const sameCounts = (a: Record<string, number>, b: Record<string, number>) => {
 try {
   // Without the documentation index every project would run without its datasheet excerpts (or
   // fail), and the results wouldn't say anything about the model.
-  const index = await db.query<{ exists: boolean }>("SELECT to_regclass('chunks') IS NOT NULL AS exists");
-  const vectors = index.rows[0]?.exists ? (await db.query<{ n: number }>("SELECT count(embedding)::int AS n FROM chunks")).rows[0]?.n : 0;
+  const index = !data ? null : await data.db.query<{ exists: boolean }>("SELECT to_regclass('chunks') IS NOT NULL AS exists");
+  const vectors = !data ? 1 : index!.rows[0]?.exists ? (await data.db.query<{ n: number }>("SELECT count(embedding)::int AS n FROM chunks")).rows[0]?.n : 0;
   if (!vectors) throw new Error("The documentation index is empty. Open Ollama, then run: npm run ingest -w @breadpilot/api");
 
   const file = arg("file") ?? "data/eval/agent.jsonl";
@@ -175,7 +193,7 @@ try {
       await ollama.load(model, config.LLM_NUM_CTX, "15m").catch((err: Error) => console.log(`      couldn't load the model: ${err.message}`));
     }
     const start = performance.now();
-    let p = await createProject(deps, c.idea);
+    let p = await createProject(deps, c.idea, boardId);
     if (p.state === "AWAIT_APPROVAL") p = await approvePlan(deps, p.id);
     const parts = countParts(p);
     // Re-check independently instead of trusting the pipeline's own verdicts.
@@ -184,7 +202,13 @@ try {
     const codeOk = validatedBuild && !!p.build!.code && checkCode(p.build!.code, p.build!.build, getBoard(p.board)!).ok;
     const partsMatch = c.expect.parts ? sameCounts(parts, c.expect.parts) : null;
     const expectHandoff = c.expect.clarity === "unsupported" || c.expect.outcome === "handoff";
-    const correct = expectHandoff ? p.state === "HANDOFF" && !p.build : p.state === "READY" && validatedBuild && codeOk && partsMatch !== false;
+    let problems: string[] | undefined;
+    if (uno && p.state === "READY" && p.build?.program && p.build.code) {
+      const b = p.build;
+      const run = await unoBehaviourCheck(b.program!.hex, b.code!, b.build, mustClaims(c.expect.must ?? [], b.build));
+      problems = unoProblems(c.expect, b.build, b.blocks.map((x) => x.gpio), { claims: run.claims ?? [], findings: run.findings });
+    }
+    const correct = expectHandoff ? p.state === "HANDOFF" && !p.build : p.state === "READY" && validatedBuild && codeOk && partsMatch !== false && (!uno || problems?.length === 0);
     const r: Result = {
       idea: c.idea,
       ...(c.difficulty ? { difficulty: c.difficulty } : {}),
@@ -204,6 +228,8 @@ try {
       designRetries: p.events.filter((e) => e.stage === "design" && e.status !== "ok").map((e) => e.detail ?? ""),
       ...(p.failure ? { note: p.failure } : p.handoffReason && p.build ? { note: "code handoff" } : {}),
       behaviors: currentPlan(p)?.behavior ?? [],
+      ...(problems ? { problems } : {}),
+      ...(p.handoffReason && !p.build ? { note: p.handoffReason } : {}),
       ...(p.build?.code ? { code: p.build.code, build: p.build.build } : {}),
     };
     const simulated = (p.build?.codeHistory ?? []).filter((h) => h.behaviour);
@@ -221,6 +247,7 @@ try {
         `clarity ${r.clarity ?? "?"}${r.clarity === r.expectedClarity ? "" : ` (expected ${r.expectedClarity})`} · parts ${partsText}` +
         `${r.partsMatch === false ? " (≠ expected)" : ""} · code ${r.codeOk ? `ok after ${r.codeAttempts}` : r.codeAttempts ? "FAILED" : "-"} · ${r.seconds}s  ${c.idea}` +
         `${r.simulator ? `\n      simulator: ${r.simulator.attempts.map((a) => `try ${a.attempt} ${a.codes.join(" ") || "ok"}${a.claims.length ? ` (claims ${a.claims.map((c) => (c.held === true ? "✓" : c.held === false ? "✗" : "?")).join("")})` : ""}`).join(", ")}` : ""}` +
+        `${r.problems?.length ? `\n      NOT AS ASKED: ${r.problems.join(" | ")}` : ""}` +
         `${r.note ? `\n      note: ${r.note}` : ""}\n      ${memoryLine(r.memory)}`,
     );
     if (out) await writeFile(out, JSON.stringify({ partial: true, model, results }, null, 2));
@@ -270,11 +297,13 @@ try {
     await writeFile(out, JSON.stringify({ ...(stopped ? { stopped } : {}), summary, difficulty, memory, results }, null, 2));
     console.log(`\nDetails written to ${out}`);
   }
+  const unread = cases.filter((c) => c.expect.read && results.find((r) => r.idea === c.idea)?.correct);
+  if (unread.length) console.log(`\nCounted as correct, but only partly checked: read these ${unread.length} sketches before quoting the score:\n${unread.map((c) => `  - ${c.idea}`).join("\n")}`);
   console.log(mistakeReport(results));
   console.log(simulatorReport(results));
   if (stopped) console.log(`\n${stopped}`);
   if (stopped || built.length / Math.max(1, supported.length) < 0.9) process.exitCode = 1;
 } finally {
-  await data.close();
+  await data?.close();
 }
 

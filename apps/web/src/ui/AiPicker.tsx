@@ -11,8 +11,6 @@ interface Option {
   id: AiChoice;
   /** Short name on the button. */
   label: (o: LlmOptions | null) => string;
-  /** The one-sentence disclaimer the user reads before choosing. */
-  note: string;
 }
 
 export const AI_OPTIONS: Option[] = [
@@ -20,12 +18,10 @@ export const AI_OPTIONS: Option[] = [
     id: "local",
     // The local model picked in Settings, e.g. "Local · Qwen3 4B Instruct".
     label: (o) => localLabel(o),
-    note: "Runs on your own computer, so your project never leaves it, but it is slower and its code has more mistakes.",
   },
   {
     id: "openai",
     label: (o) => (o?.openai.available ? modelName(o.openai.model) : "GPT-6 Luna"),
-    note: "Your idea, plan and code are sent to OpenAI and billed to your API key (usually under 1 cent per project).",
   },
 ];
 
@@ -42,7 +38,8 @@ export function ModelMenu() {
   // The status of the AI picked here, shown as a dot on the button and in words in the menu.
   const health = useHealth();
   const status = statusView(health.report, health.error, ai);
-  const localOffline = health.report?.checks.llm.status === "down";
+  // Only a problem that stops a build is said in the menu; the rest is in the button's dot and tooltip.
+  const problem = status.tone === "bad" || (ai === "local" && health.report?.checks.llm.status === "down");
 
   // Closes on a click outside or Escape.
   useEffect(() => {
@@ -82,19 +79,11 @@ export function ModelMenu() {
       </button>
       {open && (
         <div className="model-list" id="model-list" role="group" aria-label="AI for new projects">
-          <div className={`model-status tone-${status.tone}`} role="status">
-            <p>
-              <span className="status-dot" aria-hidden="true" />
+          {problem && (
+            <p className="model-status" role="status">
               {status.text}
             </p>
-            {status.details.length > 0 && (
-              <ul aria-label="System status details">
-                {status.details.map((d) => (
-                  <li key={d}>{d}</li>
-                ))}
-              </ul>
-            )}
-          </div>
+          )}
           {AI_OPTIONS.map((o) => {
             const missing = o.id === "openai" && !options?.openai.available;
             return (
@@ -102,6 +91,7 @@ export function ModelMenu() {
                 key={o.id}
                 type="button"
                 aria-pressed={ai === o.id}
+                {...(missing ? { title: "Add your OpenAI key in Settings", "aria-label": `${o.label(options)}: add your OpenAI key in Settings` } : {})}
                 className={`model-item${missing ? " locked" : ""}`}
                 onClick={() => {
                   // Without a key, the entry leads to where the key is added.
@@ -113,13 +103,7 @@ export function ModelMenu() {
                 <span className="model-check" aria-hidden="true">
                   {ai === o.id ? <Icon name="check" size={14} /> : missing ? <Icon name="lock" size={14} /> : null}
                 </span>
-                <span>
-                  <span className="model-name">
-                    {o.label(options)}
-                    {o.id === "local" && <span className="model-tag">Default</span>}
-                  </span>
-                  <span className="model-note">{missing ? "Not set up yet: click to add your OpenAI key in Settings." : o.id === "local" && localOffline ? "Offline: start the Ollama app." : o.note}</span>
-                </span>
+                <span className="model-name">{o.label(options)}</span>
               </button>
             );
           })}

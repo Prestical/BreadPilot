@@ -25,6 +25,8 @@
     "pretest": "npm run gen:parts",
     "arduino:fetch": "node tools/arduino/fetch.mjs",
     "gen:hex": "npm run gen:hex -w @breadpilot/arduino --",
+    "eval:uno": "npm run eval:uno -w @breadpilot/api --",
+    "eval:uno:holdout": "npm run eval:uno:holdout -w @breadpilot/api --",
     "gen:lesson-hex": "npm run gen:lesson-hex -w @breadpilot/lessons --"
   },
   "devDependencies": {

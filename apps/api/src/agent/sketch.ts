@@ -86,3 +86,57 @@ export function layoutForBuild(requests: BlockRequest[], board: Board, opts: Lay
   const own = layoutProject(requests, board, opts);
   return dimmable.every((r, i) => r === requests[i]) ? own : layoutProject(dimmable, board, opts);
 }
+
+const TRAFFIC_LIGHT = /\b(?:traffic[ -]?(?:lights?|signals?)|stop ?lights?)\b/i;
+
+/**
+ * The order LEDs sit in on the breadboard (an Arduino board's first part is the first row): as the idea
+ * names their colours, not the order the plan lists them in, which is often the order they light up
+ * (owner, 15/12/2026: a traffic light came out red, green, yellow). A traffic light is red, yellow, green
+ * whatever the text says. Colours the idea doesn't name, and every other part, keep their places.
+ */
+export function ledsInIdeaOrder(requests: BlockRequest[], idea: string, board: Board): BlockRequest[] {
+  if (!isArduinoBoard(board)) return requests;
+  const colorOf = (r: BlockRequest) => String(r.props?.color ?? "");
+  const slots = requests.flatMap((r, i) => (r.kind === "led" ? [i] : []));
+  const colors = new Set(slots.map((i) => colorOf(requests[i]!)));
+  const light = ["red", "yellow", "green"];
+  const order = TRAFFIC_LIGHT.test(idea) && light.every((c) => colors.has(c))
+    ? (c: string) => light.indexOf(c)
+    : (c: string) => (c ? idea.search(new RegExp(`\\b${c}\\b`, "i")) : -1);
+  const named = slots.filter((i) => order(colorOf(requests[i]!)) >= 0);
+  const sorted = [...named].sort((a, b) => order(colorOf(requests[a]!)) - order(colorOf(requests[b]!)) || a - b);
+  const out = [...requests];
+  named.forEach((slot, k) => (out[slot] = requests[sorted[k]!]!));
+  return out;
+}
+
+const PART_WORDS: [string, RegExp][] = [["led", /^(leds?|lights?|lamps?)$/], ["button", /^(push)?(buttons?|switch(es)?)$/], ["pot", /^(knobs?|dials?|pots?|potentiometers?)$/]];
+const PIN_REFUSED = /\b(not|never|avoid|without|except|than|free)\b|n't\b/;
+
+/**
+ * Puts parts on the pins the idea names ("an LED on pin 9"), when the plan left them out (M22 U10e: it did, and
+ * the LED landed on D3). A pin belongs to the part named before it in the text, or else the one after it; the
+ * first part of that kind without a pin gets it. Analog pins go to knobs, digital ones to LEDs and buttons.
+ */
+export function pinsAsAsked(requests: BlockRequest[], idea: string, asked: string[], board: Board): BlockRequest[] {
+  if (!isArduinoBoard(board)) return requests;
+  const out = [...requests];
+  const words = idea.toLowerCase().split(/[^a-z0-9']+/).filter(Boolean);
+  const kindAt = (i: number) => PART_WORDS.find(([, re]) => re.test(words[i] ?? ""))?.[0];
+  for (const pin of asked) {
+    const n = pin.slice(1);
+    if (out.some((r) => r.pin?.toUpperCase() === pin)) continue;
+    const at = words.findIndex((w, i) => w === pin.toLowerCase() || (w === n && /^(pin|number)$/.test(words[i - 1] ?? "") && (words[i - 2] === "analog") === pin.startsWith("A")));
+    if (at < 0 || PIN_REFUSED.test(words.slice(Math.max(0, at - 5), at).join(" "))) continue;
+    // The board's own LED is on D13 without any wiring.
+    if (/\b(built|onboard|own)\b/.test(words.slice(Math.max(0, at - 6), at).join(" "))) continue;
+    let kind: string | undefined;
+    for (let i = at - 1; i >= 0 && !kind; i--) kind = kindAt(i);
+    for (let i = at + 1; i < words.length && !kind; i++) kind = kindAt(i);
+    if (!kind || (kind === "pot") !== pin.startsWith("A")) continue;
+    const i = out.findIndex((r) => r.kind === kind && !r.pin);
+    if (i >= 0) out[i] = { ...out[i]!, pin };
+  }
+  return out;
+}

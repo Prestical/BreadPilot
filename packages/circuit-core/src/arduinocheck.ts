@@ -17,7 +17,7 @@ const EN: Record<string, string> = {
   "code.A005": "drives {pin} as an output, but {pin} is wired as {mode}{who}. {why} Read it instead: pinMode({word}, {input}).",
   "code.A005.button": "When {who} is pressed, a HIGH output is shorted to GND, more current than the pin may give.",
   "code.A005.knob": "An output on the knob's middle leg fights the knob, and at its ends it is a short to 5V or GND.",
-  "code.A006": "reads {pin}, but {pin} is wired as {mode}{who}: there is nothing there to read. Use digitalWrite({word}, HIGH) / LOW to switch it.",
+  "code.A006": "reads {pin}{who} with digitalRead(), but the sketch dims that pin with analogWrite(): the reading is HIGH or LOW at random and stops the dimming. Remember on or off in a variable instead: bool ledOn = false; then ledOn = !ledOn;",
   "code.A007": "sets {pin} as {mode}, but it's wired as {wired}{who}. As an input it can't switch the part on. Use pinMode({word}, OUTPUT).",
   "code.A007.who": "sets {pin} as {mode}, but it's wired as {wired}{who}. As an input it can't switch {target} on. Use pinMode({word}, OUTPUT).",
   "code.A008": "{pin} has no PWM, so analogWrite() on it is only fully off (below 128) or fully on. The {board}'s PWM pins are {pwm} (marked ~ on the board).",
@@ -35,6 +35,7 @@ const EN: Record<string, string> = {
   "code.A015.other": "starts Serial, which uses {pins} to talk to the computer, but {pins} are wired to a part. Move the part to another pin.",
   "code.A016.one": "{pin} is wired{to} as {mode}, but the program never uses {pin}, so {target} does nothing.",
   "code.A016.other": "{pin} is wired{to} as {mode}, but the program never uses {pin}, so {target} do nothing.",
+  "code.A018": "uses Serial, but the sketch never starts it, so no text reaches the computer. Add Serial.begin(9600); to setup().",
   "code.A017.one": "delay({v}) waits {v} millisecond (thousandths of a second), too short to see. For {v} second write delay({ms}).",
   "code.A017.other": "delay({v}) waits {v} milliseconds (thousandths of a second), too short to see. For {v} seconds write delay({ms}).",
   "code.alsoOn.one": "{text} (Also on line {lines}.)",
@@ -453,6 +454,7 @@ export function checkArduino(src: string, build: Build, board: Board): CodeCheck
     }
   }
 
+  const dimmed = new Set(calls.filter((c) => c.fn === "analogWrite").flatMap((c) => (pinsOf.get(c) ?? []).map((p) => p.name)));
   for (const call of calls) {
     if (call.fn === "analogRead") continue;
     const pins = pinsOf.get(call);
@@ -474,8 +476,10 @@ export function checkArduino(src: string, build: Build, board: Board): CodeCheck
         err("A005", atLine(call.line, "code.A005", { pin: p.name, mode: modeText(wired), who: withWho(p.name), why, word: pinWord(p), input: wired === "in_pullup" ? "INPUT_PULLUP" : "INPUT" }, " "), call.line, undefined, { pin: p.name, part: who });
         continue;
       }
-      // A006: reading a pin wired as an output (an LED).
-      if (call.fn === "digitalRead" && !isInput(wired)) err("A006", atLine(call.line, "code.A006", { pin: p.name, mode: modeText(wired), who: withWho(p.name), word: pinWord(p) }, " "), call.line, undefined, { pin: p.name, part: who });
+      // A006: reading back a dimmed LED. An output's own level can be read (digitalWrite(p, !digitalRead(p)) is
+      // valid: ATmega328P datasheet, PINxn is readable whatever DDxn is), but not on a pin analogWrite() dims:
+      // the level follows the PWM, and the core's digitalRead() turns that PWM off.
+      if (call.fn === "digitalRead" && !isInput(wired) && dimmed.has(p.name)) err("A006", atLine(call.line, "code.A006", { pin: p.name, who: withWho(p.name) }, " "), call.line, undefined, { pin: p.name, part: who });
       if (call.fn === "digitalRead" && wired === "adc") warn("A011", atLine(call.line, "code.A011.knob", { pin: p.name }, " "), call.line);
       // A008: analogWrite on a pin without PWM only switches fully on or off.
       if (call.fn === "analogWrite" && !p.functions?.includes("PWM")) {
@@ -535,6 +539,10 @@ export function checkArduino(src: string, build: Build, board: Board): CodeCheck
     const serialPins = board.pins.filter((p) => p.avoid === "serial" && modes[p.name]).map((p) => p.name);
     if (serialPins.length) err("A015", atLine(serialLine, "code.A015", { pins: list(serialPins), count: serialPins.length }, " "), serialLine);
   }
+
+  // A018: Serial used but never started: the serial port is off until Serial.begin(), so nothing is sent or read.
+  const serialUse = findCalls(clean, ["Serial.print", "Serial.println", "Serial.write", "Serial.read", "Serial.available", "Serial.parseInt", "Serial.readString"])[0]?.line;
+  if (serialUse && !serialLine) err("A018", atLine(serialUse, "code.A018", {}, " "), serialUse);
 
   // A016: a wired part whose pin the program never uses.
   for (const [name, mode] of Object.entries(modes)) {

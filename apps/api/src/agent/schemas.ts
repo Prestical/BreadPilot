@@ -103,7 +103,10 @@ export function normalizePlan(p: Plan, allowedPins: string[] = []): Plan {
     behavior: list(p.behavior, 10, 200),
     questions: list(p.questions, 3, 200),
     parts: p.parts.slice(0, 12).map((part) => {
-      const pin = part.pin?.trim().toUpperCase();
+      const given = part.pin?.trim().toUpperCase();
+      // "9", "PIN 9" or "~9" for the Uno's D9, when the user asked for D9.
+      const digital = /^(?:(?:DIGITAL )?PIN |~)?(\d{1,2})$/.exec(given ?? "");
+      const pin = digital && allowedPins.includes(`D${Number(digital[1])}`) ? `D${Number(digital[1])}` : given;
       return {
         kind: part.kind,
         purpose: cut(part.purpose, 120),

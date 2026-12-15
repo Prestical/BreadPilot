@@ -133,8 +133,8 @@ export interface LayoutTemplate {
    * Wires in order. Signal wires come from the pin ("signal", or "bus.sda"/"bus.scl"). A GND/supply
    * wire's `far` (M22) can be used next to a board beside the breadboard: the wire then starts in that
    * column of the part's strip and goes to the rail on the far side, clear of the signal wires that
-   * come in from the board's side; the layout does that only where the rail next to the board would give
-   * crossing wires. Ignored for the Pico.
+   * come in from the board's side. Only for a part kept from a project made when the layout wired it so
+   * (new parts use the rails next to the board). Ignored for the Pico.
    */
   wires: ({ pin: string; to: TemplateHole; color?: string } | { ground: TemplateHole; far?: Column } | { power: TemplateHole; far?: Column })[];
 }

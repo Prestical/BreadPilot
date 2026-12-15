@@ -330,7 +330,7 @@ BreadPilot/
 │                         claims checked in the simulator)
 ├── parts/                Part packs: one folder per part
 ├── data/                 Verified board and breadboard data, lesson format, eval sets, firmware
-├── docs/                 Datasheets and MicroPython source facts
+├── docs/                 Datasheets and MicroPython source facts, test results
 └── db/migrations/        SQL, applied when the API starts
 ```
 
@@ -450,6 +450,10 @@ npm run eval:models -w @breadpilot/api -- --model <ollama tag> [--json <file>] [
 
 # New parts test: 10 projects with the slide switch, buzzer and DHT11 (3 easy, 4 medium, 3 hard)
 npm run eval:parts -w @breadpilot/api -- [--openai] [--model <ollama tag>] [--json <file>]
+
+# Arduino Uno R3 test: 26 ideas, and 14 kept apart (results: docs/results/arduino-uno-r3.md)
+npm run eval:uno [-- --openai]
+npm run eval:uno:holdout [-- --openai]
 
 # Change test: builds 5 projects, asks for one change each, checks the parts that stay didn't move
 npm run eval:changes -w @breadpilot/api -- [--openai] [--model <ollama tag>] [--only 1,3] [--json <file>]

@@ -376,8 +376,6 @@ a.tool-btn { text-decoration: none; }
 .model-check { width: 16px; flex: none; padding-top: 3px; color: var(--accent-ink); }
 .model-name { display: block; font-weight: 600; font-size: 0.88rem; }
 .model-tag { font-size: 0.75rem; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--muted); margin-left: 6px; }
-.model-item[aria-pressed="true"] .model-tag { background: var(--surface); }
-.model-note { display: block; font-size: 0.8rem; color: var(--muted); line-height: 1.35; margin-top: 2px; }
 
 .step-strip { display: flex; align-items: center; gap: 6px; max-width: min(760px, 100%); background: var(--glass); backdrop-filter: blur(14px) saturate(1.3); border: 1px solid var(--border); border-radius: 999px; padding: 3px 6px; box-shadow: var(--shadow-btn); }
 .step-strip ol { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; overflow-x: auto; }
@@ -615,9 +613,7 @@ dialog.board-dialog { width: min(640px, calc(100vw - 32px)); }
 .brand .logo { width: 28px; height: 28px; border-radius: 7px; flex: none; box-shadow: 0 0 0 1px var(--border-strong); }
 /* AI status in the model menu (moved from the sidebar footer) */
 .model-button { display: inline-flex; align-items: center; gap: 7px; }
-.model-status { padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border); font-size: 0.82rem; }
-.model-status p { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
-.model-status ul { margin: 6px 0 0; padding-left: 26px; color: var(--muted); }
+.model-status { padding: 6px 10px 8px; margin: 0 0 4px; border-bottom: 1px solid var(--border); font-size: 0.82rem; font-weight: 600; }
 .side-foot .settings-btn { flex: 1; }
 .github-link { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; flex: none; color: var(--muted); }
 .github-link:hover { color: var(--text); background: var(--surface-2); }

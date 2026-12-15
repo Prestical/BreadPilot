@@ -23,6 +23,14 @@ export const CHECK_TEXT: Record<string, string> = {
   C016: "fake or unfinished code (placeholder value, TODO, empty function)",
   C017: "input(): waits for typing on a computer",
   C018: "PWM stopped with duty 0 on a part that is on while its pin is low",
+  A001: "Uno: pin that isn't wired",
+  A004: "Uno: writes to a pin without pinMode",
+  A006: "Uno: reads back a pin it dims",
+  A008: "Uno: analogWrite on a pin without PWM",
+  A014: "Uno: missing semicolon",
+  A016: "Uno: a wired part is never used",
+  A018: "Uno: Serial without Serial.begin",
+  COMPILE: "Uno: the compiler refused the sketch",
   C019: "function defined after the endless loop that calls it",
 };
 

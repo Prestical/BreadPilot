@@ -38,7 +38,7 @@ import { currentPlan, type BehaviourSummary, type LlmChoice, type Project, type 
 import { claimWords } from "@breadpilot/sim";
 import { codeMessages, importBlock, intakeMessages, needsNetwork, pinTable, planMessages, sketchPinTable, type ClaimPhrases, type CodeChange } from "./prompts";
 import { repairProblems } from "./repair";
-import { compileIssues, forbiddenInSketch, layoutForBuild, programOf, type ArduinoTools } from "./sketch";
+import { compileIssues, forbiddenInSketch, layoutForBuild, ledsInIdeaOrder, pinsAsAsked, programOf, type ArduinoTools } from "./sketch";
 import { addVersion, currentVersionOf, ensureVersions, restoreVersion, RestoreError, syncCurrent } from "./versions";
 import { analyzeIdea, boardLimitMessage, boardLimits, mergeRequirements, minimumParts, planProblems, unsupportedMessage, type Requirements } from "./requirements";
 import { codeSchemaFor, IntakeSchema, normalizeIntake, normalizePlan, PlanSchema, type Plan } from "./schemas";
@@ -738,7 +738,7 @@ async function build(run: Run, deps: AgentDeps, board: Board, change?: BuildChan
     let problem = planProblems(plan, req, board).join(" ");
     if (!problem) {
       try {
-        const requests = change ? stableRequests(change.stable, planToRequests(plan)) : planToRequests(plan);
+        const requests = change ? stableRequests(change.stable, planToRequests(plan)) : askedLayout(p, plan, req.pins, board);
         layout = layoutForBuild(requests, board, { power: powerOf(p), ...(change ? { reservedRefs: change.stable.build.parts.map((x) => x.ref) } : {}) });
       } catch (err) {
         if (!(err instanceof LayoutError)) throw err;
@@ -770,6 +770,12 @@ async function build(run: Run, deps: AgentDeps, board: Board, change?: BuildChan
   await generateCode(run, deps, layout, board, change?.code);
 }
 
+/** A new project's parts in the idea's LED order and on the pins it names (the Uno only; agent/sketch.ts). */
+function askedLayout(p: Project, plan: Plan, pins: string[], board: Board): BlockRequest[] {
+  const text = [p.idea, ...p.plans.map((x) => x.feedback ?? "")].join("\n");
+  return pinsAsAsked(ledsInIdeaOrder(planToRequests(plan), text, board), text, pins, board);
+}
+
 async function references(deps: AgentDeps, layout: Layout): Promise<Reference[]> {
   if (!deps.search) return [];
   const kinds = [...new Set(layout.blocks.map((b) => b.kind))];
@@ -788,6 +794,12 @@ async function references(deps: AgentDeps, layout: Layout): Promise<Reference[]>
   }
   return refs;
 }
+
+/** Simulator findings that may be the test's or the AI's description's fault, not the program's: one fix, never a handoff. */
+const SOFT = new Set(["S003", "S004", "S006"]);
+
+/** Claims that didn't hold as things to check, not errors: the program itself ran. */
+const softened = (b: BehaviourSummary): BehaviourSummary => ({ ...b, ok: true, findings: b.findings.map((f) => (f.code === "S006" ? { ...f, severity: "warning" as const } : f)) });
 
 async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Board, change?: CodeChange): Promise<void> {
   const p = run.p;
@@ -825,6 +837,9 @@ async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Bo
   // A claim that didn't hold gets one fix (26/11/2026, user: correct code must not be sent back over
   // and over or handed off because the AI described it wrongly). A crash is a real bug: full repairs.
   let claimFixed = false;
+  // M22 U10e: the last try that passed the checks and ran without a crash, sent back only for a soft finding. If
+  // the fixes then break the program, this one is kept instead of handing the project off with the broken one.
+  let ran: Pick<ProjectBuild, "code" | "codeExplanation" | "codeCheck" | "program" | "codeAttempts" | "behaviour"> | undefined;
   for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
     const out = await run.llm("code", (o) => clientFor(deps, p).json(codeSchemaFor(words), codeMessages(plan, pins, refText, fix, network, sketch ? [] : importBlock(layout.blocks, network), change, words, board), { ...o, maxTokens: MAX_TOKENS.code }));
     let check = checkCode(out.code, layout.build, board);
@@ -858,22 +873,27 @@ async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Bo
         pb.behaviour = behaviour;
         entry.behaviour = behaviour;
       }
-      const errors = behaviour?.findings.filter((f) => f.severity === "error") ?? [];
+      // M22 U10e: on the Uno an input the program never reads (S004) and an LED that never lights (S003) also get
+      // one fix; after it they stay warnings, because the test run can't try everything.
+      const errors = behaviour?.findings.filter((f) => f.severity === "error" || (sketch && !claimFixed && attempt < MAX_REPAIRS && SOFT.has(f.code))) ?? [];
       if (!errors.length) {
         p.state = "READY";
         return;
       }
-      if (behaviour && errors.every((f) => f.code === "S006") && (claimFixed || attempt === MAX_REPAIRS)) {
+      if (behaviour && errors.every((f) => SOFT.has(f.code)) && (claimFixed || attempt === MAX_REPAIRS)) {
         // The code runs; only the AI's own description of it didn't match, after a fix. Keep the
         // code and show the claims as things to check, not as errors.
-        const kept: BehaviourSummary = { ...behaviour, ok: true, findings: behaviour.findings.map((f) => (f.code === "S006" ? { ...f, severity: "warning" as const } : f)) };
+        const kept = softened(behaviour);
         pb.behaviour = kept;
         entry.behaviour = kept;
         run.event("simulate", "ok", 0, `kept after a fix, with ${errors.length} claim(s) not confirmed: ${errors.map((f) => f.message).join(" | ")}`);
         p.state = "READY";
         return;
       }
-      if (errors.every((f) => f.code === "S006")) claimFixed = true;
+      if (errors.every((f) => SOFT.has(f.code))) {
+        claimFixed = true;
+        ran = { code: pb.code, codeExplanation: pb.codeExplanation, codeCheck: pb.codeCheck, program: pb.program, codeAttempts: pb.codeAttempts, behaviour: softened(behaviour!) };
+      }
       simulated = errors.some((f) => f.code === "S001") ? "crash" : "claim";
       issues = errors.map((f) => ({ code: f.code, severity: "error" as const, message: f.message, ...(f.line ? { line: f.line } : {}) }));
     } else simulated = null;
@@ -883,6 +903,14 @@ async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Bo
     // The model gets its own wrong lines, the corrected lines and imports, and which mistakes repeat.
     fix = { code: out.code, problems: repairProblems(out.code, issues, previous), claims };
     previous = issues;
+  }
+  if (ran) {
+    delete pb.program;
+    const { program, ...rest } = ran;
+    Object.assign(pb, rest, program ? { program } : {});
+    run.event("simulate", "ok", 0, `kept try ${ran.codeAttempts}, which ran: the later fixes didn't work. To check: ${ran.behaviour!.findings.map((f) => f.message).join(" | ")}`);
+    p.state = "READY";
+    return;
   }
   handoff(
     p,

@@ -149,7 +149,12 @@ Rules:
 - A sketch has exactly two parts that the board calls: void setup() runs once (put every pinMode() there), void loop() runs again and again.
 - This is C++, not Python: every statement ends with ";", blocks use { and }, comments start with //, and every variable is declared with its type before it is used (const int, int, bool, unsigned long).
 - Use only the Arduino core: pinMode, digitalWrite, digitalRead, analogRead, analogWrite, delay, millis, map, constrain, random, Serial. No #include and no libraries.
-- delay() takes milliseconds: delay(1000) is one second.
+- delay() takes milliseconds: delay(1000) is one second. One blink is the time on plus the time off: for N blinks per second, 1000 / N milliseconds are shared between on and off. Use the times the project gives, for every part it names.
+- loop() must repeat the whole behavior forever, not only the first time.
+- "Each press" means once per press: remember the last reading in a variable and act only when it changes from HIGH to LOW. A real button's contacts bounce (HIGH and LOW several times within a few milliseconds), so wait delay(30) after every change, press or release, before reading it again. "While held" means reading the button in every loop().
+- To switch an LED that is also dimmed, keep on/off in a bool variable; don't digitalRead() the LED's pin.
+- Make each input change exactly what the project says it changes, and nothing else.
+- Before the first Serial.print(), setup() needs Serial.begin(9600);.
 - Capital letters matter: pinMode, digitalWrite, HIGH, LOW, OUTPUT, INPUT_PULLUP.
 - Put a short comment above each part of the code explaining what it does, in simple words.
 - Indent with 2 spaces. Keep it under 60 lines. No classes.

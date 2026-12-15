@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { UNO_R3 } from "../src/board";
 import { formatWire, parseConnections } from "../src/dsl";
-import { layoutProject, LayoutError, planCrossings, powerModes, stableRequests, type BlockRequest } from "../src/layout";
+import { layoutProject, LayoutError, powerModes, stableRequests, type BlockRequest } from "../src/layout";
 import { buildNets } from "../src/netlist";
 import { PACKS, packBoards } from "../src/packs";
 import { resolveBuild } from "../src/resolve";
@@ -114,22 +114,24 @@ describe("Uno layouts made by the layout engine", () => {
     }
   });
 
-  it("sends them to the far rails only where that gives fewer crossing wires", () => {
-    const crossings = (r: BlockRequest[]) => planCrossings(UNO_R3, layoutProject(r, UNO_R3).build.wires).crossings;
-    const big: BlockRequest[] = [...leds(4), { kind: "button" }, { kind: "pot" }];
-    expect(lines(big).some((l) => /RL-/.test(l))).toBe(true);
-    expect(crossings(big)).toBe(0);
+  it("does so for big projects too, even where a few wires cross (owner, 15/12/2026)", () => {
+    for (const r of [[...leds(4), { kind: "button" }, { kind: "pot" }], [...leds(6), { kind: "button" }, { kind: "button" }, { kind: "pot" }, { kind: "pot" }]] as BlockRequest[][]) {
+      expect(lines(r).filter((l) => /RL[+-]/.test(l))).toEqual([]);
+    }
   });
 
-  it("leaves the wires of the parts that stay alone when a part is added, on either rail", () => {
-    for (const first of [[{ kind: "led" }, { kind: "button" }], [...leds(4), { kind: "button" }, { kind: "pot" }]] as BlockRequest[][]) {
-      const old = layoutProject(first, UNO_R3);
-      for (const kind of ["led", "button", "pot"]) {
-        const now = layoutProject(stableRequests(old, [...first, { kind }]), UNO_R3, { reservedRefs: old.build.parts.map((p) => p.ref) });
-        const after = now.build.wires.map(formatWire);
-        const own = old.build.wires.map(formatWire).filter((l) => /\((LED|R|BTN|POT)\d/.test(l));
-        for (const l of own) expect(after, `${first.length} parts + ${kind}`).toContain(l);
-      }
+  it("leaves the wires of the parts that stay alone when a part is added, also in a project wired to the far rail before", () => {
+    const now = layoutProject([{ kind: "led" }, { kind: "button" }], UNO_R3);
+    // The same project as the layout wired it until 15/12/2026.
+    const before = structuredClone(now);
+    before.build.wires = parseConnections(["#29(GND) -> #RR-(GND)", "#RR-(GND) -> #RL-(GND)", "#17(D2) -> #4j(R1.a)", "#8f(LED1.cathode) -> #RL-(GND)", "#18(D3) -> #10j(BTN1.1b)", "#12g(BTN1.2b) -> #RL-(GND)"].join("\n"), UNO_R3).wires;
+    for (const old of [now, before]) for (const kind of ["led", "button", "pot"]) {
+      const next = layoutProject(stableRequests(old, [{ kind: "led" }, { kind: "button" }, { kind }]), UNO_R3, { reservedRefs: old.build.parts.map((p) => p.ref) });
+      const after = next.build.wires.map(formatWire);
+      for (const l of old.build.wires.map(formatWire).filter((x) => /\((LED|R|BTN)\d/.test(x))) expect(after, kind).toContain(l);
+      expect(after.some((l) => l.startsWith("#RR-(GND) -> #RL-"))).toBe(old === before); // the far rail stays fed
+      const added = after.filter((l) => /\((LED2|BTN2|POT1)\..*RL[+-]/.test(l));
+      expect(added).toEqual([]);
     }
   });
 

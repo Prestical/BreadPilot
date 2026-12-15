@@ -111,6 +111,44 @@ describe("Build mode writes an Arduino sketch for the Uno", () => {
     }
   });
 
+  it("sends an unread button or a dark LED back once, then keeps the program with the warning (U10e)", async () => {
+    for (const code of ["S003", "S004"]) {
+      const { llm, codeCalls } = fakeLlm(LED_BUTTON, [good]);
+      const finding = { code, severity: "warning" as const, message: `${code} found something` };
+      const p = await createProject(deps(llm, tools({ behaviour: async () => ({ ...FINE, findings: [finding] }) })), IDEA, UNO_R3.id);
+      expect(p.state).toBe("READY");
+      expect(codeCalls).toHaveLength(2);
+      expect(codeCalls[1]!.at(-1)!.content).toContain(finding.message);
+      expect(p.build!.behaviour!.findings).toEqual([finding]);
+    }
+  });
+
+  it("keeps the sketch that ran when the fixes for a false claim break it (U10e)", async () => {
+    const broken = { ...good, code: HOLD.replace("LED_PIN, LOW", "LED- PIN, LOW") };
+    const { llm, codeCalls } = fakeLlm(LED_BUTTON, [good, broken]);
+    const error: CompileResult = { ok: false, ms: 1, problems: [{ severity: "error", key: "notDeclared", vars: { name: "LED" }, line: 13, message: "'LED' was not declared in this scope" }] };
+    const claim = { code: "S006", severity: "error" as const, message: "a claim that didn't hold" };
+    const p = await createProject(deps(llm, tools({ compile: async (c) => (c.includes("LED- PIN") ? error : OK), behaviour: async () => ({ ...FINE, findings: [claim] }) })), IDEA, UNO_R3.id);
+    expect(codeCalls).toHaveLength(4);
+    expect([p.state, p.handoffReason, p.build!.code, p.build!.codeAttempts, p.build!.codeCheck!.ok]).toEqual(["READY", undefined, HOLD, 1, true]);
+    expect(p.build!.program).toEqual({ hex: OK.hex, sourceSha256: createHash("sha256").update(HOLD).digest("hex") });
+    expect(p.build!.behaviour).toMatchObject({ ok: true, findings: [{ code: "S006", severity: "warning" }] });
+    expect(p.build!.codeHistory).toHaveLength(4);
+  });
+
+  it("still hands off when the only program that compiled crashed", async () => {
+    const { llm } = fakeLlm(LED_BUTTON, [good]);
+    const crash = { code: "S001", severity: "error" as const, message: "stops" };
+    const p = await createProject(deps(llm, tools({ behaviour: async () => ({ ...FINE, findings: [crash] }) })), IDEA, UNO_R3.id);
+    expect(p.state).toBe("HANDOFF");
+  });
+
+  it("puts the LED on the pin the idea names when the plan forgot it (U10e)", async () => {
+    const { llm } = fakeLlm([{ kind: "led", purpose: "light", color: "red" }], [{ ...good, code: "void setup() {\n  pinMode(9, OUTPUT);\n}\nvoid loop() {\n  digitalWrite(9, HIGH);\n  delay(500);\n  digitalWrite(9, LOW);\n  delay(500);\n}\n" }]);
+    const p = await createProject(deps(llm, tools()), "Blink an LED on pin 9", UNO_R3.id);
+    expect([p.state, p.build!.blocks.map((b) => b.gpio)]).toEqual(["READY", ["D9"]]);
+  });
+
   it("never compiles a sketch with #include, assembly or joined lines, however it's written", async () => {
     const bad = ["#include <Servo.h>", '#include "/etc/passwd"', "  #  include <x>", "/* a */ #include <x>", "*/ #include <x>", "%:include <x>", "#/**/include <x>", "#\\", "#import <x>", "#pragma GCC x", 'asm(".incbin \\"x\\"");', "__asm__ volatile(\"nop\");", "#define J(a,b) a##b", "int a = 1; \\"];
     for (const l of bad) expect(forbiddenInSketch(`int x;\n${l}\n`).map((i) => i.line), l).toEqual([2]);

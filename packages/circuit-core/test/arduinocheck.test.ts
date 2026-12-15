@@ -91,8 +91,17 @@ describe("each rule on its mistake", () => {
     expect(r.issues[0]!.message).toMatch(/D3 is wired as an input with pull-up \(BTN1\).*shorted to GND.*pinMode\(3, INPUT_PULLUP\)/);
   });
 
-  it("A006: reading an LED's pin", () => {
-    expect(codes(sketch("  pinMode(2, OUTPUT);", "  digitalWrite(2, digitalRead(2));\n  delay(100);"), built(leds(1)))).toEqual(["A006"]);
+  it("A006: reading back an LED that analogWrite dims; a plain output's own level may be read", () => {
+    expect(codes(sketch("  pinMode(2, OUTPUT);", "  digitalWrite(2, !digitalRead(2));\n  delay(100);"), built(leds(1)))).toEqual([]);
+    const r = checkArduino(sketch("  pinMode(3, OUTPUT);\n  pinMode(2, OUTPUT);", "  digitalWrite(3, !digitalRead(3));\n  analogWrite(3, 90);\n  digitalWrite(2, LOW);\n  delay(100);"), built(leds(2)), UNO_R3);
+    expect(r.issues.map((i) => [i.code, i.severity])).toEqual([["A006", "error"]]);
+    expect(r.issues[0]!.message).toMatch(/D3.*dims that pin.*bool ledOn/);
+  });
+
+  it("A018: Serial used without Serial.begin", () => {
+    const r = checkArduino(sketch("", '  Serial.println("hi");\n  delay(100);'), EMPTY, UNO_R3);
+    expect(r.issues.map((i) => [i.code, i.severity])).toEqual([["A018", "error"]]);
+    expect(codes(sketch("  Serial.begin(9600);", '  Serial.println("hi");\n  delay(100);'), EMPTY)).toEqual([]);
   });
 
   it("A007: an LED's pin set as an input", () => {
@@ -105,7 +114,7 @@ describe("each rule on its mistake", () => {
   });
 
   it("A009: a button set as INPUT without its pull-up", () => {
-    expect(codes(sketch("  pinMode(2, OUTPUT);\n  pinMode(3, INPUT);", "  digitalWrite(2, digitalRead(3));\n  Serial.println(analogRead(A0));"), MIXED)).toEqual(["A009"]);
+    expect(codes(sketch("  Serial.begin(9600);\n  pinMode(2, OUTPUT);\n  pinMode(3, INPUT);", "  digitalWrite(2, digitalRead(3));\n  Serial.println(analogRead(A0));"), MIXED)).toEqual(["A009"]);
   });
 
   it("A010: a pin the checker can't work out", () => {

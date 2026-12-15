@@ -643,35 +643,15 @@ function byValue(prop: TemplateProp, t: LayoutTemplate, req: BlockRequest, board
   return undefined;
 }
 
-/** Which of the parts' ground and supply jumpers go to the rails on the far side of the breadboard. */
+/** Which of a part's ground and supply jumpers are in the rails on the far side of the breadboard. */
 type FarRails = Record<"-" | "+", boolean>;
-/** In order of preference: the rails next to the board, then one pair across, then both. */
-const FAR_RAILS: FarRails[] = [
-  { "-": false, "+": false },
-  { "-": false, "+": true },
-  { "-": true, "+": false },
-  { "-": true, "+": true },
-];
 
 /**
  * Parts, pins and wires for the requests. Beside the breadboard (the Uno) the parts take GND and the supply
- * from the rails next to the board: short wires, no bridge (owner, 15/12/2026: wires to the other side
- * "make no sense"). Only when those wires would cross others do they go to the far rails, as far as that
- * gives fewer crossings (D4); a part kept from an earlier version keeps its rails.
+ * from the rails next to the board, always: short wires and no bridge, even where a few wires then cross
+ * (owner, 15/12/2026). A part kept from an earlier version keeps the rails its jumpers are in.
  */
 export function layoutProject(requests: BlockRequest[], board: Board = PICO_2_W, opts: LayoutOptions = {}): Layout {
-  if (board.placement.kind !== "beside" || requests.length === 0) return layoutWith(requests, board, opts, { "-": true, "+": true });
-  let best: { layout: Layout; crossings: number } | null = null;
-  for (const far of FAR_RAILS) {
-    const layout = layoutWith(requests, board, opts, far);
-    const { crossings } = planCrossings(board, layout.build.wires);
-    if (!best || crossings < best.crossings) best = { layout, crossings };
-    if (best.crossings === 0) break;
-  }
-  return best!.layout;
-}
-
-function layoutWith(requests: BlockRequest[], board: Board, opts: LayoutOptions, farRails: FarRails): Layout {
   // No parts (e.g. a program that only blinks the board's own LED): just the board, no wires.
   if (requests.length === 0) return { build: { boardId: board.id, parts: [], wires: [], gpioModes: {} }, blocks: [] };
   const { parts: plans, leftOpen } = plan(requests, board);
@@ -750,10 +730,10 @@ function layoutWith(requests: BlockRequest[], board: Board, opts: LayoutOptions,
       if (tp.props) part.props = Object.fromEntries(Object.entries(tp.props).map(([k, v]) => [k, (v.request !== undefined ? req.props?.[v.request] : undefined) ?? byValue(v, t, req, board) ?? v.default]));
       parts.push(part);
     }
-    // A wire with a `far` column, on the half next to a board beside the breadboard, can start there and end on the far rail (layoutProject decides).
+    // A wire with a `far` column, on the half next to a board beside the breadboard, starts there and ends on the far rail when a kept part's jumper is there.
     const end_ = ([dr, c, label]: TemplateHole, sign: "-" | "+" | null, farCol?: Column) => {
       const [ref, leg] = label.split(".");
-      const wanted = sign !== null && (req.place?.far ?? farRails)[sign];
+      const wanted = sign !== null && !!req.place?.far?.[sign];
       const far = !direct && wanted && farCol !== undefined && board.placement.kind === "beside" && side === homeSide(board);
       return { endpoint: at(r + dr, col(far ? farCol : c), `${refOf.get(ref!)}.${leg}`), row: r + dr, far };
     };
