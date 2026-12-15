@@ -66,11 +66,11 @@ own computer with a local AI model; the lessons and the Playground need no AI at
 
 ## Demo
 
-A tour of BreadPilot v0.5.0: Build, Learn and the Playground.
+A tour of BreadPilot v0.6.0, now with the Arduino Uno R3.
 
-https://github.com/user-attachments/assets/371369fc-5553-4180-867f-17fcc104cb1e
+https://github.com/user-attachments/assets/919bad64-f333-4c27-89ca-9026c7e96684
 
-<sub>Music: "Origami" by Scott Buckley, released under CC BY 4.0, www.scottbuckley.com.au</sub>
+<sub>Music: "Technology" by SergePavkinMusic, from Pixabay</sub>
 
 ---
 
@@ -659,7 +659,7 @@ BreadPilot includes or uses other people's work, which keeps its own license:
 | React, three.js, react-three-fiber, drei, zustand and the page's other packages | MIT |
 | Fastify, PGlite with pgvector, pdf.js, zod and the engine's other packages | MIT, ISC, BSD-3-Clause, Apache-2.0, BlueOak-1.0.0 |
 | Raspberry Pi Pico 2 W datasheet | CC BY-ND 4.0 |
-| Demo music: ["Origami"](https://www.scottbuckley.com.au/library/origami/) by Scott Buckley | CC BY 4.0 |
+| Demo music: "Technology" by SergePavkinMusic | [Pixabay Content License](https://pixabay.com/service/license/) |
 
 Owners, file locations and source links are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The
 app shows the license texts under **Settings → Credits**, and the desktop app also under
