@@ -50,7 +50,7 @@ export function PlaygroundCode() {
   const warnings = result.issues.filter((i) => i.severity === "warning");
 
   return (
-    <section className="pg-code" aria-label="Playground code">
+    <section className={`pg-code${uno ? " beside" : ""}`} aria-label="Playground code">
       <div className="pg-head">
         <h2 className="pg-title">{uno ? "sketch.ino" : "main.py"}</h2>
         <button

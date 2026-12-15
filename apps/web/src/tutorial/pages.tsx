@@ -2,12 +2,14 @@
 // only copy with live tools (Try it, the code editor, Build for Pico): the whiteboard copy is painted
 // onto the 3D board, so it shows text and buttons only.
 import { useMemo, useState } from "react";
-import { checkMicroPython, driversFor, getComponent, PICO_2_W, type Build } from "@breadpilot/circuit-core";
+import { checkCode, driversFor, getBoard, getComponent, PICO_2_W, type Build } from "@breadpilot/circuit-core";
 import type { CodePage, ImageRef, Page, PredictPage, ReadPage, RealPage, MeetPage, RunPage, BuildPage, ExplainPage, YourTurnPage } from "@breadpilot/lessons";
 import { useTurnBench } from "../playground/playgroundStore";
 import { canShowAnswer } from "./turn";
 import { useApp } from "../store";
 import { RunButton } from "../run/RunBar";
+import { isArduinoBoard, type Precompiled } from "../run/uno";
+import { UnoActions, type UnoProblem } from "../run/UnoActions";
 import { ImageSlot } from "../ui/ImageSlot";
 import { Icon } from "../ui/Icon";
 import { partsNeeded } from "../projects/parts";
@@ -244,10 +246,36 @@ function useDrivers(build: Build | undefined) {
 }
 
 /** Runs the program on the 3D learning table (20.6a): the board shows it, the run bar controls it. */
-function TryItHere({ code, build, title }: { code: string; build: Build; title: string }) {
+function TryItHere({ code, build, title, program }: { code: string; build: Build; title: string; program?: Precompiled | undefined }) {
   const { files } = useDrivers(build);
+  if (isArduinoBoard(build.boardId)) return <UnoTry code={code} build={build} title={title} program={program} only="run" />;
   return <RunButton title={title} code={code} build={build} files={files} area="learn" blocked={null} />;
 }
+
+/** The same for an Arduino Uno R3 lesson: its own programs come compiled; a changed one is compiled by the app. */
+function UnoTry({ code, build, title, program, only }: { code: string; build: Build; title: string; program?: Precompiled | undefined; only: "run" | "send" }) {
+  const [problems, setProblems] = useState<UnoProblem[]>([]);
+  return (
+    <>
+      <UnoActions title={title} area="learn" code={code} build={build} precompiled={program} blocked={null} only={only} onStart={() => {}} onProblems={setProblems} />
+      {problems.length > 0 && (
+        <div className="feedback bad" role="status">
+          <ul>
+            {problems.map((p, i) => (
+              <li key={i}>
+                {p.line ? `Line ${p.line}: ` : ""}
+                {p.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The compiled program of a lesson's code entry (Uno courses). */
+const programOf = (c: Ctx, code: string) => c.course.programs[`${c.lm.lesson.id}--${code}`];
 
 function AtTheTable() {
   return (
@@ -269,7 +297,7 @@ function RunView({ p, c }: { p: RunPage; c: Ctx }) {
           <Points points={p.try} />
         </>
       )}
-      {!c.compact ? <AtTheTable /> : entry && build ? <TryItHere code={entry.source} build={build} title={c.lm.lesson.title} /> : null}
+      {!c.compact ? <AtTheTable /> : entry && build ? <TryItHere code={entry.source} build={build} title={c.lm.lesson.title} program={programOf(c, p.code)} /> : null}
     </>
   );
 }
@@ -279,9 +307,9 @@ function RunView({ p, c }: { p: RunPage; c: Ctx }) {
  * parts it controls; lines with a lesson note are tinted; `marked` lines belong to the part the
  * learner clicked in 3D.
  */
-function Listing({ source, notes, focus, marked, onFocus }: { source: string; notes?: Map<number, string>; focus?: number; marked?: number[]; onFocus?: (line: number) => void }) {
+function Listing({ name, source, notes, focus, marked, onFocus }: { name: string; source: string; notes?: Map<number, string>; focus?: number; marked?: number[]; onFocus?: (line: number) => void }) {
   return (
-    <ol className="code-listing" aria-label="main.py">
+    <ol className="code-listing" aria-label={name}>
       {source.replace(/\n$/, "").split("\n").map((line, i) => {
         const n = i + 1;
         const note = notes?.get(n);
@@ -311,9 +339,10 @@ function CodeView({ p, c }: { p: CodePage; c: Ctx }) {
   const focus = explainNow?.kind === "line" ? explainNow.line : undefined;
   const marked = useMemo(() => (explainNow?.kind === "part" && entry && build ? linesOfPart(entry.source, build, explainNow.ref) : undefined), [explainNow, entry, build]);
   const [draft, setDraft] = useState(entry?.source ?? "");
-  const [checked, setChecked] = useState<ReturnType<typeof checkMicroPython> | null>(null);
+  const [checked, setChecked] = useState<ReturnType<typeof checkCode> | null>(null);
   if (!entry || !build) return <p>This program can't be shown.</p>;
   const editing = p.stage === "modify" || p.stage === "make";
+  const file = isArduinoBoard(build.boardId) ? "sketch.ino" : "main.py";
   return (
     <>
       <p className="eyebrow">The code · {STAGE_TITLE[p.stage]}</p>
@@ -327,9 +356,9 @@ function CodeView({ p, c }: { p: CodePage; c: Ctx }) {
         <AtTheTable />
       ) : editing ? (
         <>
-          <textarea className="code-edit lesson-edit" value={draft} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label="Edit main.py" rows={Math.min(14, draft.split("\n").length + 1)} onChange={(e) => (setDraft(e.target.value), setChecked(null))} />
+          <textarea className="code-edit lesson-edit" value={draft} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label={`Edit ${file}`} rows={Math.min(14, draft.split("\n").length + 1)} onChange={(e) => (setDraft(e.target.value), setChecked(null))} />
           <div className="row">
-            <button type="button" onClick={() => setChecked(checkMicroPython(draft, build, PICO_2_W))}>
+            <button type="button" onClick={() => setChecked(checkCode(draft, build, getBoard(build.boardId) ?? PICO_2_W))}>
               Check my code
             </button>
             <button type="button" onClick={() => (setDraft(entry.source), setChecked(null))}>
@@ -365,13 +394,13 @@ function CodeView({ p, c }: { p: CodePage; c: Ctx }) {
               </ul>
             </>
           )}
-          <TryItHere code={draft} build={build} title={c.lm.lesson.title} />
+          <TryItHere code={draft} build={build} title={c.lm.lesson.title} program={programOf(c, p.code)} />
         </>
       ) : (
         <>
           <p className="small muted">Click a line to see what it does and what it controls.</p>
-          <Listing source={entry.source} notes={notes} focus={focus} {...(marked ? { marked } : {})} onFocus={(line) => tutExplain({ kind: "line", line })} />
-          {p.stage === "run" && <TryItHere code={entry.source} build={build} title={c.lm.lesson.title} />}
+          <Listing name={file} source={entry.source} notes={notes} focus={focus} {...(marked ? { marked } : {})} onFocus={(line) => tutExplain({ kind: "line", line })} />
+          {p.stage === "run" && <TryItHere code={entry.source} build={build} title={c.lm.lesson.title} program={programOf(c, p.code)} />}
         </>
       )}
     </>
@@ -397,7 +426,8 @@ function RealView({ p, c }: { p: RealPage; c: Ctx }) {
       </ul>
       <p className="small muted">On the real board:</p>
       <Points points={p.expect} />
-      {c.compact && code && <PicoBuild title={`${c.lm.lesson.title}`} code={code.source} drivers={drivers} blocked={null} />}
+      {c.compact && code && isArduinoBoard(build.boardId) && <UnoTry code={code.source} build={build} title={c.lm.lesson.title} program={programOf(c, p.code!)} only="send" />}
+      {c.compact && code && !isArduinoBoard(build.boardId) && <PicoBuild title={`${c.lm.lesson.title}`} code={code.source} drivers={drivers} blocked={null} />}
     </>
   );
 }

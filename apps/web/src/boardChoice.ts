@@ -1,8 +1,8 @@
 // M22 U9c (decision D10; owner 14/12/2026: "make a pop up for which microcontroller to choice"): the board
 // the learner works with, picked in a pop-up with a 3D picture of each (ui/BoardDialog.tsx): the Raspberry Pi
 // Pico 2 W (pre-selected) or the Arduino Uno R3. The pop-up comes first on entering Build (owner,
-// 15/12/2026) and the first time the Playground opens, and opens from the board buttons (inside the Build
-// button, on the Playground card). The
+// 15/12/2026) and the first time the Playground opens, and opens from the microcontroller button left of the
+// modes (ui/ModeSwitch.tsx), in every mode. The
 // Playground builds on it (each board keeps its own circuit and code); Learn shows the courses for it.
 // Build makes new projects for it (U10d); a project keeps the board it was made for. Kept on this computer.
 import { create } from "zustand";

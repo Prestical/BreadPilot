@@ -58,7 +58,7 @@ export function tutorialScene(t: TutorialState): { model: SceneModel; resolved: 
 
   const name = page ? circuitOf(lm, page) : undefined;
   const build: Build | undefined = name ? lm.builds[name] : undefined;
-  const { resolved } = resolveBuild(build ?? chapterBuild({ id: "empty", title: "", summary: "", steps: [] }));
+  const { resolved } = resolveBuild(build ?? chapterBuild({ id: "empty", title: "", summary: "", steps: [] }, [], COURSES[t.course]!.course.board));
   if (!resolved) return { model: { pico: "done", parts: [], wires: [], highlights: show, focus: null }, resolved };
   const steps = build ? stepsOf(build) : [];
   // A build page walks through its steps; other pages show the finished circuit (every step done).

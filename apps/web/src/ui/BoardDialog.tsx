@@ -10,7 +10,7 @@ const BoardPreview = lazy(() => import("../scene/BoardPreview"));
 
 /** One line on each board, from its board file's facts (voltages, language). */
 const ABOUT: Record<string, string> = {
-  "pico-2-w": "A 3.3 V board with Wi-Fi that sits in the breadboard. The lessons use it.",
+  "pico-2-w": "A 3.3 V board with Wi-Fi that sits in the breadboard.",
   "arduino-uno-r3": "A 5 V board that lies beside the breadboard. BreadPilot compiles your sketch for it.",
 };
 
@@ -43,8 +43,8 @@ export function BoardDialog() {
         <p className="muted small">{openWork
           ? "What's open on the table stays with its board. Picking the other board starts a new project; your projects stay in the list."
           : building
-            ? "Pick the board your project is for. You can change it any time in the Build button."
-            : "Pick the board you build and code with. Each board keeps its own circuit and code in the Playground."}</p>
+            ? "Pick the board your project is for. You can change it any time with the microcontroller button at the top."
+            : "Learn, the Playground and Build all use the board you pick. Each board keeps its own circuit and code in the Playground."}</p>
         {/* The 3D pictures are only made while the pop-up is open. */}
         {open && (
           <ul className="board-grid">

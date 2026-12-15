@@ -39,11 +39,13 @@ interface Props {
   precompiled?: Precompiled | undefined;
   /** Why nothing can run yet (an unsafe circuit, a code problem); null when it can. */
   blocked: string | null;
+  /** Lessons show one thing at a time: only Run, or only Send and Download. Both when left out. */
+  only?: "run" | "send";
   onStart(): void;
   onProblems(p: UnoProblem[]): void;
 }
 
-export function UnoActions({ title, area, code, build, precompiled, blocked, onStart, onProblems }: Props) {
+export function UnoActions({ title, area, code, build, precompiled, blocked, only, onStart, onProblems }: Props) {
   const run = useRun((s) => s.run);
   const start = useRun((s) => s.start);
   const stop = useRun((s) => s.stop);
@@ -74,7 +76,7 @@ export function UnoActions({ title, area, code, build, precompiled, blocked, onS
   const serial = canReachBoard();
   return (
     <div className="uno-actions">
-      <div className="run-line">
+      {only !== "send" && <div className="run-line">
         {mine && run.running ? (
           <button type="button" className="btn small-btn" onClick={stop}>
             <Icon name="stop" size={14} /> Stop
@@ -95,9 +97,9 @@ export function UnoActions({ title, area, code, build, precompiled, blocked, onS
           </button>
         )}
         <span className="small muted">{busy ?? blocked ?? (mine && run.running ? "Running: watch the board, use its buttons and knobs." : "Compiles the sketch, then runs it on a simulated Uno on the 3D board.")}</span>
-      </div>
+      </div>}
 
-      <div className="run-line">
+      {only !== "run" && <div className="run-line">
         <button
           type="button"
           className="btn small-btn"
@@ -125,14 +127,14 @@ export function UnoActions({ title, area, code, build, precompiled, blocked, onS
         >
           <Icon name="download" size={14} /> Download
         </button>
-      </div>
+      </div>}
       {send && (
         <p className={`small${send.kind === "refused" ? " bad" : ""}`} role="status" aria-live="polite">
           {send.text}
           {send.kind === "busy" && send.percent !== undefined ? ` ${send.percent}%` : ""}
         </p>
       )}
-      {!serial && <p className="small muted">Send to Uno works in the BreadPilot desktop app (it needs the USB port). Download saves the sketch for the Arduino IDE.</p>}
+      {!serial && only !== "run" && <p className="small muted">Send to Uno works in the BreadPilot desktop app (it needs the USB port). Download saves the sketch for the Arduino IDE.</p>}
     </div>
   );
 }

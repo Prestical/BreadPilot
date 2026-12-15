@@ -108,6 +108,9 @@ describe("check-licences", () => {
   });
 
   it("takes a precompiled .hex only when its folder's hex-manifest.json lists it", async () => {
+    // The pictures the page bundles: the parts tray and the lessons (WebP).
+    await put("web/assets/resistor-Ab12.webp");
+    expect(checkLicences(stage).problems).toEqual([]);
     await put("web/lessons/blink.hex", ":00000001FF\n");
     expect(checkLicences(stage).problems).toEqual(["web/lessons/blink.hex: no licence known for this file"]);
     await put("web/lessons/hex-manifest.json", JSON.stringify({ programs: [{ hex: "blink.hex", sourceSha256: "0".repeat(64) }] }));

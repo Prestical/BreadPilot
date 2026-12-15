@@ -104,7 +104,7 @@ export function licenceOf(stage, rel, cache = new Map()) {
   if (/^web\/assets\/micropython-[\w-]+\.wasm$/.test(rel)) return "MIT (MicroPython WebAssembly build)";
   if (/^web\/assets\/littlefs-[\w-]+\.wasm$/.test(rel)) return "ISC (littlefs WebAssembly build)";
   if (/^web\/assets\/RPI_PICO2_W-[\w.-]+\.uf2$/.test(rel)) return "MIT (MicroPython firmware)";
-  if (/^web\/.+\.(html|css|js|png|svg|ico|webmanifest)$/.test(rel)) return `${APACHE}; npm packages bundled in under their own licences (THIRD_PARTY_NOTICES.md)`;
+  if (/^web\/.+\.(html|css|js|png|webp|svg|ico|webmanifest)$/.test(rel)) return `${APACHE}; npm packages bundled in under their own licences (THIRD_PARTY_NOTICES.md)`;
   if (/^migrations\/[\w-]+\.sql$/.test(rel) || /^rag\/data\/boards\/[\w-]+\.pinout\.generated\.md$/.test(rel)) return APACHE;
   if (/^rag\/docs\/hardware\/pico-2-w\/[\w.-]+\.pdf$/.test(rel)) return "Raspberry Pi Ltd's own terms (THIRD_PARTY_NOTICES.md)";
   if (rel === "template.tar.gz") return `${APACHE} (the ready-made database: text indexed from the files above)`;

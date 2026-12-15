@@ -4,12 +4,21 @@
 // the run bar (RunBar.tsx) has Stop / Restart, errors, printed lines and the sensors that have no
 // 3D handle. Only one program runs at a time: starting another stops the first.
 import { create } from "zustand";
-import type { Build } from "@breadpilot/circuit-core";
+import { getBoard, type Build } from "@breadpilot/circuit-core";
 import { applyEvents, electricalModel, emptyPreview, inputSlots, ledFullMa, type PreviewState, type SimError } from "@breadpilot/sim/model";
 import { liveFrom, type LiveView } from "../scene/live";
 import type { AreaId } from "../scene/room/layout";
 import { controlsFor, controlWrites, type TryControl } from "../steps/tryControls";
 import { BuzzerOut, buzzersOf, tonesOf, type Buzzer } from "./sound";
+
+/** An LED on the Arduino Uno R3 looks fully bright from this current (mA): a white LED at 5 V through 330 Ω. */
+const UNO_FULL_MA = 6;
+/**
+ * The current at which each LED is drawn fully bright: what its own circuit gives when its pin is on. On the Uno
+ * never less than UNO_FULL_MA, so an LED with a big resistor looks dim (the Ohm's law lesson compares 330 Ω and 1 kΩ).
+ */
+export const fullCurrents = (own: Record<string, number>, boardId: string): Record<string, number> =>
+  getBoard(boardId)?.codeLanguage === "arduino-cpp" ? Object.fromEntries(Object.entries(own).map(([ref, ma]) => [ref, Math.max(ma, UNO_FULL_MA)])) : own;
 
 export type RunEnd = { ended: string; error?: SimError };
 
@@ -103,7 +112,7 @@ export const useRun = create<RunStore>((set, get) => {
       const model = electricalModel(req.build);
       const controls = controlsFor(inputSlots(model), req.build, model);
       const id = nextId++;
-      const run: Run = { ...req, id, running: true, end: null, state: emptyPreview(), controls, values: controls.map((c) => c.value), ledFull: ledFullMa(model), buzzers: buzzersOf(model.actuators), live: null };
+      const run: Run = { ...req, id, running: true, end: null, state: emptyPreview(), controls, values: controls.map((c) => c.value), ledFull: fullCurrents(ledFullMa(model), req.build.boardId), buzzers: buzzersOf(model.actuators), live: null };
       set({ run });
       try {
         // MicroPython and the worker load on the first run only.

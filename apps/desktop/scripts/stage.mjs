@@ -139,6 +139,9 @@ async function main() {
   await stat(join(REPO, "data/lessons/course-1/course.json")).catch(() => {
     throw new Error("data/lessons/course-1 is missing: the app would ship the example course instead of Course 1. Put the course files back and rebuild the web app.");
   });
+  await stat(join(REPO, "data/lessons/uno-course-1/course.json")).catch(() => {
+    throw new Error("data/lessons/uno-course-1 is missing: the app would ship without its Arduino Uno R3 lessons. Put the course files back and rebuild the web app.");
+  });
   for (const built of ["apps/api/dist/desktop.js", "apps/web/dist/index.html"]) {
     await stat(join(REPO, built)).catch(() => {
       throw new Error(`${built} is missing: run npm run build -w @breadpilot/api and -w @breadpilot/web first.`);

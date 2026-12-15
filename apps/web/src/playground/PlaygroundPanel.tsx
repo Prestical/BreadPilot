@@ -9,7 +9,6 @@ import { parseTargetKey, type Target } from "../scene/targets";
 import { useApp } from "../store";
 import { useRun } from "../run/runStore";
 import { Icon } from "../ui/Icon";
-import { BOARD_CHOICES, useBoardChoice } from "../boardChoice";
 import { boardOf, check, defOf, pinRoles, RESISTOR_OHMS, trayOf } from "./playground";
 import { usePlayground, type Bench } from "./playgroundStore";
 
@@ -25,6 +24,21 @@ const SHORT: Record<string, string> = {
   "oled-sh1106-i2c": "Display",
   dht11: "DHT11",
 };
+
+/** Each part's picture, by its id ("wire" for the jumper wire): taken from the 3D models by tools/part-pictures. */
+export const PART_PICTURES: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob("../assets/parts/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>).map(([path, url]) => [path.slice(path.lastIndexOf("/") + 1, -".webp".length), url]),
+);
+
+/** A card in the tray: the part's picture with its name under it. */
+function TrayCard({ id, name, title, picked, onClick }: { id: string; name: string; title?: string | undefined; picked: boolean; onClick(): void }) {
+  return (
+    <button type="button" className="pg-card" aria-pressed={picked} title={title ?? name} onClick={onClick}>
+      <span className="pg-pic">{PART_PICTURES[id] && <img src={PART_PICTURES[id]} alt="" draggable={false} />}</span>
+      <span className="pg-name">{name}</span>
+    </button>
+  );
+}
 
 const ROLE: Partial<Record<GpioMode, string>> = { out: "output", pwm: "PWM output", in: "input", in_pullup: "input with pull-up", in_pulldown: "input with pull-down", adc: "analog input (ADC)" };
 const roleText = (m: GpioMode) => ROLE[m] ?? m.replace(/^i2c(\d)_(\w+)$/, (_, bus: string, sig: string) => `I2C${bus} ${sig.toUpperCase()}`);
@@ -116,11 +130,13 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
   // Nothing stays lit after leaving the Playground.
   useEffect(() => () => bench.getState().setSpot([]), [bench]);
 
+  // The Uno lies on the breadboard's right: the card goes to the left, off its sockets.
+  const beside = boardOf(build).placement.kind === "beside";
   const placing = tool?.kind === "place" ? tool : null;
   const def = placing ? defOf(placing.type) : undefined;
 
   return (
-    <section className={`playground-panel${folded ? " folded" : ""}${turn ? " turn" : ""}`} aria-label={turn ? "Your bench" : "Playground"}>
+    <section className={`playground-panel${folded ? " folded" : ""}${turn ? " turn" : ""}${beside ? " beside" : ""}`} aria-label={turn ? "Your bench" : "Playground"}>
       <div className="pg-head">
         <h2 className="pg-title">{turn ? "Your bench" : "Playground"}</h2>
         {!turn && (
@@ -146,16 +162,6 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
       ) : (
         <>
           <p className="small muted">{turn ? "Build the lesson's circuit here, without the steps. Then press Check my circuit on the lesson card." : "Build a circuit by hand. It's checked after every change; nothing runs until it's safe."}</p>
-          {!turn && (
-            <div className="pg-board">
-              <span className="small">
-                Board: <strong>{BOARD_CHOICES.find((b) => b.id === build.boardId)?.name ?? build.boardId}</strong>
-              </span>
-              <button type="button" className="btn small-btn" onClick={() => useBoardChoice.getState().openPicker()}>
-                <Icon name="chip" size={13} /> Change
-              </button>
-            </div>
-          )}
           {!turn && !betaSeen && (
             <div className="pg-beta" role="note">
               <p className="small">
@@ -167,12 +173,11 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
             </div>
           )}
 
-          <div className="pg-tray" role="group" aria-label="Parts">
+          <div className={`pg-tray${trayOf(build).length === 4 ? " five" : ""}`} role="group" aria-label="Parts">
             {trayOf(build).map((type) => (
-              <button key={type} type="button" className="btn small-btn" aria-pressed={placing?.type === type} title={defOf(type)?.name} onClick={() => (placing?.type === type ? pg.drop() : pg.pickPart(type))}>
-                {SHORT[type] ?? defOf(type)?.name ?? type}
-              </button>
+              <TrayCard key={type} id={type} name={SHORT[type] ?? defOf(type)?.name ?? type} title={defOf(type)?.name} picked={placing?.type === type} onClick={() => (placing?.type === type ? pg.drop() : pg.pickPart(type))} />
             ))}
+            <TrayCard id="wire" name="Wire" title="Jumper wire" picked={tool?.kind === "wire"} onClick={() => (tool?.kind === "wire" ? pg.drop() : pg.pickWire())} />
           </div>
 
           {placing && def?.props && (
@@ -205,9 +210,6 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
           )}
 
           <div className="pg-tools" role="group" aria-label="Tools">
-            <button type="button" className="btn small-btn" aria-pressed={tool?.kind === "wire"} onClick={() => (tool?.kind === "wire" ? pg.drop() : pg.pickWire())}>
-              Wire
-            </button>
             <button type="button" className="btn small-btn" aria-pressed={tool?.kind === "remove"} disabled={empty} onClick={() => (tool?.kind === "remove" ? pg.drop() : pg.pickRemove())}>
               Remove
             </button>

@@ -80,7 +80,7 @@ describe("the texts around an Uno project", () => {
   });
 });
 
-// Owner, 15/12/2026: "when entering build mode show the popup first"; the choice sits in the Build button.
+// Owner, 15/12/2026: "when entering build mode show the popup first"; the choice has its own button for all modes.
 describe("entering Build and picking a board there", async () => {
   const { useApp } = await import("../src/store");
   const { useBoardChoice } = await import("../src/boardChoice");
@@ -102,7 +102,7 @@ describe("entering Build and picking a board there", async () => {
     app().newProject();
     expect([app().mode, choice().pickerOpen]).toEqual(["build", true]);
     choice().closePicker();
-    app().newProject(); // already in Build: the board is in the Build button
+    app().newProject(); // already in Build: the board has its own button
     expect(choice().pickerOpen).toBe(false);
     reset({ agent: { ...app().agent, busy: true } });
     app().enterBuild();
@@ -120,5 +120,24 @@ describe("entering Build and picking a board there", async () => {
     reset({ mode: "playground", ...open(PICO_2_W.id) });
     app().chooseBoard(UNO_R3.id);
     expect(app().source).toEqual({ kind: "agent", id: "p1" });
+  });
+});
+
+describe("the microcontroller button", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { ModeSwitch } = await import("../src/ui/ModeSwitch");
+  const { useBoardChoice } = await import("../src/boardChoice");
+  const { useApp } = await import("../src/store");
+  it("is left of the modes", () => {
+    const html = renderToStaticMarkup(createElement(ModeSwitch));
+    expect(html.indexOf("Microcontroller:")).toBeGreaterThan(-1);
+    expect(html.indexOf("Microcontroller:")).toBeLessThan(html.indexOf("Learn"));
+  });
+  it("picks the board for every mode at once", () => {
+    useApp.setState({ mode: "learn", source: { kind: "agent", id: "" }, agent: { ...useApp.getState().agent, project: null, busy: false } });
+    useApp.getState().chooseBoard(UNO_R3.id);
+    expect([useBoardChoice.getState().board, shownBoard(useApp.getState(), useBoardChoice.getState().board)]).toEqual([UNO_R3.id, UNO_R3.id]);
+    useApp.getState().chooseBoard(PICO_2_W.id);
   });
 });

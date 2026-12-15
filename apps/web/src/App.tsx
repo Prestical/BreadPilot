@@ -184,8 +184,8 @@ export function App() {
   const seedPage = turnKey ? lessonModel.lesson.pages.slice(0, tut.page).map((p, i) => (p.kind === "yourTurn" ? i : -1)).filter((i) => i >= 0).at(-1) : undefined;
   const seedKey = seedPage !== undefined ? benchKey(seedPage) : undefined;
   useEffect(() => {
-    if (turnKey) useTurnBench.getState().open(turnKey, seedKey);
-  }, [turnKey, seedKey]);
+    if (turnKey) useTurnBench.getState().open(turnKey, seedKey, course.course.board);
+  }, [turnKey, seedKey, course]);
   const turnBuild = useTurnBench((s) => s.build);
   const turnTool = useTurnBench((s) => s.tool);
   const turnHover = useTurnBench((s) => s.hover);
@@ -305,6 +305,7 @@ export function App() {
             popupTarget={!narrow && stepCard ? popupRef : undefined}
             whiteboardEl={boardEl}
             onWhiteboardDock={setBoardDocked}
+            lessonBelow={turning}
             lessonPopupTarget={!narrow && mode === "learn" && boardDocked ? lessonRef : undefined}
             onReady={() => setSceneReady(true)}
           />
@@ -320,6 +321,7 @@ export function App() {
         )}
 
         <div className="stage-top">
+          <div className="stage-left">
           <div className="view-tools">
             <button type="button" className="icon-btn menu-btn" aria-label="Show projects" onClick={() => setSidebarOpen(true)}>
               <Icon name="menu" />
@@ -351,6 +353,7 @@ export function App() {
               {head.goal && <p>{head.goal}</p>}
             </div>
           )}
+          </div>
           <ModeSwitch />
           <div className="view-tools right">
             {/* M11: the whole project (every version) as a file, to keep or to open on another computer. */}

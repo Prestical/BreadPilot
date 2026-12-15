@@ -231,14 +231,15 @@ let stopWatching: (() => void) | null = null;
 
 const COURSE_KEY = "breadpilot.lessons.course";
 
-/** The course the learner had open (by id), else the first. */
-function lastCourse(): number {
+/** The course for the picked board: the one the learner had open (by id), else the board's first, else the first. */
+function lastCourse(board = useBoardChoice.getState().board): number {
+  const first = Math.max(0, COURSES.findIndex((c) => c.course.board === board));
   try {
     const id = localStorage.getItem(COURSE_KEY);
-    const i = COURSES.findIndex((c) => c.course.id === id);
-    return i >= 0 ? i : 0;
+    const i = COURSES.findIndex((c) => c.course.id === id && c.course.board === board);
+    return i >= 0 ? i : first;
   } catch {
-    return 0;
+    return first;
   }
 }
 
@@ -548,6 +549,8 @@ export const useApp = create<AppState>((set, get) => {
   tutLesson: (lesson) => setTut(player.goLesson(get().tut, lesson)),
   tutCourse: (course) => setTut(loadTut(course)),
   openLesson: (course, lesson) => {
+    // A lesson belongs to its board: opening one picks that board (M22).
+    useBoardChoice.getState().setBoard(COURSES[course]!.course.board);
     const t = course === get().tut.course ? get().tut : loadTut(course);
     setTut(player.goLesson(t, lesson));
     set({ mode: "learn", lessonsOpen: false, sidebarOpen: false, hover: null });
@@ -562,4 +565,11 @@ export const useApp = create<AppState>((set, get) => {
   tutTurnHint: () => setTut(player.turnHint(COURSES[get().tut.course]!, get().tut)),
   tutTurnAnswer: () => setTut(player.turnAnswer(COURSES[get().tut.course]!, get().tut)),
   };
+});
+
+// M22: Learn follows the microcontroller button: another board opens that board's course where it was left.
+useBoardChoice.subscribe((now, before) => {
+  if (now.board === before.board || COURSES[useApp.getState().tut.course]!.course.board === now.board) return;
+  const course = lastCourse(now.board);
+  if (COURSES[course]!.course.board === now.board) useApp.getState().tutCourse(course);
 });

@@ -3,7 +3,7 @@
 // own data, never an AI: part and wire reasons are the build steps' texts (steps.ts, written by
 // code from the circuit and the part packs), pins come from the board file, and a code line is
 // linked to the pins it names and the parts wired to those pins (the netlist).
-import { buildNets, PICO_2_W, pinByGpio, resolveBuild, stripStringsAndComments, type Board, type Build, type GpioMode } from "@breadpilot/circuit-core";
+import { buildNets, getBoard, PICO_2_W, pinByGpio, resolveBuild, sketchPinLines, stripStringsAndComments, type Board, type Build, type GpioMode } from "@breadpilot/circuit-core";
 import { stepsOf } from "./player";
 
 /** What the learner asked about. */
@@ -28,6 +28,20 @@ const MODE_TEXT: Partial<Record<GpioMode, string>> = {
   i2c1_sda: "I2C data (SDA) on bus 1",
   i2c1_scl: "I2C clock (SCL) on bus 1",
 };
+
+/** The same on the Arduino Uno R3 (M22). */
+const UNO_MODE_TEXT: Partial<Record<GpioMode, string>> = {
+  out: "an output: the Uno drives it to 5 V (HIGH) or 0 V (LOW)",
+  pwm: "a PWM output: the Uno switches it on and off very fast",
+  in: "an input: the Uno reads it",
+  in_pullup: "an input with the pull-up on: it reads HIGH until something joins it to GND",
+  adc: "an analog input: analogRead gives its voltage as a number from 0 to 1023",
+};
+
+const boardOf = (build: Build): Board => getBoard(build.boardId) ?? PICO_2_W;
+const isUno = (board: Board) => board.gpioNaming === "arduino";
+/** A pin in words: "GP16 (pin 21)"; the Uno's sockets are named as printed, without a number. */
+const pinText = (board: Board, p: { name: string; phys: number }) => (isUno(board) ? p.name : `${p.name} (pin ${p.phys})`);
 
 const holeKey = (h: { row: number; col: string }) => `${h.row}${h.col}`;
 
@@ -62,7 +76,7 @@ export function explainPart(build: Build, ref: string): Explanation | null {
   // Which Pico pins it reaches, so the learner sees where it is controlled from.
   const pins = new Set<string>();
   // All GND pins are joined inside the Pico: one "GND", not eight.
-  for (const leg of part.def.legs) for (const p of n.nets.legNet(part, leg.id).pins) pins.add(p.type === "ground" ? "GND" : `${p.name} (pin ${p.phys})`);
+  for (const leg of part.def.legs) for (const p of n.nets.legNet(part, leg.id).pins) pins.add(p.type === "ground" ? "GND" : pinText(boardOf(build), p));
   if (pins.size) lines.push(`Joined to ${[...pins].join(", ")}.`);
   return { title: `${ref}: ${part.def.name}`, lines, highlights: part.def.legs.map((l) => part.legs[l.id]).filter((h): h is NonNullable<typeof h> => !!h).map(holeKey) };
 }
@@ -73,19 +87,24 @@ export function explainWire(build: Build, index: number): Explanation | null {
   return { title: step.title, lines: [step.text, step.why].filter(Boolean), highlights: [...step.focus.holes] };
 }
 
-export function explainPin(build: Build, phys: number, board: Board = PICO_2_W): Explanation | null {
+export function explainPin(build: Build, phys: number, board: Board = boardOf(build)): Explanation | null {
   const pin = board.pins.find((p) => p.phys === phys);
   if (!pin) return null;
   const lines: string[] = [];
   if (pin.type === "gpio") {
     const mode = build.gpioModes[pin.name];
-    lines.push(mode && MODE_TEXT[mode] ? `In this circuit ${pin.name} is ${MODE_TEXT[mode]}.` : `${pin.name} is a GPIO pin: code can drive it or read it. In code it is Pin(${pin.gpio}).`);
-    if (pin.adc !== undefined) lines.push(`It is one of the three pins with an ADC (analog input ${pin.adc}).`);
+    if (isUno(board)) {
+      const word = pin.name.startsWith("A") ? pin.name : String(pin.gpio);
+      lines.push(mode && UNO_MODE_TEXT[mode] ? `In this circuit ${pin.name} is ${UNO_MODE_TEXT[mode]}.` : `${pin.name}: code can drive it or read it. In code it is ${word}.`);
+      if (pin.functions?.includes("PWM")) lines.push("It is one of the pins marked ~: it can dim an LED with analogWrite.");
+      else if (pin.name.startsWith("A")) lines.push("It is one of the six analog inputs, A0 to A5.");
+    } else lines.push(mode && MODE_TEXT[mode] ? `In this circuit ${pin.name} is ${MODE_TEXT[mode]}.` : `${pin.name} is a GPIO pin: code can drive it or read it. In code it is Pin(${pin.gpio}).`);
+    if (!isUno(board) && pin.adc !== undefined) lines.push(`It is one of the three pins with an ADC (analog input ${pin.adc}).`);
   } else if (pin.description) lines.push(pin.description);
-  else if (pin.type === "ground") lines.push("Ground: 0 V. Current comes back to the Pico here. All GND pins are joined inside the Pico.");
+  else if (pin.type === "ground") lines.push(isUno(board) ? "Ground: 0 V. Current comes back to the Uno here. All GND sockets are joined inside the Uno." : "Ground: 0 V. Current comes back to the Pico here. All GND pins are joined inside the Pico.");
   const parts = partsOnPin(build, phys);
   if (parts.length) lines.push(`Wired to ${parts.join(", ")}.`);
-  return { title: `Pin ${pin.phys}: ${pin.name}`, lines, highlights: [`pin:${pin.phys}`] };
+  return { title: isUno(board) ? `Socket ${pin.name}` : `Pin ${pin.phys}: ${pin.name}`, lines, highlights: [`pin:${pin.phys}`] };
 }
 
 // ---------- Code lines ----------
@@ -101,7 +120,10 @@ const PIN_CALL = /\b(?:Pin|ADC)\(\s*(\d+)/g;
 const IDENT = /\b[A-Za-z_]\w*\b/g;
 
 /** For each line (1-based), the pins and parts it controls. Names keep the pins they were made from. */
-export function codeLinks(source: string, build: Build, board: Board = PICO_2_W): Map<number, LineLink> {
+export function codeLinks(source: string, build: Build, board: Board = boardOf(build)): Map<number, LineLink> {
+  if (isUno(board)) {
+    return new Map([...sketchPinLines(source, board)].map(([line, gpios]) => [line, { gpios, parts: [...new Set(gpios.flatMap((g) => { const pin = board.pins.find((p) => p.gpio === g); return pin ? partsOnPin(build, pin.phys) : []; }))] }]));
+  }
   const clean = stripStringsAndComments(source).split("\n");
   const names = new Map<string, Set<number>>();
   const out = new Map<number, LineLink>();
@@ -159,16 +181,48 @@ function lineMeaning(raw: string): string | null {
   return null;
 }
 
+/** What common lines of an Arduino sketch do, in plain words (M22; the Uno lessons' programs use these). */
+export function sketchMeaning(raw: string): string | null {
+  const t = raw.replace(/\/\/.*$/, "").trim();
+  let m: RegExpExecArray | null;
+  if (/^\}$/.test(t)) return "Ends the group of lines that the matching { began.";
+  if (/^void setup\(\)/.test(t)) return "Starts setup(): its lines run once, when the Uno starts.";
+  if (/^void loop\(\)/.test(t)) return "Starts loop(): its lines run again and again.";
+  if ((m = /^\w+ (\w+)\(.*\) \{$/.exec(t))) return `Starts our own function, ${m[1]}: its lines run when the program uses that name.`;
+  if (/^\} else if\b/.test(t)) return "Otherwise: runs the lines up to its } when this is true.";
+  if (/^\} else \{/.test(t)) return "In every other case: runs the lines up to its }.";
+  if (/^if\b/.test(t)) return "Runs the lines up to its } only when this is true.";
+  if (/^(for|while)\b/.test(t)) return "Repeats the lines up to its }.";
+  if (/^const \w+ \w+\s*=/.test(t)) return "Gives a value a name. const means it never changes.";
+  if (/^pinMode\(.*INPUT_PULLUP\)/.test(t)) return "Sets the pin up as an input with the pull-up on.";
+  if (/^pinMode\(.*OUTPUT\)/.test(t)) return "Sets the pin up as an output, so the Uno drives it.";
+  if (/^pinMode\(/.test(t)) return "Sets the pin up as an input, so the Uno reads it.";
+  if (/^digitalWrite\(.*HIGH\)/.test(t)) return "Sets the pin HIGH: about 5 V.";
+  if (/^digitalWrite\(.*LOW\)/.test(t)) return "Sets the pin LOW: 0 V.";
+  if (/^digitalWrite\(/.test(t)) return "Sets the pin HIGH or LOW, as the second value says.";
+  if (/^analogWrite\(/.test(t)) return "Sets how much of the time the pin is on, from 0 (never) to 255 (always).";
+  if ((m = /^delay\((\d+)\)/.exec(t))) return `Waits ${Number(m[1]) / 1000} second${m[1] === "1000" ? "" : "s"}.`;
+  if (/^delay\(/.test(t)) return "Waits, for the time in the brackets (in milliseconds).";
+  if (/^Serial\.begin\(/.test(t)) return "Starts sending text to the computer.";
+  if (/^Serial\.print/.test(t)) return "Sends text to the computer.";
+  if (/digitalRead\(/.test(t)) return "Reads the pin: HIGH or LOW.";
+  if (/analogRead\(/.test(t)) return "Reads the pin's voltage: a number from 0 (0 V) to 1023 (about 5 V).";
+  if (/^(int|bool|long|float|unsigned long) \w+\s*=/.test(t)) return "Makes a variable: a value under a name, which can change.";
+  if (/^\w+\s*=(?!=)/.test(t)) return "Puts a new value into the variable.";
+  if (/^\w+\(.*\);$/.test(t)) return "Uses our own function, with the values in the brackets.";
+  return null;
+}
+
 /** Why a code line is there: the lesson's own note first, then what it does, then what it controls. */
-export function explainLine(source: string, line: number, build: Build, note?: string, board: Board = PICO_2_W): Explanation | null {
+export function explainLine(source: string, line: number, build: Build, note?: string, board: Board = boardOf(build)): Explanation | null {
   const text = source.split("\n")[line - 1];
   if (text === undefined || !text.trim()) return null;
   const link = codeLinks(source, build, board).get(line);
-  const lines = [note, lineMeaning(text)].filter((x): x is string => !!x);
+  const lines = [note, isUno(board) ? sketchMeaning(text) : lineMeaning(text)].filter((x): x is string => !!x);
   const highlights: string[] = [];
   if (link) {
-    const pins = link.gpios.map((g) => pinByGpio(board, `GP${g}`)).filter((p): p is NonNullable<typeof p> => !!p);
-    lines.push(`Uses ${pins.map((p) => `${p.name} (pin ${p.phys})`).join(", ")}${link.parts.length ? `: ${link.parts.join(", ")}` : ""}.`);
+    const pins = link.gpios.map((g) => (isUno(board) ? board.pins.find((p) => p.gpio === g) : pinByGpio(board, `GP${g}`))).filter((p): p is NonNullable<typeof p> => !!p);
+    lines.push(`Uses ${pins.map((p) => pinText(board, p)).join(", ")}${link.parts.length ? `: ${link.parts.join(", ")}` : ""}.`);
     highlights.push(...pins.map((p) => `pin:${p.phys}`));
     for (const ref of link.parts) highlights.push(...(explainPart(build, ref)?.highlights ?? []));
   }

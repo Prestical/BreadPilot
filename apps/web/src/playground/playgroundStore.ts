@@ -27,7 +27,7 @@ export interface PlaygroundStore {
    * Opens the bench kept under another key (a your-turn page); the tool and history start fresh. A
    * bench with nothing kept yet starts as a copy of `seed`'s (the lesson's previous your-turn page).
    */
-  open(key: string, seed?: string): void;
+  open(key: string, seed?: string, boardId?: string): void;
   /**
    * Builds on another board (M22, the room's board picker): each board has its own circuit and code,
    * kept under the bench's key (the Pico's, as before) or `<key>.<board id>`.
@@ -123,11 +123,11 @@ export const createBench = (key: string) => create<PlaygroundStore>((set, get) =
 
   return {
     key,
-    open: (next, seed) => {
+    open: (next, seed, boardId) => {
       if (next === get().key) return;
       base = next;
-      let b = load(next);
-      if (!b.build.parts.length && !b.build.wires.length && seed) b = load(seed);
+      let b = load(next, boardId);
+      if (!b.build.parts.length && !b.build.wires.length && seed) b = load(seed, boardId);
       set({ key: next, build: b.build, code: b.code, past: [], tool: null, hover: null, note: null, spot: [], codeOpen: false, lineToShow: null });
     },
     setBoard: (boardId) => {

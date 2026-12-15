@@ -6,7 +6,7 @@ import { getBoard, PICO_2_W, type Resolved } from "@breadpilot/circuit-core";
 import { BenchArea, boardKey } from "./BenchArea";
 import { BOARD } from "./coords";
 import { describePart, describeTarget } from "./describe";
-import { clampPopup, POPUP, popupAnchor, type Insets, type SceneModel } from "./model";
+import { clampPopup, POPUP, popupAnchor, lessonAnchor as lessonCardAnchor, type Insets, type SceneModel } from "./model";
 import { DESK, ROOM_RIG, RoomKeyLights, RoomLights, ShadowsOnChange } from "./Studio";
 import { PerfProbe, perfEnabled } from "./PerfProbe";
 import { useRun } from "../run/runStore";
@@ -66,6 +66,8 @@ export interface WorkbenchProps {
    * frame to just right of the practising table's board, like the builder's step pop-up.
    */
   lessonPopupTarget?: RefObject<HTMLDivElement | null>;
+  /** The lesson card goes under the Uno, not to the left (a your-turn page: the parts tray is there). */
+  lessonBelow?: boolean;
   /** Called once the 3D view has drawn (the page shows "Loading…" until then). */
   onReady?: () => void;
 }
@@ -440,7 +442,7 @@ function WarmUp({ warmKey }: { warmKey: string }) {
   return null;
 }
 
-export default function Workbench({ mode, learnView, build, learn, resetSignal, onHover, onTarget, onLearnPart, onLearnWire, onHoverTarget, popupTarget, whiteboardEl, onWhiteboardDock, onSettled, lessonPopupTarget, onReady }: WorkbenchProps) {
+export default function Workbench({ mode, learnView, build, learn, resetSignal, onHover, onTarget, onLearnPart, onLearnWire, onHoverTarget, popupTarget, whiteboardEl, onWhiteboardDock, onSettled, lessonPopupTarget, lessonBelow = false, onReady }: WorkbenchProps) {
   const moving = useRef(false);
   const showPerf = useShowPerf();
   // 3D quality preset (Settings → Appearance), live.
@@ -451,7 +453,7 @@ export default function Workbench({ mode, learnView, build, learn, resetSignal, 
   // coordinates are room coordinates).
   const anchor = popupTarget && mode === "build" ? popupAnchor(build.model.focus, build.model.board) : null;
   // The lesson card beside the practising table: by the step's points, or the board's middle.
-  const lessonAnchor = useMemo(() => toWorld(AREAS.learn, popupAnchor(learn.model.focus) ?? [BOARD.maxX + 3, 2, (BOARD.minZ + BOARD.maxZ) / 2]), [learn.model.focus]);
+  const lessonAnchor = useMemo(() => toWorld(AREAS.learn, lessonCardAnchor(learn.model.focus, learn.model.board, lessonBelow)), [learn.model.focus, learn.model.board, lessonBelow]);
   // Lights follow the theme (Settings → Appearance) without a reload: only their brightness.
   // The room's lighting, the same in both app themes.
   const rig = ROOM_RIG;

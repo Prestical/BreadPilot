@@ -24,12 +24,12 @@ export function LessonPanel({ compact = false }: { compact?: boolean }) {
     <div className="panel">
       <section className="step-card" aria-label="Lessons">
         <h2>No course for the {name} yet</h2>
-        <p>The lessons here are written for the Raspberry Pi Pico 2 W. With the {name} you can build and code circuits in the Playground.</p>
+        <p>The lessons here are written for the Raspberry Pi Pico 2 W. With the {name} you can use the Playground and Build.</p>
         <p>
-          <button type="button" className="primary" onClick={() => setMode("playground")}>
+          <button type="button" className="btn primary" onClick={() => setMode("playground")}>
             Open the Playground
           </button>{" "}
-          <button type="button" onClick={() => setBoard(BOARD_CHOICES[0].id)}>
+          <button type="button" className="btn" onClick={() => setBoard(BOARD_CHOICES[0].id)}>
             Use the Pico for the lessons
           </button>
         </p>
@@ -181,7 +181,7 @@ function CoursePanel({ compact = false }: { compact?: boolean }) {
       <PageBody c={{ course, lm, page: tut.page, step: tut.step, compact }} tour={tour} />
       <ExplainCard course={course} />
       {/* On a your-turn page a click on the table builds, it doesn't explain. */}
-      {!tut.explain && compact && p.kind !== "yourTurn" && <p className="explain-hint small muted">Click a part, a wire or a Pico pin to see why it's there.</p>}
+      {!tut.explain && compact && p.kind !== "yourTurn" && <p className="explain-hint small muted">Click a part, a wire or a pin to see why it's there.</p>}
       <div className="row">
         <button type="button" onClick={tutBack}>
           ← Back
@@ -262,11 +262,13 @@ function LessonList() {
   const tutLesson = useApp((s) => s.tutLesson);
   const tutCourse = useApp((s) => s.tutCourse);
   const course = COURSES[tut.course]!;
+  // Only the picked board's courses (the Lessons list shows all of them).
+  const mine = COURSES.map((c, i) => ({ c, i })).filter(({ c }) => c.course.board === course.course.board);
   return (
     <nav aria-label="Lessons">
-      {COURSES.length > 1 ? (
+      {mine.length > 1 ? (
         <div className="row course-pick" role="group" aria-label="Course">
-          {COURSES.map((c, i) => (
+          {mine.map(({ c, i }) => (
             <button key={c.course.id} type="button" aria-pressed={i === tut.course} onClick={() => tutCourse(i)}>
               {c.course.title}
             </button>

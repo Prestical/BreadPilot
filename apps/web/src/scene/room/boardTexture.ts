@@ -89,6 +89,19 @@ export function paintPanel(panel: HTMLElement, ctx: CanvasRenderingContext2D, wi
         continue;
       }
       const radius = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, b.w / 2, b.h / 2);
+      // A lesson's picture (with its rounded corners); one still loading is painted when it arrives.
+      if (el instanceof HTMLImageElement) {
+        if (!el.complete) el.addEventListener("load", repaint, { once: true });
+        else if (el.naturalWidth > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(b.x, b.y, b.w, b.h, radius);
+          ctx.clip();
+          ctx.drawImage(el, b.x, b.y, b.w, b.h);
+          ctx.restore();
+        }
+        continue;
+      }
       if (cssAlpha(cs.backgroundColor) > 0) {
         ctx.fillStyle = cs.backgroundColor;
         ctx.beginPath();

@@ -699,7 +699,7 @@ export function boardLimits(text: string, req: Requirements, board?: Board): str
 export function boardLimitMessage(found: string[], board: Board): string {
   // The Pico's wording compares with the OLED, which the Uno doesn't have here either.
   const names = found.map((f) => (f === UNSUPPORTED_DISPLAY ? "a display" : f));
-  return `This project needs ${joinList(names, "and")}, which BreadPilot can't do on the ${board.name} yet. So far, on the ${board.name} it builds with ${supportsOn(board)}, the parts checked at 5 V, plus its own "L" LED. The Raspberry Pi Pico 2 W can do more: pick it with Change next to the idea box.`;
+  return `This project needs ${joinList(names, "and")}, which BreadPilot can't do on the ${board.name} yet. So far, on the ${board.name} it builds with ${supportsOn(board)}, the parts checked at 5 V, plus its own "L" LED. The Raspberry Pi Pico 2 W can do more: pick it with the microcontroller button at the top.`;
 }
 
 /** The minimum parts the request needs, as layout requests (used to detect impossible requests early). */

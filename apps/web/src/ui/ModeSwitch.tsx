@@ -1,7 +1,7 @@
 // M20 20.1: Learn | Playground | Build. Switching turns the camera round to the other table
 // (Workbench's camera rig); the Playground (20.6c) is at the learning table, looking at the board.
-// M22 U10d (owner, 15/12/2026): the board choice is part of the Build button, shown only in Build; in the
-// other modes the button just says Build. Entering Build asks for the board first (store enterBuild).
+// M22 (owner, 15/12/2026): the microcontroller has its own button, left of the modes, for all of them: it
+// opens the pop-up (ui/BoardDialog.tsx), and the pick changes Learn, the Playground and new projects in Build.
 import { boardName } from "../boards";
 import { useBoardChoice } from "../boardChoice";
 import { shownBoard, useApp, type Mode } from "../store";
@@ -20,27 +20,21 @@ export function ModeSwitch() {
   const busy = useApp((s) => s.agent.busy);
   const picked = useBoardChoice((s) => s.board);
   const openPicker = useBoardChoice((s) => s.openPicker);
-  const board = boardName(useApp((s) => shownBoard(s, picked)));
+  // In Build an open project keeps the board it was made for; elsewhere it is the pick.
+  const board = boardName(useApp((s) => (s.mode === "build" ? shownBoard(s, picked) : picked)));
   return (
-    <div className="mode-switch" role="group" aria-label="Mode" data-tour="mode">
-      {MODES.map((m) => m.id === "build" ? (
-        // One pill: "Build" and, in Build mode, the board it builds for.
-        <span key={m.id} className={`mode-build${mode === "build" ? " on" : ""}`}>
-          <button type="button" aria-pressed={mode === "build"} title={m.hint} onClick={() => (mode === "build" ? !busy && openPicker() : enterBuild())}>
+    <div className="mode-bar">
+      <button type="button" className="board-btn" data-tour="board" disabled={busy} aria-haspopup="dialog" aria-label={`Microcontroller: ${board}. Change it`} title="Change the microcontroller" onClick={openPicker}>
+        <Icon name="chip" /> {board} <Icon name="chevron-down" size={13} />
+      </button>
+      <div className="mode-switch" role="group" aria-label="Mode" data-tour="mode">
+        {MODES.map((m) => (
+          <button key={m.id} type="button" aria-pressed={mode === m.id} title={m.hint} onClick={() => (m.id === mode ? undefined : m.id === "build" ? enterBuild() : setMode(m.id))}>
             <Icon name={m.icon} /> {m.label}
+            {m.beta && <span className="beta-badge">Beta</span>}
           </button>
-          {mode === "build" && (
-            <button type="button" className="mode-board" disabled={busy} aria-haspopup="dialog" aria-label={`Board: ${board}. Change the board`} title={`Building for the ${board}. Click to change.`} onClick={openPicker}>
-              <Icon name="chip" size={14} /> <span className="mode-board-name">{board}</span> <Icon name="chevron-down" size={13} />
-            </button>
-          )}
-        </span>
-      ) : (
-        <button key={m.id} type="button" aria-pressed={mode === m.id} title={m.hint} onClick={() => setMode(m.id)}>
-          <Icon name={m.icon} /> {m.label}
-          {m.beta && <span className="beta-badge">Beta</span>}
-        </button>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

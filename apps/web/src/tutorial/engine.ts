@@ -10,10 +10,10 @@ export interface Feedback {
   issue?: Issue;
 }
 
-export function chapterBuild(chapter: Chapter, extraWires: Wire[] = []): Build {
+export function chapterBuild(chapter: Chapter, extraWires: Wire[] = [], boardId: string = PICO_2_W.id): Build {
   const parsed = parseConnections((chapter.wires ?? []).join("\n"));
   if (parsed.errors.length) throw new Error(`Tutorial chapter ${chapter.id}: ${parsed.errors[0]!.message}`);
-  return { boardId: PICO_2_W.id, parts: chapter.parts ?? [], wires: [...parsed.wires, ...extraWires], gpioModes: chapter.gpioModes ?? {} };
+  return { boardId, parts: chapter.parts ?? [], wires: [...parsed.wires, ...extraWires], gpioModes: chapter.gpioModes ?? {} };
 }
 
 /** A clicked target as a wire end; a pin is one of `board`'s (the Pico unless the Playground's board is another, M22). */

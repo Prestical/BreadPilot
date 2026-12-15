@@ -214,6 +214,17 @@ export function popupAnchor(focus: SceneModel["focus"], board?: string): [number
   return [edge + 3, sum[1] / focus.length + 2, sum[2] / focus.length];
 }
 
+/**
+ * Where the lesson card is pinned at the learning table. Beside the Pico's breadboard as the step pop-up; with
+ * the Uno on the breadboard's right (M22) the card goes to the left, over the half the Uno's circuits don't use,
+ * or, on a your-turn page (`below`: the parts tray is on the left), under the Uno.
+ */
+export function lessonAnchor(focus: SceneModel["focus"], board?: string, below = false): [number, number, number] {
+  if (!board) return popupAnchor(focus) ?? [BOARD.maxX + 3, 2, (BOARD.minZ + BOARD.maxZ) / 2];
+  if (below) return [BOARD.maxX + 3, 2, BOARD.maxZ];
+  return [BOARD.minX - 200, 2, (BOARD.minZ + BOARD.maxZ) / 2];
+}
+
 /** Step pop-up size in px (matches .step-pop in styles.css) and the stage areas it must avoid. */
 export const POPUP = { width: 340, offset: 30, top: 190, bottom: 260, margin: 16 };
 
