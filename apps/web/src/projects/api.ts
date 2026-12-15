@@ -27,7 +27,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 }
 
 // Long-running actions use ?async=1: the API answers at once and the stream reports progress.
-export const startProject = (idea: string, power: PowerMode, llm: AiChoice) => call<ApiProject>("POST", "/api/projects?async=1", { idea, power, llm });
+export const startProject = (idea: string, power: PowerMode, llm: AiChoice, board: string) => call<ApiProject>("POST", "/api/projects?async=1", { idea, power, llm, board });
 export const getLlmOptions = () => call<LlmOptions>("GET", "/api/llm-options");
 /** Re-lays the GND/3V3 wires (no LLM), so it answers right away. */
 export const setProjectPower = (id: string, power: PowerMode) => call<ApiProject>("POST", `/api/projects/${id}/power`, { power });

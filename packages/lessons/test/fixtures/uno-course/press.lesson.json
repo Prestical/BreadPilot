@@ -1,0 +1,38 @@
+{
+  "id": "press",
+  "title": "Press to light",
+  "summary": "A button on D3 turns the LED on D2 on while it is held.",
+  "minutes": 5,
+  "goals": { "explain": ["why the button reads LOW when pressed"], "do": ["light an LED with a button"] },
+  "circuits": {
+    "main": {
+      "parts": [
+        { "ref": "R1", "type": "resistor", "legs": { "a": "4g", "b": "7g" }, "props": { "ohms": 220 } },
+        { "ref": "LED1", "type": "led-5mm", "legs": { "anode": "7h", "cathode": "8h" }, "props": { "color": "red" } },
+        { "ref": "BTN1", "type": "button-6mm", "legs": { "1a": "10e", "1b": "10f", "2a": "12e", "2b": "12f" } }
+      ],
+      "wires": [
+        "#29(GND) -> #RR-(GND)",
+        "#RR-(GND) -> #RL-(GND)",
+        "#17(D2) -> #4j(R1.a)",
+        "#8f(LED1.cathode) -> #RL-(GND)",
+        "#18(D3) -> #10j(BTN1.1b)",
+        "#12g(BTN1.2b) -> #RL-(GND)"
+      ],
+      "gpioModes": { "D2": "out", "D3": "in_pullup" }
+    }
+  },
+  "code": {
+    "press": {
+      "circuit": "main",
+      "source": "const int LED = 2;\nconst int BUTTON = 3;\n\nvoid setup() {\n  pinMode(LED, OUTPUT);\n  pinMode(BUTTON, INPUT_PULLUP);\n}\n\nvoid loop() {\n  if (digitalRead(BUTTON) == LOW) {\n    digitalWrite(LED, HIGH);\n  } else {\n    digitalWrite(LED, LOW);\n  }\n}\n",
+      "claims": [{ "when": "BTN1 pressed", "then": "LED1 on" }]
+    }
+  },
+  "pages": [
+    { "kind": "read", "title": "The plan", "points": ["The button joins D3 to ground when pressed.", "The pull-up keeps D3 HIGH the rest of the time."], "show": ["D3", "BTN1"] },
+    { "kind": "build", "circuit": "main" },
+    { "kind": "code", "code": "press", "stage": "investigate", "lines": [{ "line": 10, "text": "Pressed reads LOW." }] },
+    { "kind": "run", "code": "press", "try": ["Hold BTN1."] }
+  ]
+}

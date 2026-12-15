@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefOb
 import { Canvas, invalidate as invalidateAll, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import { Box3, CanvasTexture, NeutralToneMapping, SRGBColorSpace, Vector3, WebGLRenderTarget, type Object3D, type PerspectiveCamera } from "three";
-import type { Resolved } from "@breadpilot/circuit-core";
+import { getBoard, PICO_2_W, type Resolved } from "@breadpilot/circuit-core";
 import { BenchArea, boardKey } from "./BenchArea";
 import { BOARD } from "./coords";
 import { describePart, describeTarget } from "./describe";
@@ -449,7 +449,7 @@ export default function Workbench({ mode, learnView, build, learn, resetSignal, 
   const boardTexture = useBoardTexture(whiteboardEl);
   // The step pop-up belongs to the build table (which sits at the room's origin, so its own
   // coordinates are room coordinates).
-  const anchor = popupTarget && mode === "build" ? popupAnchor(build.model.focus) : null;
+  const anchor = popupTarget && mode === "build" ? popupAnchor(build.model.focus, build.model.board) : null;
   // The lesson card beside the practising table: by the step's points, or the board's middle.
   const lessonAnchor = useMemo(() => toWorld(AREAS.learn, popupAnchor(learn.model.focus) ?? [BOARD.maxX + 3, 2, (BOARD.minZ + BOARD.maxZ) / 2]), [learn.model.focus]);
   // Lights follow the theme (Settings → Appearance) without a reload: only their brightness.
@@ -482,7 +482,8 @@ export default function Workbench({ mode, learnView, build, learn, resetSignal, 
   const hoverTarget = (t: Target | null, e?: ThreeEvent<PointerEvent>) => {
     onHoverTarget?.(t && e ? t : null);
     if (!t || !e) return onHover(null);
-    onHover({ lines: describeTarget(t, active.resolved), x: e.nativeEvent.clientX, y: e.nativeEvent.clientY });
+    // The board on this table (M22: the Uno in the Playground), also while nothing is wired yet.
+    onHover({ lines: describeTarget(t, active.resolved, getBoard(active.model.board ?? PICO_2_W.id) ?? PICO_2_W), x: e.nativeEvent.clientX, y: e.nativeEvent.clientY });
   };
   const hoverPart = (ref: string | null, e?: ThreeEvent<PointerEvent>) => {
     if (!ref || !e) return onHover(null);
@@ -504,7 +505,7 @@ export default function Workbench({ mode, learnView, build, learn, resetSignal, 
         gl.toneMappingExposure = 1;
         requestAnimationFrame(() => onReady?.());
       }}
-      aria-label="3D view of the room: the learning table with its whiteboard, and the build table with the breadboard and Raspberry Pi Pico 2 W"
+      aria-label="3D view of the room: the learning table with its whiteboard, and the build table with the breadboard and the microcontroller board"
       role="img"
     >
       <QualityContext.Provider value={qs}>

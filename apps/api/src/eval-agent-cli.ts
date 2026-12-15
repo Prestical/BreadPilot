@@ -16,14 +16,14 @@
 // real LLM, real documentation search). Vague plans are auto-approved as-is.
 // Target: ≥ 90% of supported ideas end with a validated build (milestone gate). "Correct project"
 // is the stricter, user-level measure: right outcome, right parts, working code. Every result is
-// re-checked here with validateBuild + checkMicroPython instead of trusting the pipeline's verdicts.
+// re-checked here with validateBuild + checkCode instead of trusting the pipeline's verdicts.
 
 import { behaviourCheck } from "./agent/behaviour";
 import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { join } from "node:path";
-import { checkMicroPython, getBoard, validateBuild } from "@breadpilot/circuit-core";
+import { checkCode, getBoard, validateBuild } from "@breadpilot/circuit-core";
 import { totalmem } from "node:os";
 import { byDifficulty, difficultyTable, memoryLine, mistakeReport, simulatorReport, type SimulatorRecord, ollamaProcessBytes, parseMeminfoSwap, parseSwapUsage, swapTooHigh, type Difficulty, type MemorySample } from "./agent/eval-report";
 import { ollamaModels, sameTag, thinkSetting } from "./local-models";
@@ -181,7 +181,7 @@ try {
     // Re-check independently instead of trusting the pipeline's own verdicts.
     const finished = p.state === "READY" || p.state === "HANDOFF";
     const validatedBuild = finished && !!p.build && validateBuild(p.build.build).ok;
-    const codeOk = validatedBuild && !!p.build!.code && checkMicroPython(p.build!.code, p.build!.build, getBoard(p.board)!).ok;
+    const codeOk = validatedBuild && !!p.build!.code && checkCode(p.build!.code, p.build!.build, getBoard(p.board)!).ok;
     const partsMatch = c.expect.parts ? sameCounts(parts, c.expect.parts) : null;
     const expectHandoff = c.expect.clarity === "unsupported" || c.expect.outcome === "handoff";
     const correct = expectHandoff ? p.state === "HANDOFF" && !p.build : p.state === "READY" && validatedBuild && codeOk && partsMatch !== false;

@@ -2,12 +2,13 @@
 // starts with each wired pin set up for its role), the code check as you type, and Run on the
 // board, which waits until both the circuit and the code are safe. The program runs live on the
 // table like a lesson's (20.6a/b); the card steps aside while it runs.
-import { useDeferredValue, useEffect, useMemo, useRef } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { driversFor } from "@breadpilot/circuit-core";
 import { RunButton } from "../run/RunBar";
 import { insertIndent } from "../steps/codeEdits";
 import { Icon } from "../ui/Icon";
-import { circuitOf, codeCheck, runBlocked, starterCode } from "./playground";
+import { boardOf, circuitOf, codeCheck, runBlocked, starterCode } from "./playground";
+import { UnoActions, type UnoProblem } from "../run/UnoActions";
 import { usePlayground } from "./playgroundStore";
 
 /** Selects line `n` (1-based) in the editor and scrolls to it. */
@@ -41,13 +42,17 @@ export function PlaygroundCode() {
   const blocked = useMemo(() => runBlocked(build, deferred), [build, deferred]);
   const circuit = circuitOf(build);
   const files = useMemo(() => Object.fromEntries(driversFor(build.parts.map((p) => p.type)).map((d) => [d.file, d.source])), [build]);
-  const errors = result.issues.filter((i) => i.severity === "error");
+  // M22: on the Arduino Uno R3 the program is an Arduino C++ sketch, compiled before it runs.
+  const uno = boardOf(build).codeLanguage === "arduino-cpp";
+  const [compileProblems, setCompileProblems] = useState<UnoProblem[]>([]);
+  useEffect(() => setCompileProblems([]), [code, build]);
+  const errors = [...result.issues.filter((i) => i.severity === "error"), ...compileProblems.map((p) => ({ code: "compile", severity: "error" as const, message: p.message, ...(p.line ? { line: p.line } : {}) }))];
   const warnings = result.issues.filter((i) => i.severity === "warning");
 
   return (
     <section className="pg-code" aria-label="Playground code">
       <div className="pg-head">
-        <h2 className="pg-title">main.py</h2>
+        <h2 className="pg-title">{uno ? "sketch.ino" : "main.py"}</h2>
         <button
           type="button"
           className="btn small-btn"
@@ -70,21 +75,25 @@ export function PlaygroundCode() {
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        aria-label="Edit main.py"
+        aria-label={uno ? "Edit the Arduino sketch" : "Edit main.py"}
         onChange={(e) => setCode(e.target.value)}
         onKeyDown={(e) => {
-          // Tab indents (4 spaces) instead of leaving the editor; Esc leaves it.
+          // Tab indents (4 spaces, 2 in a sketch) instead of leaving the editor; Esc leaves it.
           if (e.key === "Escape") return e.currentTarget.blur();
           if (e.key !== "Tab" || e.shiftKey) return;
           e.preventDefault();
           const el = e.currentTarget;
-          const next = insertIndent(el.value, el.selectionStart, el.selectionEnd);
+          const next = insertIndent(el.value, el.selectionStart, el.selectionEnd, uno ? 2 : 4);
           setCode(next.text);
           requestAnimationFrame(() => el.setSelectionRange(next.cursor, next.cursor));
         }}
       />
 
-      <RunButton title="Playground" code={code} build={circuit} files={files} area="learn" blocked={blocked} onStart={() => setCodeOpen(false)} />
+      {uno ? (
+        <UnoActions title="Playground" area="learn" code={code} build={circuit} blocked={blocked} onStart={() => setCodeOpen(false)} onProblems={setCompileProblems} />
+      ) : (
+        <RunButton title="Playground" code={code} build={circuit} files={files} area="learn" blocked={blocked} onStart={() => setCodeOpen(false)} />
+      )}
 
       <div className={`feedback ${errors.length ? "bad" : "good"}`} aria-live="polite">
         <p>

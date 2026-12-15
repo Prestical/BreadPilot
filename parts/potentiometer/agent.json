@@ -10,5 +10,11 @@
     "imports": ["from machine import ADC"],
     "handoff": ["| {gpio} | {phys} | {refs} | {mode} | `ADC({g})  (read_u16(): 0-65535)` |"],
     "ragQuery": "ADC analog input GP26 GP27 GP28 voltage range"
+  },
+  "arduino": {
+    "pinLine": "potentiometer (knob) {ref} on pin {g}: analogRead({g}) gives 0..1023 as the knob turns (map it to 0..255 for analogWrite). Not digitalRead({g}).",
+    "handoff": [
+      "| {gpio} | {refs} | {mode} | `analogRead({g})  (0-1023)` |"
+    ]
   }
 }

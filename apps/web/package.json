@@ -15,6 +15,7 @@
     "model-sheet": "npm run gen:parts -w @breadpilot/circuit-core && node tools/model-sheet/build.mjs"
   },
   "dependencies": {
+    "@breadpilot/arduino": "*",
     "@breadpilot/circuit-core": "*",
     "@breadpilot/lessons": "*",
     "@breadpilot/sim": "*",
@@ -28,7 +29,6 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@breadpilot/arduino": "*",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/three": "^0.186.0",

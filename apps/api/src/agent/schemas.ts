@@ -109,7 +109,8 @@ export function normalizePlan(p: Plan, allowedPins: string[] = []): Plan {
         purpose: cut(part.purpose, 120),
         ...Object.fromEntries(Object.keys(PLAN_PROPS).flatMap((k) => (part[k] ? [[k, part[k]]] : []))),
         // Invalid or unrequested pins are dropped (pins are then chosen automatically), not fatal.
-        ...(pin && /^GP\d{1,2}$/.test(pin) && allowedPins.includes(pin) ? { pin } : {}),
+        // A board's own pin names: GP15 on the Pico, D3 / A0 on the Uno (M22); only ones the user asked for.
+        ...(pin && /^(GP|D|A)\d{1,2}$/.test(pin) && allowedPins.includes(pin) ? { pin } : {}),
       };
     }),
   };

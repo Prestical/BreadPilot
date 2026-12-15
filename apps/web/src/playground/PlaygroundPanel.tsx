@@ -3,13 +3,14 @@
 // that teaches it. Everything done by clicking in 3D can also be typed (a hole, a pin or a rail), so
 // the Playground works from the keyboard.
 import { useEffect, useMemo, useState } from "react";
-import { formatOhms, PICO_2_W, type GpioMode, type Issue } from "@breadpilot/circuit-core";
+import { formatOhms, PICO_2_W, type Board, type GpioMode, type Issue } from "@breadpilot/circuit-core";
 import { COURSES } from "../lessons/course";
 import { parseTargetKey, type Target } from "../scene/targets";
 import { useApp } from "../store";
 import { useRun } from "../run/runStore";
 import { Icon } from "../ui/Icon";
-import { check, COURSE_PARTS, defOf, pinRoles, RESISTOR_OHMS } from "./playground";
+import { BOARD_CHOICES, useBoardChoice } from "../boardChoice";
+import { boardOf, check, defOf, pinRoles, RESISTOR_OHMS, trayOf } from "./playground";
 import { usePlayground, type Bench } from "./playgroundStore";
 
 const BETA_KEY = "breadpilot.playgroundBetaSeen";
@@ -28,22 +29,22 @@ const SHORT: Record<string, string> = {
 const ROLE: Partial<Record<GpioMode, string>> = { out: "output", pwm: "PWM output", in: "input", in_pullup: "input with pull-up", in_pulldown: "input with pull-down", adc: "analog input (ADC)" };
 const roleText = (m: GpioMode) => ROLE[m] ?? m.replace(/^i2c(\d)_(\w+)$/, (_, bus: string, sig: string) => `I2C${bus} ${sig.toUpperCase()}`);
 
-/** A typed place: "27g", "pin:21", "pin 21", "GP16", "RR-:30". */
-export function typedTarget(text: string): Target | null {
+/** A typed place: "27g", "pin:21", "pin 21", "GP16" (or the Uno's "D2"), "RR-:30". */
+export function typedTarget(text: string, board: Board = PICO_2_W): Target | null {
   const t = text.trim().replace(/^pin\s+/i, "pin:");
   const direct = parseTargetKey(t) ?? parseTargetKey(t.toLowerCase());
   if (direct) return direct;
   const rail = /^(r[lr][+-]):?(\d{1,2})$/i.exec(t);
   if (rail) return parseTargetKey(`${rail[1]!.toUpperCase()}:${rail[2]}`);
-  const pin = PICO_2_W.pins.find((p) => p.name.toLowerCase() === t.toLowerCase());
+  const pin = board.pins.find((p) => p.name.toLowerCase() === t.toLowerCase());
   return pin ? { kind: "pin", phys: pin.phys } : null;
 }
 
 /** The holes and pins of an issue, to light on the board. */
-function spotOf(issue: Issue, parts: { ref: string; legs: Record<string, string> }[]): string[] {
+function spotOf(issue: Issue, parts: { ref: string; legs: Record<string, string> }[], board: Board = PICO_2_W): string[] {
   const keys = parts.filter((p) => issue.parts?.includes(p.ref)).flatMap((p) => Object.values(p.legs));
   for (const name of issue.pins ?? []) {
-    const pin = PICO_2_W.pins.find((p) => p.name === name);
+    const pin = board.pins.find((p) => p.name === name);
     if (pin) keys.push(`pin:${pin.phys}`);
   }
   return keys;
@@ -145,6 +146,16 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
       ) : (
         <>
           <p className="small muted">{turn ? "Build the lesson's circuit here, without the steps. Then press Check my circuit on the lesson card." : "Build a circuit by hand. It's checked after every change; nothing runs until it's safe."}</p>
+          {!turn && (
+            <div className="pg-board">
+              <span className="small">
+                Board: <strong>{BOARD_CHOICES.find((b) => b.id === build.boardId)?.name ?? build.boardId}</strong>
+              </span>
+              <button type="button" className="btn small-btn" onClick={() => useBoardChoice.getState().openPicker()}>
+                <Icon name="chip" size={13} /> Change
+              </button>
+            </div>
+          )}
           {!turn && !betaSeen && (
             <div className="pg-beta" role="note">
               <p className="small">
@@ -157,7 +168,7 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
           )}
 
           <div className="pg-tray" role="group" aria-label="Parts">
-            {COURSE_PARTS.map((type) => (
+            {trayOf(build).map((type) => (
               <button key={type} type="button" className="btn small-btn" aria-pressed={placing?.type === type} title={defOf(type)?.name} onClick={() => (placing?.type === type ? pg.drop() : pg.pickPart(type))}>
                 {SHORT[type] ?? defOf(type)?.name ?? type}
               </button>
@@ -222,14 +233,15 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
               className="pg-typed"
               onSubmit={(e) => {
                 e.preventDefault();
-                const t = typedTarget(typed);
-                if (!t) return bench.setState({ note: { ok: false, text: `"${typed}" isn't a hole (27g), a pin (pin:21 or GP16) or a rail (RR-:30).` } });
+                const t = typedTarget(typed, boardOf(build));
+                const io = boardOf(build).gpioNaming === "arduino" ? "D2" : "pin:21 or GP16";
+                if (!t) return bench.setState({ note: { ok: false, text: `"${typed}" isn't a hole (27g), a pin (${io}) or a rail (RR-:30).` } });
                 pg.click(t);
                 setTyped("");
               }}
             >
               <label className="small">
-                Or type where: <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="27g, GP16, RR-:30" aria-label="Hole, pin or rail to click" size={14} />
+                Or type where: <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={boardOf(build).gpioNaming === "arduino" ? "27g, D2, RR-:30" : "27g, GP16, RR-:30"} aria-label="Hole, pin or rail to click" size={14} />
               </label>
               <button type="submit" className="btn small-btn">
                 Click it
@@ -247,7 +259,7 @@ export function PlaygroundPanel({ bench = usePlayground, turn = false }: { bench
           ) : (
             <ul className="pg-findings">
               {result.findings.map(({ issue, lesson }) => {
-                const keys = spotOf(issue, build.parts);
+                const keys = spotOf(issue, build.parts, boardOf(build));
                 const shown = keys.length > 0 && keys.every((k) => spot.includes(k)) && spot.length === keys.length;
                 const where = lesson ? lessonOf(lesson) : null;
                 return (

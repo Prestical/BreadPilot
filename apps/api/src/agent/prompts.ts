@@ -1,9 +1,9 @@
 // Prompts for each pipeline stage. Kept short and concrete for a 4B model: one job
 // per prompt, the allowed parts spelled out, and a small worked example.
 
-import type { PlacedBlock } from "@breadpilot/circuit-core";
+import type { Board, PlacedBlock } from "@breadpilot/circuit-core";
 import type { ChatMessage } from "./llm";
-import { AGENT_PACKS, agentOf, blockVars, fill, joinList } from "./packText";
+import { AGENT_PACKS, agentOf, agentPacksFor, blockVars, fill, isArduinoBoard, joinList } from "./packText";
 import type { Intake, Plan } from "./schemas";
 import { NOT_AVAILABLE_TEXT } from "./vocabulary";
 
@@ -17,14 +17,34 @@ Anything else (${NOT_AVAILABLE_TEXT.join(", ")}) is NOT available.`;
 
 const KIND_LIST = joinList(AGENT_PACKS.map((p) => `"${p.meta.kind}"`), "or");
 const PLAN_HINTS = AGENT_PACKS.flatMap((p) => (p.agent!.plan.hint ? [` ${p.agent!.plan.hint}`] : [])).join("");
+
+/**
+ * M22 U10a: what the AI is told about the Arduino Uno R3: only the parts checked on its 5 V, its own
+ * "L" LED, and what it doesn't have (Wi-Fi, Bluetooth, a temperature sensor). The Pico's texts above
+ * stay exactly as they were (test/pico-prompts.test.ts).
+ */
+function unoText(board: Board) {
+  const packs = agentPacksFor(board);
+  return {
+    context: `You help complete beginners build electronics projects with an ${board.name} on a breadboard.
+The ONLY parts available are:
+${packs.map((p) => `- "${p.meta.kind}": ${p.agent!.plan.line}`).join("\n")}
+The ${board.name} works at 5 V. It has its own LED, marked "L" (pin D13), and can print to the computer over USB (Serial). It has no Wi-Fi, no Bluetooth and no temperature sensor of its own.
+Anything else (any other part, such as buzzers, displays and sensors; Wi-Fi; Bluetooth; ${NOT_AVAILABLE_TEXT.join(", ")}) is NOT available.`,
+    kindList: joinList(packs.map((p) => `"${p.meta.kind}"`), "or"),
+    planHints: packs.flatMap((p) => (p.agent!.plan.hint ? [` ${p.agent!.plan.hint}`] : [])).join(""),
+    emptyParts: `Use an empty list ONLY if the idea is about the ${board.name}'s own "L" LED and needs no other parts.`,
+    pinRule: `Set "pin" (like "D3", or "A0" for a knob) ONLY if the user explicitly asked for that pin. Otherwise leave it out; pins are chosen automatically.`,
+  };
+}
 /** Driver modules the code may import, e.g. "sh1106 when an OLED display is listed". */
 const MODULE_RULES = AGENT_PACKS.flatMap((p) => (p.agent!.code.moduleRule ? [p.agent!.code.moduleRule] : []));
 
-export function intakeMessages(idea: string): ChatMessage[] {
+export function intakeMessages(idea: string, board?: Board): ChatMessage[] {
   return [
     {
       role: "system",
-      content: `${CONTEXT}
+      content: `${isArduinoBoard(board) ? unoText(board!).context : CONTEXT}
 
 Classify the user's project idea:
 - "clear": you can tell which available parts are needed and what they should do.
@@ -40,7 +60,8 @@ Example: "make an LED blink when I press a button" ->
   ];
 }
 
-export function planMessages(idea: string, intake: Intake, opts: { feedback?: string; previous?: Plan; fixError?: string } = {}): ChatMessage[] {
+export function planMessages(idea: string, intake: Intake, opts: { feedback?: string; previous?: Plan; fixError?: string } = {}, board?: Board): ChatMessage[] {
+  const uno = isArduinoBoard(board) ? unoText(board!) : null;
   const extra: string[] = [];
   if (opts.previous) extra.push(`Your previous plan:\n${JSON.stringify(opts.previous)}`);
   if (opts.feedback) extra.push(`The user wants these changes: ${opts.feedback}`);
@@ -48,12 +69,12 @@ export function planMessages(idea: string, intake: Intake, opts: { feedback?: st
   return [
     {
       role: "system",
-      content: `${CONTEXT}
+      content: `${uno?.context ?? CONTEXT}
 
 Write a short beginner-friendly project plan.
-- "parts": one entry per physical part, using only ${KIND_LIST}. Give each part a short purpose.${PLAN_HINTS}
-  Use an empty list ONLY if the idea is about the Pico's own on-board LED and needs no other parts.
-- Set "pin" (like "GP15") ONLY if the user explicitly asked for that GPIO. Otherwise leave it out; pins are chosen automatically.
+- "parts": one entry per physical part, using only ${uno?.kindList ?? KIND_LIST}. Give each part a short purpose.${uno?.planHints ?? PLAN_HINTS}
+  ${uno?.emptyParts ?? "Use an empty list ONLY if the idea is about the Pico's own on-board LED and needs no other parts."}
+- ${uno?.pinRule ?? 'Set "pin" (like "GP15") ONLY if the user explicitly asked for that GPIO. Otherwise leave it out; pins are chosen automatically.'}
 - "behavior": what the finished project does, step by step, in simple sentences.
 - "questions": only for a vague idea, up to 3 short questions; otherwise empty.
 Use as few parts as the idea needs.
@@ -106,6 +127,53 @@ export function pinTable(blocks: PlacedBlock[], colors: Record<string, string>):
   return [...wired, ONBOARD_LED_LINE].join("\n");
 }
 
+/** The Uno's own LED, in every pin table of a sketch (M22 U10b). */
+export const UNO_LED_LINE = '- the Uno\'s own "L" LED (no wiring needed): LED_BUILTIN, with pinMode(LED_BUILTIN, OUTPUT). Use it only if the project asks for the board\'s own LED.';
+
+/** The pin table of an Arduino sketch (agent.json arduino.pinLine); an LED's line says whether its pin can dim it. */
+export function sketchPinTable(blocks: PlacedBlock[], colors: Record<string, string>, board: Board): string {
+  if (!blocks.length) return `- No parts are wired. Use only the board's own LED.\n${UNO_LED_LINE}`;
+  const wired = blocks.map((b) => {
+    const a = agentOf(b.kind).arduino;
+    if (!a) throw new Error(`The ${b.kind} pack has no Arduino text (agent.json arduino).`);
+    const pwm = board.pins.find((p) => p.name === b.gpio)?.functions?.includes("PWM");
+    const line = [a.pinLine, pwm ? a.pwmLine : a.noPwmLine].filter(Boolean).join(" ");
+    return `- ${fill(line, blockVars(b, board, { color: colors[b.ref] ?? "red" }))}`;
+  });
+  return [...wired, UNO_LED_LINE].join("\n");
+}
+
+const SKETCH_SYSTEM = (board: Board) => `You write Arduino C++ (a sketch) for an ${board.name}, for a complete beginner.
+Rules:
+- Use ONLY the pins listed. Never use any other pin. Set each one up exactly as shown.
+- A sketch has exactly two parts that the board calls: void setup() runs once (put every pinMode() there), void loop() runs again and again.
+- This is C++, not Python: every statement ends with ";", blocks use { and }, comments start with //, and every variable is declared with its type before it is used (const int, int, bool, unsigned long).
+- Use only the Arduino core: pinMode, digitalWrite, digitalRead, analogRead, analogWrite, delay, millis, map, constrain, random, Serial. No #include and no libraries.
+- delay() takes milliseconds: delay(1000) is one second.
+- Capital letters matter: pinMode, digitalWrite, HIGH, LOW, OUTPUT, INPUT_PULLUP.
+- Put a short comment above each part of the code explaining what it does, in simple words.
+- Indent with 2 spaces. Keep it under 60 lines. No classes.
+- The ${board.name} has no Wi-Fi or Bluetooth: don't add any network code.
+"explanation": 2-4 sentences telling the beginner what the program does.
+
+Program shape (adapt it, keep this order):
+// Settings
+const int LED_PIN = 3;
+const int BLINK_DELAY = 500;
+
+// Set up the parts
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+}
+
+// Main loop
+void loop() {
+  digitalWrite(LED_PIN, HIGH);
+  delay(BLINK_DELAY);
+  digitalWrite(LED_PIN, LOW);
+  delay(BLINK_DELAY);
+}`;
+
 const NETWORK_RULES = `
 - Wi-Fi always starts with wlan = network.WLAN(network.STA_IF) and wlan.active(True): every other wlan call needs these two lines first.
 - Joining a network is only needed to talk to other devices or the internet (web pages, a web server, MQTT, NTP time): wlan.connect(WIFI_SSID, WIFI_PASSWORD), then wait until wlan.isconnected(). Only then put WIFI_SSID, WIFI_PASSWORD and any IP address in constants at the top with a comment telling the user to fill them in. wlan.ifconfig()[0] is the Pico's own IP.
@@ -150,11 +218,12 @@ then: ${q(words.then)}
 Example: {"when": "${words.when[0]}", "then": "${words.then[0]}"}. Leave "claims" empty if the program doesn't react to any of these.${tested}`;
 }
 
-export function codeMessages(plan: Plan, pins: string, references: string, fix?: { code: string; problems: string[]; claims?: { when: string; then: string }[] }, network = false, imports: string[] = ["from machine import Pin", "import time"], change?: CodeChange, words?: ClaimPhrases): ChatMessage[] {
+export function codeMessages(plan: Plan, pins: string, references: string, fix?: { code: string; problems: string[]; claims?: { when: string; then: string }[] }, network = false, imports: string[] = ["from machine import Pin", "import time"], change?: CodeChange, words?: ClaimPhrases, board?: Board): ChatMessage[] {
+  const sketch = isArduinoBoard(board);
   const messages: ChatMessage[] = [
     {
       role: "system",
-      content: `You write MicroPython for a Raspberry Pi Pico 2 W, for a complete beginner.
+      content: sketch ? SKETCH_SYSTEM(board!) : `You write MicroPython for a Raspberry Pi Pico 2 W, for a complete beginner.
 Rules:
 - Use ONLY the pins listed. Never use any other GPIO. Set each one up exactly as shown.
 - Start with imports. Every name you use must be imported: time.sleep needs "import time", PWM needs "from machine import PWM", random.randint needs "import random".
@@ -189,10 +258,10 @@ ${plan.behavior.map((b) => `- ${b}`).join("\n")}
 
 Pins (already wired, use exactly these):
 ${pins}
-
+${sketch ? "" : `
 Imports: start the program with these lines. Below them, add an import line for any other module you use (for example "import random").
 ${imports.join("\n")}
-${references ? `\nReference notes from the official documentation:\n${references}` : ""}${claimsLine(words)}`,
+`}${references ? `\nReference notes from the official documentation:\n${references}` : ""}${claimsLine(words)}`,
     },
   ];
   if (change) {

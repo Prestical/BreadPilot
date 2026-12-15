@@ -97,6 +97,8 @@ export interface ApiProject {
     /** M9: the board before that change (the 3D view shows the parts and wires being taken out). */
     changeFrom?: Build;
     code?: string;
+    /** M22: an Arduino board's program, compiled from exactly this `code` (its SHA-256). */
+    program?: { hex: string; sourceSha256: string };
     codeExplanation?: string;
     codeCheck?: CodeCheckReport;
     /** M18 18.7f: the run in the behaviour simulator (missing = not simulated, e.g. older projects). */

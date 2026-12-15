@@ -15,9 +15,9 @@
 // Exit code 1 when anything is found.
 
 import { execFileSync } from "node:child_process";
-import { lstat, mkdtemp, readdir, readFile } from "node:fs/promises";
+import { lstat, mkdtemp, readdir, readFile, readlink } from "node:fs/promises";
 import { homedir, hostname, tmpdir, userInfo } from "node:os";
-import { basename, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 const REPO = resolve(import.meta.dirname, "../../..");
@@ -221,6 +221,14 @@ async function scan(target, { dmgLayout = false } = {}) {
     if (LOGO_FILE.test(f.name)) findings.push(`${rel}: an image named after Arduino (a logo?)`);
     if (f.dir) continue;
     const st = await lstat(f.path);
+    if (st.isSymbolicLink()) {
+      // A link out of the app points at the building computer (its path leaks, and it's broken elsewhere).
+      const to = await readlink(f.path);
+      const inside = !relative(target, resolve(dirname(f.path), to)).startsWith("..");
+      const applications = dmgLayout && to === "/Applications"; // the .dmg's own "drag here"
+      if (!applications && (isAbsolute(to) || !inside)) findings.push(`${rel}: a link to a place outside the app`);
+      continue;
+    }
     if (!st.isFile()) continue;
     const buf = await readFile(f.path);
     scanned++;

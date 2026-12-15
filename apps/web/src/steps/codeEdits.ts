@@ -1,7 +1,7 @@
 // The user's own edits to a project's main.py (pure helpers, unit-tested). Edits stay in this
 // browser (localStorage, one entry per project version) and are re-checked with the same checker
 // the agent's code had to pass, so the user sees at once whether the code still matches the wiring.
-import { checkMicroPython, getBoard, type Build, type CodeCheckReport } from "@breadpilot/circuit-core";
+import { checkCode, getBoard, type Build, type CodeCheckReport } from "@breadpilot/circuit-core";
 
 const key = (projectId: string) => `breadpilot.code.${projectId}`;
 
@@ -39,10 +39,10 @@ export function saveEdit(projectId: string, generated: string, code: string | nu
 export function checkDraft(code: string, build: Build): CodeCheckReport {
   const board = getBoard(build.boardId);
   if (!board) return { ok: false, issues: [{ code: "C000", severity: "error", message: `Unknown board "${build.boardId}".` }], used: {} };
-  return checkMicroPython(code, build, board);
+  return checkCode(code, build, board);
 }
 
-/** Inserts 4 spaces at the cursor (Tab in the editor); returns the new text and cursor position. */
-export function insertIndent(text: string, start: number, end: number): { text: string; cursor: number } {
-  return { text: `${text.slice(0, start)}    ${text.slice(end)}`, cursor: start + 4 };
+/** Inserts 4 spaces (2 in an Arduino sketch) at the cursor (Tab in the editor); returns the new text and cursor position. */
+export function insertIndent(text: string, start: number, end: number, spaces = 4): { text: string; cursor: number } {
+  return { text: `${text.slice(0, start)}${" ".repeat(spaces)}${text.slice(end)}`, cursor: start + spaces };
 }

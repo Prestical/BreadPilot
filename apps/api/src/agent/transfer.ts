@@ -7,7 +7,7 @@
 // rather than read from the file: the build steps, the change steps and the code check. A file
 // that doesn't pass is refused as a whole; the imported project gets a new id.
 
-import { buildSteps, changeSteps, checkMicroPython, getBoard, POWER_MODES, StepsError, validateBuild, type Build, type PowerMode } from "@breadpilot/circuit-core";
+import { buildSteps, changeSteps, checkCode, getBoard, POWER_MODES, powerModes, StepsError, validateBuild, type Build, type PowerMode } from "@breadpilot/circuit-core";
 import * as z from "zod/v4";
 import { LLM_CHOICES, type Project, type ProjectBuild } from "./project";
 import { IntakeSchema, PlanSchema } from "./schemas";
@@ -27,7 +27,15 @@ export interface ProjectFile {
   project: Project;
 }
 
-export function exportFile(p: Project, now: string, appVersion?: string | null): ProjectFile {
+/** Without an Arduino project's compiled program: it's made again from the sketch, and a program in a file could be anything. */
+function withoutProgram<T extends { build?: ProjectBuild }>(x: T): T {
+  if (!x.build?.program) return x;
+  const { program: _program, ...build } = x.build;
+  return { ...x, build };
+}
+
+export function exportFile(project: Project, now: string, appVersion?: string | null): ProjectFile {
+  const p: Project = { ...withoutProgram(project), ...(project.versions ? { versions: project.versions.map(withoutProgram) } : {}) };
   return { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: now, ...(appVersion ? { app: appVersion } : {}), project: p };
 }
 
@@ -159,7 +167,7 @@ function rebuild(pb: z.infer<typeof ProjectBuildShape> | z.infer<typeof VersionS
     ...(rest as unknown as Omit<ProjectBuild, "steps" | "changeSteps" | "codeCheck">),
     steps,
     ...(change ? { changeSteps: change } : {}),
-    ...(pb.code ? { codeCheck: checkMicroPython(pb.code, build, board) } : {}),
+    ...(pb.code ? { codeCheck: checkCode(pb.code, build, board) } : {}),
   };
 }
 
@@ -174,7 +182,8 @@ export function importProject(raw: unknown, opts: { id: string; now: string }): 
     throw new ImportError(`The project file is damaged or was changed by hand (${issue?.path.join(".") || "project"}: ${issue?.message}).`);
   }
   const p = parsed.data;
-  if (!getBoard(p.board)) throw new ImportError(`This project is for a board BreadPilot doesn't know ("${p.board}").`);
+  const board = getBoard(p.board);
+  if (!board) throw new ImportError(`This project is for a board BreadPilot doesn't know ("${p.board}").`);
   const boardOk = (id: string) => id === p.board;
 
   const versions = p.versions?.map((v) => ({ ...v, build: rebuild(v.build, `version ${v.n}`, boardOk) }) as ProjectVersion);
@@ -185,6 +194,8 @@ export function importProject(raw: unknown, opts: { id: string; now: string }): 
 
   return {
     ...p,
+    // A power choice the board doesn't have (the Uno is wired with the rails only) isn't kept.
+    ...(p.power && !powerModes(board).includes(p.power) ? { power: "rails" as const } : {}),
     id: opts.id,
     build: rebuild(p.build, "the project", boardOk),
     ...(versions ? { versions } : {}),

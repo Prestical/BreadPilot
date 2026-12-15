@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { UNO_R3 } from "../src/board";
 import { formatWire, parseConnections } from "../src/dsl";
-import { layoutProject, LayoutError, powerModes, type BlockRequest } from "../src/layout";
+import { layoutProject, LayoutError, planCrossings, powerModes, stableRequests, type BlockRequest } from "../src/layout";
 import { buildNets } from "../src/netlist";
 import { PACKS, packBoards } from "../src/packs";
 import { resolveBuild } from "../src/resolve";
@@ -99,12 +99,38 @@ describe("Uno layouts made by the layout engine", () => {
     expect(layoutProject([{ kind: "led", props: { ohms: 1000 } }], UNO_R3).build.parts.find((p) => p.type === "resistor")!.props!.ohms).toBe(1000);
   });
 
-  it("feeds the rails from a GND socket and, for a knob, the 5V socket; GND/5V jumpers end on the far rails", () => {
-    const { build } = layoutProject([{ kind: "pot" }, { kind: "led" }], UNO_R3);
-    const lines = build.wires.map(formatWire);
-    expect(lines.filter((l) => /^#\d+\((GND|5V)\)/.test(l))).toEqual(["#29(GND) -> #RR-(GND)", "#5(5V) -> #RR+(5V)"]);
-    // The parts' own GND/5V wires go to the left rails, away from the signal wires that come from the Uno's side.
-    expect(lines.filter((l) => /RL[+-]/.test(l) && !l.startsWith("#RR"))).toEqual(["#10j(POT1.end1) -> #RL+(5V)", "#12j(POT1.end2) -> #RL-(GND)", "#8f(LED1.cathode) -> #RL-(GND)"]);
+  const lines = (r: BlockRequest[]) => layoutProject(r, UNO_R3).build.wires.map(formatWire);
+
+  // Owner, 15/12/2026, on ground wires that went to the rail on the other side: "makes no sense".
+  it("takes GND and 5 V from the rails next to the Uno: short wires, no bridge across the breadboard", () => {
+    expect(lines([{ kind: "led", pin: "D3" }, { kind: "button" }])).toEqual(["#29(GND) -> #RR-(GND)", "#18(D3) -> #8j(R1.a)", "#12j(LED1.cathode) -> #RR-(GND)", "#17(D2) -> #4j(BTN1.1b)", "#6j(BTN1.2b) -> #RR-(GND)"]);
+    const knob = lines([{ kind: "pot" }, { kind: "led" }]);
+    expect(knob.filter((l) => /^#\d+\((GND|5V)\)/.test(l))).toEqual(["#29(GND) -> #RR-(GND)", "#5(5V) -> #RR+(5V)"]);
+    // Every mix of up to three parts stays on the Uno's side.
+    const kinds = ["led", "button", "pot"];
+    for (const a of kinds) for (const b of ["", ...kinds]) for (const c of ["", ...kinds]) {
+      const r = [a, b, c].filter(Boolean).map((kind) => ({ kind }));
+      expect(lines(r).filter((l) => /RL[+-]/.test(l)), r.map((x) => x.kind).join("+")).toEqual([]);
+    }
+  });
+
+  it("sends them to the far rails only where that gives fewer crossing wires", () => {
+    const crossings = (r: BlockRequest[]) => planCrossings(UNO_R3, layoutProject(r, UNO_R3).build.wires).crossings;
+    const big: BlockRequest[] = [...leds(4), { kind: "button" }, { kind: "pot" }];
+    expect(lines(big).some((l) => /RL-/.test(l))).toBe(true);
+    expect(crossings(big)).toBe(0);
+  });
+
+  it("leaves the wires of the parts that stay alone when a part is added, on either rail", () => {
+    for (const first of [[{ kind: "led" }, { kind: "button" }], [...leds(4), { kind: "button" }, { kind: "pot" }]] as BlockRequest[][]) {
+      const old = layoutProject(first, UNO_R3);
+      for (const kind of ["led", "button", "pot"]) {
+        const now = layoutProject(stableRequests(old, [...first, { kind }]), UNO_R3, { reservedRefs: old.build.parts.map((p) => p.ref) });
+        const after = now.build.wires.map(formatWire);
+        const own = old.build.wires.map(formatWire).filter((l) => /\((LED|R|BTN|POT)\d/.test(l));
+        for (const l of own) expect(after, `${first.length} parts + ${kind}`).toContain(l);
+      }
+    }
   });
 
   it("uses only the parts checked for the Uno (LED, resistor, button, knob) and says so for the others", () => {

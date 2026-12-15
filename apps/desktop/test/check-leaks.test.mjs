@@ -1,7 +1,7 @@
 // The leak check must actually catch leaks: plant each kind in a throwaway folder and expect a
 // failure naming the file and the rule (never the value).
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -139,5 +139,20 @@ describe("check-leaks", () => {
     const r = run(join(dir, "clean"), { BREADPILOT_PRIVATE_WORDS: join(dir, "no-such-list.txt") });
     expect(r.code).toBe(1);
     expect(r.out).toContain("no list of private names");
+  });
+
+  it.skipIf(process.platform === "win32")("finds a link that leaves the app, and accepts one inside it", async () => {
+    const app = join(dir, "links");
+    await mkdir(join(app, "lib"), { recursive: true });
+    await writeFile(join(app, "lib", "plugin.0.so"), "x");
+    await symlink("plugin.0.so", join(app, "lib", "plugin.so"));
+    expect(run(app).code).toBe(0);
+    await symlink(join(dir, "private-words.txt"), join(app, "lib", "absolute.so"));
+    await symlink("../../private-words.txt", join(app, "lib", "outside.so"));
+    const r = run(app);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("absolute.so: a link to a place outside the app");
+    expect(r.out).toContain("outside.so: a link to a place outside the app");
+    expect(r.out).not.toContain("lib/plugin.so:");
   });
 });

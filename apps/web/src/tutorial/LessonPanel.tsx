@@ -4,12 +4,41 @@
 import { useId, useMemo } from "react";
 import { useApp } from "../store";
 import { COURSES } from "../lessons/course";
+import { BOARD_CHOICES, useBoardChoice } from "../boardChoice";
 import { Icon } from "../ui/Icon";
 import { answerKey, canAdvance, circuitOf, lessonDone, lessonNumber, stepCount } from "./player";
 import { ExplainCard, PageBody, pageTitle } from "./pages";
 import { RichText, TextScopeContext, type TextScope } from "./RichText";
 
+/**
+ * M22 U9c: Learn follows the board picked on the table. A board without a course yet (the Arduino Uno R3)
+ * gets a note instead of lessons written for another board.
+ */
 export function LessonPanel({ compact = false }: { compact?: boolean }) {
+  const board = useBoardChoice((s) => s.board);
+  const setBoard = useBoardChoice((s) => s.setBoard);
+  const setMode = useApp((s) => s.setMode);
+  if (COURSES.some((c) => c.course.board === board)) return <CoursePanel compact={compact} />;
+  const name = BOARD_CHOICES.find((b) => b.id === board)?.name ?? board;
+  return (
+    <div className="panel">
+      <section className="step-card" aria-label="Lessons">
+        <h2>No course for the {name} yet</h2>
+        <p>The lessons here are written for the Raspberry Pi Pico 2 W. With the {name} you can build and code circuits in the Playground.</p>
+        <p>
+          <button type="button" className="primary" onClick={() => setMode("playground")}>
+            Open the Playground
+          </button>{" "}
+          <button type="button" onClick={() => setBoard(BOARD_CHOICES[0].id)}>
+            Use the Pico for the lessons
+          </button>
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function CoursePanel({ compact = false }: { compact?: boolean }) {
   // Two copies can be on the page (the whiteboard's and the card beside the table): own ids.
   const titleId = useId();
   const tut = useApp((s) => s.tut);
@@ -94,7 +123,7 @@ export function LessonPanel({ compact = false }: { compact?: boolean }) {
               Next lesson →
             </button>
           ) : (
-            <button type="button" className="primary" onClick={() => setMode("build")}>
+            <button type="button" className="primary" onClick={() => useApp.getState().enterBuild()}>
               Build a project →
             </button>
           )}

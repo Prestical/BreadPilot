@@ -2,3 +2,4 @@ export { compile, compilerBlock, findToolchain, ROSETTA_MESSAGE, type CompilerBl
 export { parseCompilerOutput, placeProblems, type CompileProblem } from "./errors";
 export { blankOut, sketchFunctions, sketchToCpp, type SketchFunction } from "./sketch";
 export { checkManifest, writeManifest, MANIFEST_FILE, type HexEntry, type HexManifest } from "./manifest";
+export { plainProblem } from "./plain";

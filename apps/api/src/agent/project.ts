@@ -2,6 +2,7 @@ import type { Db } from "../db";
 import type { Build, BuildStep, CodeCheckReport, CodeIssue, PlacedBlock, PowerMode } from "@breadpilot/circuit-core";
 import type { Intake, Plan } from "./schemas";
 import type { TokenUsage } from "./llm";
+import type { SketchProgram } from "./sketch";
 import type { ProjectVersion } from "./versions";
 
 export const LLM_CHOICES = ["local", "openai"] as const;
@@ -43,6 +44,8 @@ export interface ProjectBuild {
   /** M9: the board before that change, so the 3D view can show the parts and wires being taken out. */
   changeFrom?: Build;
   code?: string;
+  /** M22 U10b: an Arduino board's compiled program, for exactly this `code` (its SHA-256). */
+  program?: SketchProgram;
   codeExplanation?: string;
   codeCheck?: CodeCheckReport;
   codeAttempts: number;

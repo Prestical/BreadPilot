@@ -2,7 +2,7 @@
 // runs on the built-in courses (npm run check:lessons, tests) and on a course a teacher imports, so
 // a course gives the same result on every computer. Errors stop a course; warnings are advice
 // (text length, unchecked claims); empty image slots are listed (placeholders until drawn).
-import { buildSteps, checkMicroPython, getBoard, getPack, parseConnections, pinByGpio, resolveBuild, validateBuild, type Board, type Build } from "@breadpilot/circuit-core";
+import { buildSteps, checkCode, getBoard, getPack, parseConnections, pinByGpio, resolveBuild, validateBuild, type Board, type Build } from "@breadpilot/circuit-core";
 import { LessonFormatError, parseCourse, parseLesson } from "./schema";
 import { fillText, markupProblems } from "./text";
 import type { Checks, Circuit, Claim, Course, ImageRef, Lesson, Page, TourStep } from "./types";
@@ -24,6 +24,39 @@ export interface BehaviourResult {
 export interface LintDeps {
   ledCurrents?: (build: Build) => Record<string, number>;
   behaviour?: (code: string, build: Build, claims: Claim[]) => Promise<BehaviourResult>;
+  /** An Arduino Uno R3 program (its precompiled .hex) in the AVR simulator (M22). */
+  unoBehaviour?: (hex: string, source: string, build: Build, claims: Claim[]) => Promise<BehaviourResult>;
+}
+
+/** An Uno course's precompiled programs (M22): the files of its hex/ folder, written by npm run gen:lesson-hex. */
+export const HEX_FOLDER = "hex";
+export const HEX_MANIFEST = "hex-manifest.json";
+/** The sketch file of lesson `lesson`'s code entry `code` in the hex/ folder (its .hex has the same name). */
+export const sketchFile = (lesson: string, code: string) => `${lesson}--${code}.ino`;
+
+async function sha256(text: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The precompiled program of one Uno code entry, or why it can't be used. */
+export async function precompiled(hexFiles: Readonly<Record<string, string>> | undefined, lesson: string, code: string, source: string): Promise<{ hex: string; sourceSha256: string } | { problem: string }> {
+  const regen = "run npm run gen:lesson-hex -- <course folder>";
+  const sketch = sketchFile(lesson, code);
+  const hexName = sketch.replace(/\.ino$/, ".hex");
+  let manifest: { programs?: { sketch: string; hex: string; sketchSha256: string; hexSha256: string }[] } | undefined;
+  try {
+    manifest = hexFiles?.[HEX_MANIFEST] ? JSON.parse(hexFiles[HEX_MANIFEST]!) : undefined;
+  } catch {
+    return { problem: `${HEX_FOLDER}/${HEX_MANIFEST} isn't valid JSON (${regen})` };
+  }
+  const entry = manifest?.programs?.find((p) => p.sketch === sketch);
+  const hex = hexFiles?.[hexName];
+  if (!entry || hex === undefined) return { problem: `no precompiled program ${HEX_FOLDER}/${hexName} (${regen})` };
+  const sourceSha256 = await sha256(source);
+  if (entry.sketchSha256 !== sourceSha256) return { problem: `${HEX_FOLDER}/${hexName} was made from older code (${regen})` };
+  if (entry.hexSha256 !== (await sha256(hex))) return { problem: `${HEX_FOLDER}/${hexName} isn't the file the manifest lists (${regen})` };
+  return { hex, sourceSha256 };
 }
 
 export interface CourseFiles {
@@ -35,6 +68,8 @@ export interface CourseFiles {
   images: ReadonlySet<string>;
   /** File names in files/ (teacher PDFs). */
   files?: ReadonlySet<string>;
+  /** An Uno course's hex/ folder: file name → text (M22). */
+  hex?: Readonly<Record<string, string>>;
 }
 
 export interface LintResult {
@@ -56,10 +91,14 @@ const RAIL = /^R[LR][+-]$/;
 const RAIL_ROW = /^R[LR][+-]:\d{1,2}$/;
 const PIN = /^pin:(\d{1,2})$/;
 const GP = /^GP\d{1,2}$/;
+/** The Uno's pin names (M22). */
+const ARDUINO_PIN = /^[DA]\d{1,2}$/;
 const PART_REF = /^([A-Z][A-Z0-9_]*)(?:\.([A-Za-z0-9_+-]+))?$/;
 
 export function circuitBuild(c: Circuit, boardId: string): { build: Build | null; problem?: string } {
-  const parsed = parseConnections(c.wires.join("\n"));
+  // The board decides how a wire's board end reads (the Uno's header sockets, M22).
+  const board = getBoard(boardId);
+  const parsed = board ? parseConnections(c.wires.join("\n"), board) : parseConnections(c.wires.join("\n"));
   if (parsed.errors.length) return { build: null, problem: `wire ${parsed.errors[0]!.line}: ${parsed.errors[0]!.message}` };
   return { build: { boardId, parts: c.parts, wires: parsed.wires, gpioModes: c.gpioModes ?? {} } };
 }
@@ -83,7 +122,7 @@ function circuitOfPage(page: Page, lesson: Lesson): string | undefined {
   return names.length === 1 ? names[0] : undefined;
 }
 
-export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | "glossary">, opts: { images?: ReadonlySet<string>; files?: ReadonlySet<string>; deps?: LintDeps } = {}): Promise<{ issues: LintIssue[]; emptyImages: string[] }> {
+export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | "glossary">, opts: { images?: ReadonlySet<string>; files?: ReadonlySet<string>; hex?: Readonly<Record<string, string>>; deps?: LintDeps } = {}): Promise<{ issues: LintIssue[]; emptyImages: string[] }> {
   const issues: LintIssue[] = [];
   const emptyImages: string[] = [];
   const err = (where: string, message: string) => issues.push({ severity: "error", where, message });
@@ -133,11 +172,25 @@ export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | 
       err(where, `runs on circuit "${code.circuit}", which ${build ? "is broken on purpose" : "has errors"}`);
       continue;
     }
-    for (const i of checkMicroPython(code.source, build, board).issues) {
+    // The board's own language: MicroPython on the Pico, Arduino C++ on the Uno (M22).
+    const issuesBefore = issues.length;
+    for (const i of checkCode(code.source, build, board).issues) {
       if (i.severity === "error") err(where, `${i.code}${i.line ? ` line ${i.line}` : ""}: ${i.message}`);
     }
-    if (deps.behaviour) {
-      const r = await deps.behaviour(code.source, build, code.claims ?? []);
+    const arduino = board.codeLanguage === "arduino-cpp";
+    let run: ((claims: Claim[]) => Promise<BehaviourResult>) | undefined;
+    if (arduino) {
+      // An Uno program runs from its precompiled .hex (the app ships those; nothing is compiled to learn).
+      const pre = await precompiled(opts.hex, L, name, code.source);
+      if ("problem" in pre) {
+        err(where, pre.problem);
+        continue;
+      }
+      if (issues.length > issuesBefore) continue;
+      if (deps.unoBehaviour) run = (claims) => deps.unoBehaviour!(pre.hex, code.source, build, claims);
+    } else if (deps.behaviour) run = (claims) => deps.behaviour!(code.source, build, claims);
+    if (run) {
+      const r = await run(code.claims ?? []);
       for (const f of r.findings) (f.severity === "error" ? err : warn)(where, `simulator ${f.code}: ${f.message}`);
       for (const c of r.claims) {
         if (c.held === false) err(where, `claim "when ${c.when}, ${c.then}" doesn't hold in the simulator`);
@@ -170,11 +223,15 @@ export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | 
       if (HOLE.test(key) || RAIL_ROW.test(key) || (answer && RAIL.test(key))) return;
       const pin = PIN.exec(key);
       if (pin) {
-        if (!board.pins.some((p) => p.phys === Number(pin[1]))) err(where, `no Pico pin ${pin[1]}`);
+        if (!board.pins.some((p) => p.phys === Number(pin[1]))) err(where, board.gpioNaming === "arduino" ? `no pin ${pin[1]} on the ${board.name}` : `no Pico pin ${pin[1]}`);
         return;
       }
-      if (GP.test(key)) {
+      if ((board.gpioNaming === "arduino" ? ARDUINO_PIN : GP).test(key)) {
         if (!pinByGpio(board, key)) err(where, `no ${key} on this board`);
+        return;
+      }
+      if (board.gpioNaming === "arduino" && GP.test(key)) {
+        err(where, `"${key}" is a Raspberry Pi Pico pin name; the ${board.name}'s pins are D0-D13 and A0-A5`);
         return;
       }
       const part = PART_REF.exec(key);
@@ -182,7 +239,8 @@ export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | 
         if (!refs.has(part[1]!)) err(where, `"${key}": no part ${part[1]} in the ${circuitName ? `circuit "${circuitName}"` : "lesson"}`);
         return;
       }
-      err(where, `"${key}" isn't a hole (30c), rail row (RR-:9), pin (pin:21)${answer ? " or rail (RR-)" : ", GPIO (GP16) or part (LED1, LED1.anode)"}`);
+      const io = board.gpioNaming === "arduino" ? "board pin (D2, A0)" : "GPIO (GP16)";
+      err(where, `"${key}" isn't a hole (30c), rail row (RR-:9), pin (pin:21)${answer ? " or rail (RR-)" : `, ${io} or part (LED1, LED1.anode)`}`);
     };
     const tourSteps = (steps: TourStep[]) => {
       for (const s of steps) {
@@ -320,9 +378,17 @@ export async function lintCourse(files: CourseFiles, deps: LintDeps = {}): Promi
     }
     if (lesson.id !== id) issues.push({ severity: "error", where, message: `its id is "${lesson.id}"; it must match the file name ("${id}")` });
     lessons.push(lesson);
-    const r = await lintLesson(lesson, course, { images: files.images, ...(files.files ? { files: files.files } : {}), deps });
+    const r = await lintLesson(lesson, course, { images: files.images, ...(files.files ? { files: files.files } : {}), ...(files.hex ? { hex: files.hex } : {}), deps });
     issues.push(...r.issues);
     emptyImages.push(...r.emptyImages);
+  }
+  // An Uno course's hex/ folder holds a program for every code entry and nothing else.
+  if (getBoard(course.board)?.codeLanguage === "arduino-cpp") {
+    const wanted = new Set(lessons.flatMap((l) => Object.keys(l.code ?? {}).map((c) => sketchFile(l.id, c))));
+    for (const f of Object.keys(files.hex ?? {})) {
+      const sketch = f.replace(/\.hex$/, ".ino");
+      if (f !== HEX_MANIFEST && !wanted.has(sketch)) issues.push({ severity: "warning", where: `${HEX_FOLDER}/${f}`, message: "belongs to no lesson's code (npm run gen:lesson-hex removes it)" });
+    }
   }
   for (const id of Object.keys(files.lessons)) if (!course.lessons.includes(id)) issues.push({ severity: "warning", where: `${id}.lesson.json`, message: "isn't listed in course.json, so it isn't shown" });
   return { issues, emptyImages, course, lessons };

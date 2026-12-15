@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import type { Build, PowerMode } from "@breadpilot/circuit-core";
+import { PICO_2_W, type Build, type PowerMode } from "@breadpilot/circuit-core";
+import { useBoardChoice } from "./boardChoice";
 import type { HoverInfo } from "./scene/Workbench";
 import type { LearnView } from "./scene/room/layout";
 import type { Target } from "./scene/targets";
@@ -85,6 +86,10 @@ interface AppState {
   tut: TutorialState;
 
   setMode(mode: Mode): void;
+  /** The user goes to Build (M22): the board pop-up comes first, unless the AI is working there. */
+  enterBuild(): void;
+  /** Picks a board in the pop-up. In Build a project or example keeps its own board, so another board starts a new project. */
+  chooseBoard(id: string): void;
   setLearnView(view: LearnView): void;
   resetCamera(): void;
   setHover(h: HoverInfo | null): void;
@@ -192,6 +197,13 @@ export function currentPower(s: Pick<AppState, "source" | "agent" | "power">): P
   const p = s.agent.project;
   if (s.source.kind === "demo") return examplePower(s.source.id, s.power);
   return s.source.kind === "agent" && p && p.id === s.source.id ? (p.power ?? "rails") : s.power;
+}
+
+/** The board on the build table: the open project's own, an example's Pico, otherwise the one picked for the next idea (M22). */
+export function shownBoard(s: Pick<AppState, "source" | "agent">, picked: string): string {
+  if (s.source.kind === "demo") return PICO_2_W.id;
+  const p = s.agent.project;
+  return p && p.id === s.source.id ? p.board : picked;
 }
 
 /** The build the 3D view and step player show right now (null: nothing to build yet). */
@@ -343,6 +355,17 @@ export const useApp = create<AppState>((set, get) => {
   tut: loadTut(),
 
   setMode: (mode) => set({ mode, hover: null }),
+  enterBuild: () => {
+    get().setMode("build");
+    if (!get().agent.busy) useBoardChoice.getState().openPicker();
+  },
+  chooseBoard: (id) => {
+    const s = get();
+    const now = shownBoard(s, useBoardChoice.getState().board);
+    useBoardChoice.getState().setBoard(id);
+    const open = s.source.kind === "demo" || (!!s.agent.project && s.agent.project.id === s.source.id);
+    if (s.mode === "build" && open && now !== id) get().newProject();
+  },
   setLearnView: (learnView) => set({ learnView, hover: null }),
   resetCamera: () => set((s) => ({ resetSignal: s.resetSignal + 1 })),
   setHover: (hover) => set({ hover }),
@@ -373,7 +396,7 @@ export const useApp = create<AppState>((set, get) => {
   dismissError: () => patchAgent({ error: null }),
   startIdea: (idea) => {
     set({ mode: "build" });
-    return act(() => api.startProject(idea, get().power, get().ai));
+    return act(() => api.startProject(idea, get().power, get().ai, useBoardChoice.getState().board));
   },
   setAi: (ai) => {
     try {
@@ -513,6 +536,8 @@ export const useApp = create<AppState>((set, get) => {
     }
   },
   newProject: () => {
+    // From Learn or the Playground this enters Build: the board pop-up comes first there too.
+    if (get().mode !== "build") useBoardChoice.getState().openPicker();
     stopWatching?.();
     stopWatching = null;
     remember(null);

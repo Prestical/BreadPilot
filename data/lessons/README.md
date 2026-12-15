@@ -23,6 +23,7 @@ my-course/
   02-blink.lesson.json
   images/                pictures used by the lessons (png, jpg, webp, svg)
   files/                 PDFs shown on the whiteboard (pdf pages)
+  hex/                   Arduino Uno R3 courses only: each program precompiled (see Code)
 ```
 
 To share a course, zip the folder. Files contain **data only**: no scripts, no HTML. Program code
@@ -51,7 +52,7 @@ Pico.
 |---|---|
 | `format` | Format version. A course newer than the app understands is refused with a message. |
 | `id` | Lower case with dashes. Progress is saved per `id` + `version`, on the learner's computer only. |
-| `board` | The board the lessons are written for (`pico-2-w`). |
+| `board` | The board the lessons are written for: `pico-2-w` or `arduino-uno-r3`. It also picks the program language: MicroPython on the Pico, Arduino C++ on the Uno. |
 | `language` | Language of the texts (`en`, `tr`, `de-AT`, …). |
 | `licence` | Licence of the texts and images, e.g. `CC-BY-4.0`. |
 | `glossary` | Optional. A word written in **bold** in a lesson shows its one-line meaning. Keys lower case. |
@@ -101,6 +102,20 @@ Stored exactly as built, so a text that names a hole always matches the board:
 `source` is a MicroPython program for one circuit. It must pass the code checker, and it is run in
 the simulator: a crash is an error. `claims` say what the program does, in the simulator's phrases
 (`{ "when": "BTN1 pressed", "then": "LED1 on" }`); each must hold in the simulator.
+
+In an Arduino Uno R3 course `source` is an Arduino C++ sketch, checked by the Arduino code checker.
+Learners don't need a compiler: every program ships precompiled in `hex/`, as
+`<lesson id>--<code name>.ino` and `.hex`, with `hex-manifest.json` recording each sketch's
+SHA-256 and the exact Arduino AVR core and avr-gcc it was built with (the core is LGPL-2.1, so
+every `.hex` must be rebuildable from its sketch). After changing any program, run
+
+```
+npm run gen:lesson-hex -- path/to/my-course
+```
+
+The linter fails a program whose `.hex` is missing or was made from older code, and runs the
+`.hex` in the simulator (an emulated ATmega328P) for its claims. Circuits wire the Uno with its
+header sockets (`#17(D2)`); `gpioModes`, `show` and other targets use its pin names (`D2`, `A0`).
 
 ### Pages
 
@@ -181,6 +196,7 @@ warns past that, details go in `more`.
 - every circuit passes the validator, or fails with exactly its `broken` code;
 - build steps can be made for every `build` page;
 - every program passes the code checker, runs in the simulator, and its claims hold;
+- an Arduino Uno R3 course's programs each have a current precompiled `.hex` in `hex/`;
 - page references (`circuit`, `code`, `predict`, `shownBy`, `same`) exist and are in order;
 - every target in `show`, `focus`, `highlight`, answers and probes exists;
 - text marks are closed, no HTML, every `{…}` value can be filled;

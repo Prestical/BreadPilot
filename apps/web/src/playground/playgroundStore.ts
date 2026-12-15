@@ -6,7 +6,8 @@ import { create } from "zustand";
 import type { Build, Part } from "@breadpilot/circuit-core";
 import type { Target } from "../scene/targets";
 import { targetKey } from "../scene/targets";
-import { addPart, addWire, defOf, EMPTY_BUILD, holeProblem, legByLeg, legsAt, nextRef, removePart, removeWire, type Result } from "./playground";
+import { PICO_2_W } from "@breadpilot/circuit-core";
+import { addPart, addWire, boardOf, defOf, emptyBuild, holeProblem, legByLeg, legsAt, nextRef, removePart, removeWire, type Result } from "./playground";
 
 export type Tool =
   | { kind: "place"; type: string; props: NonNullable<Part["props"]>; legs: Record<string, string> }
@@ -27,6 +28,11 @@ export interface PlaygroundStore {
    * bench with nothing kept yet starts as a copy of `seed`'s (the lesson's previous your-turn page).
    */
   open(key: string, seed?: string): void;
+  /**
+   * Builds on another board (M22, the room's board picker): each board has its own circuit and code,
+   * kept under the bench's key (the Pico's, as before) or `<key>.<board id>`.
+   */
+  setBoard(boardId: string): void;
   build: Build;
   past: Build[];
   tool: Tool;
@@ -60,16 +66,20 @@ export interface PlaygroundStore {
 
 const MAX_UNDO = 50;
 
-function load(key: string): { build: Build; code: string } {
+function load(key: string, boardId: string = PICO_2_W.id): { build: Build; code: string } {
+  const empty = emptyBuild(boardId);
   try {
     const raw = key ? localStorage.getItem(key) : null;
     const b = raw ? (JSON.parse(raw) as Partial<Build> & { code?: unknown }) : null;
-    if (b && Array.isArray(b.parts) && Array.isArray(b.wires)) return { build: { ...EMPTY_BUILD, parts: b.parts, wires: b.wires }, code: typeof b.code === "string" ? b.code : "" };
+    if (b && Array.isArray(b.parts) && Array.isArray(b.wires)) return { build: { ...empty, parts: b.parts, wires: b.wires }, code: typeof b.code === "string" ? b.code : "" };
   } catch {
     // Unreadable or no storage: start with an empty board.
   }
-  return { build: EMPTY_BUILD, code: "" };
+  return { build: empty, code: "" };
 }
+
+/** Where a bench keeps a board's circuit: the Pico's under the bench's own key (as before M22). */
+const boardKey = (base: string, boardId: string) => (!base || boardId === PICO_2_W.id ? base : `${base}.${boardId}`);
 
 /** The circuit and its program, kept on this computer. */
 function save(key: string, b: Build, code: string) {
@@ -101,6 +111,8 @@ export function placePrompt(build: Build, type: string): string {
 /** A bench kept under `key` ("" for one that opens its key later). */
 export const createBench = (key: string) => create<PlaygroundStore>((set, get) => {
   const saved = load(key);
+  /** The bench's own key (the Pico's); a board's circuit is kept beside it. */
+  let base = key;
   /** Applies a change: kept, saved, and undoable. */
   const apply = (r: Result, after: Partial<PlaygroundStore> = {}) => {
     if (!r.ok) return set({ note: { ok: false, text: r.message } });
@@ -113,8 +125,15 @@ export const createBench = (key: string) => create<PlaygroundStore>((set, get) =
     key,
     open: (next, seed) => {
       if (next === get().key) return;
+      base = next;
       let b = load(next);
       if (!b.build.parts.length && !b.build.wires.length && seed) b = load(seed);
+      set({ key: next, build: b.build, code: b.code, past: [], tool: null, hover: null, note: null, spot: [], codeOpen: false, lineToShow: null });
+    },
+    setBoard: (boardId) => {
+      if (boardId === get().build.boardId) return;
+      const next = boardKey(base, boardId);
+      const b = load(next, boardId);
       set({ key: next, build: b.build, code: b.code, past: [], tool: null, hover: null, note: null, spot: [], codeOpen: false, lineToShow: null });
     },
     build: saved.build,
@@ -143,7 +162,7 @@ export const createBench = (key: string) => create<PlaygroundStore>((set, get) =
       const tool = get().tool;
       if (tool?.kind === "place") set({ tool: { ...tool, props: { ...tool.props, [key]: value } } });
     },
-    pickWire: () => set({ tool: { kind: "wire", from: null }, note: { ok: true, text: "Click where the wire starts: a hole, a Pico pin or a rail." } }),
+    pickWire: () => set({ tool: { kind: "wire", from: null }, note: { ok: true, text: `Click where the wire starts: a hole, ${boardOf(get().build).placement.kind === "beside" ? "one of the Uno's header sockets" : "a Pico pin"} or a rail.` } }),
     pickRemove: () => set({ tool: { kind: "remove" }, note: { ok: true, text: "Click a part or a wire to take it off the board." } }),
     drop: () => set({ tool: null, note: null }),
 
@@ -162,7 +181,7 @@ export const createBench = (key: string) => create<PlaygroundStore>((set, get) =
         return set({ note: { ok: false, text: "Nothing there to take off. Click the part or the wire itself." } });
       }
       // Placing a part: only into holes.
-      if (t.kind !== "hole") return set({ note: { ok: false, text: t.kind === "pin" ? "That's a Pico pin. Parts go into free holes; a wire joins them to the pin." : "Parts go into the holes in the middle. Use a wire to reach a rail." } });
+      if (t.kind !== "hole") return set({ note: { ok: false, text: t.kind === "pin" ? (boardOf(build).placement.kind === "beside" ? "That's one of the Uno's header sockets. Parts go into free holes; a wire joins them to the socket." : "That's a Pico pin. Parts go into free holes; a wire joins them to the pin.") : "Parts go into the holes in the middle. Use a wire to reach a rail." } });
       if (!legByLeg(tool.type)) {
         const legs = legsAt(tool.type, t.key);
         if (typeof legs === "string") return set({ note: { ok: false, text: legs } });
@@ -213,7 +232,7 @@ export const createBench = (key: string) => create<PlaygroundStore>((set, get) =
 
     clear: () => {
       if (!get().build.parts.length && !get().build.wires.length) return;
-      apply({ ok: true, build: EMPTY_BUILD, message: "The board is empty. Undo brings it back." });
+      apply({ ok: true, build: emptyBuild(get().build.boardId), message: "The board is empty. Undo brings it back." });
     },
   };
 });

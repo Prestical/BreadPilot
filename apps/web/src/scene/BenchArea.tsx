@@ -13,6 +13,8 @@ import { Jumper } from "./Jumper";
 import type { SceneModel } from "./model";
 import { PartView } from "./Parts";
 import { Pico } from "./Pico";
+import { UnoBoard } from "./UnoBoard";
+import { UNO_R3 } from "@breadpilot/circuit-core";
 import { DESK, Desk } from "./Studio";
 import { DeskLampLight, DeskLampModel, SoftShadow } from "./room/Furniture";
 import type { LightRig } from "./room/palette";
@@ -20,7 +22,7 @@ import type { Target } from "./targets";
 import { AREAS, FLOOR_Y, type AreaId } from "./room/layout";
 
 /** What stands on a board: its shadows are drawn again only when this changes. */
-export const boardKey = (m: SceneModel) => [m.pico, ...m.parts.map((p) => `${p.key ?? p.part.ref}:${p.state}`), ...m.wires.map((w) => w.id)].join("|");
+export const boardKey = (m: SceneModel) => [m.board ? `${m.board}:${m.pico}` : m.pico, ...m.parts.map((p) => `${p.key ?? p.part.ref}:${p.state}`), ...m.wires.map((w) => w.id)].join("|");
 
 export interface BenchAreaProps {
   area: AreaId;
@@ -81,7 +83,8 @@ export function BenchArea({ area, model, active, shown, rig, onHoverTarget, onHo
       <SoftShadow position={SHADOW_POS} size={SHADOW_SIZE} box opacity={0.55} />
 
       <Breadboard highlights={model.highlights} onHover={hoverT} onClick={click} />
-      {model.pico !== "hidden" && <Pico highlights={model.highlights} ghost={model.pico === "ghost"} onHover={hoverT} onClick={click} led={live?.leds.PICO_LED ?? 0} />}
+      {model.pico !== "hidden" && model.board === UNO_R3.id && <UnoBoard highlights={model.highlights} ghost={model.pico === "ghost"} onHover={hoverT} onClick={click} led={live?.leds.BOARD_LED ?? 0} />}
+      {model.pico !== "hidden" && model.board !== UNO_R3.id && <Pico highlights={model.highlights} ghost={model.pico === "ghost"} onHover={hoverT} onClick={click} led={live?.leds.PICO_LED ?? 0} />}
       {model.parts.map((p) => {
         // While a program runs here, a button, switch or knob is used on the part itself.
         const input = inputs.get(p.part.ref);

@@ -14,6 +14,8 @@ import { electricalModel } from "./circuit";
 import { liveBytes, stopLive, writeInput } from "./live.mjs";
 import { inputSlots, ledFullMa, type InputSlot } from "./preview";
 import { endOf, type SimError, type SimEvent } from "./trace";
+import { avrPinsOf } from "./avr/pins";
+import { getBoard, UNO_R3 } from "@breadpilot/circuit-core";
 
 export { electricalModel, type ElectricalModel } from "./circuit";
 export { applyEvents, emptyPreview, framePixels, inputSlots, ledFullMa, type InputSlot, type PreviewState } from "./preview";
@@ -88,6 +90,65 @@ export function startPreview(opts: PreviewOptions): Preview {
     scenario: {},
     // The Pico seeds random from its hardware: each run differs, like on the board.
     seed: Math.floor(Math.random() * 2 ** 30),
+    live: { sab, slots: slots.map(({ group, key }) => ({ group, key })), speed: 1 },
+  });
+
+  return {
+    slots,
+    ledFull: ledFullMa(model),
+    set: (index, value) => writeInput(sab, index, value),
+    stop() {
+      stopLive(sab);
+      setTimeout(() => finish({ ended: "stopped" }), STOP_GRACE_MS);
+    },
+  };
+}
+
+export interface UnoPreviewOptions extends Omit<PreviewOptions, "code" | "files"> {
+  /** The compiled Uno program (Intel HEX). */
+  hex: string;
+}
+
+/**
+ * A live run of a compiled Arduino Uno R3 program (M22 U9d): the emulated ATmega328P (avr8js) in a Web
+ * Worker, on the same circuit model, live inputs and events as the Pico's preview, so the 3D table and
+ * the run bar show it the same way.
+ */
+export function startUnoPreview(opts: UnoPreviewOptions): Preview {
+  if (!previewAvailable()) throw new Error("The preview needs a cross-origin isolated page (SharedArrayBuffer).");
+  const model = electricalModel(opts.circuit);
+  const slots = inputSlots(model);
+  const sab = new SharedArrayBuffer(liveBytes(slots.length));
+  const values = new Float64Array(sab, 16);
+  slots.forEach((s, i) => (values[i] = s.value));
+  const board = getBoard(opts.circuit.boardId) ?? UNO_R3;
+
+  const worker = new Worker(new URL("./avr/browser-worker.mjs", import.meta.url), { type: "module" });
+  const events: SimEvent[] = [];
+  let over = false;
+  const finish = (end: { ended: string; error?: SimError }) => {
+    if (over) return;
+    over = true;
+    worker.terminate();
+    opts.onEnd?.(end);
+  };
+  worker.onmessage = (msg: MessageEvent<{ type: string; events?: [number, string, unknown, unknown, unknown][] }>) => {
+    if (msg.data.type === "events") {
+      const batch = msg.data.events!.map(([t, kind, a, b, c]) => ({ t, kind, a, b, c }));
+      for (const e of batch) if (e.kind === "end" || e.kind === "error") events.push(e);
+      opts.onEvents?.(batch);
+    } else if (msg.data.type === "done") finish(endOf(events));
+  };
+  worker.onerror = (err) => finish({ ended: "error", error: { type: "SimulatorError", message: err.message, traceback: String(err.message) } });
+  worker.postMessage({
+    hex: opts.hex,
+    pins: avrPinsOf(board),
+    // The board's own LED ("L" on D13) shows as BOARD_LED.
+    onboardLed: board.pins.find((p) => p.functions?.includes("LED_BUILTIN"))?.name,
+    model,
+    scenario: {},
+    inputs: {},
+    limitUs: LIMIT_US,
     live: { sab, slots: slots.map(({ group, key }) => ({ group, key })), speed: 1 },
   });
 

@@ -74,5 +74,13 @@
       "| {gpio} | {phys} | {refs} | {mode} | `Pin({g}, Pin.OUT) or PWM(Pin({g}))` |"
     ],
     "ragQuery": "GPIO output 3.3 V drive an LED"
+  },
+  "arduino": {
+    "pinLine": "{color} LED {ref} on pin {g}: pinMode({g}, OUTPUT); digitalWrite({g}, HIGH) = on, LOW = off.",
+    "pwmLine": "Pin {g} has PWM: analogWrite({g}, 0..255) sets its brightness.",
+    "noPwmLine": "Pin {g} has no PWM: this LED is only on or off, never use analogWrite({g}, ...).",
+    "handoff": [
+      "| {gpio} | {refs} | {mode} | `pinMode({g}, OUTPUT); digitalWrite({g}, HIGH)` |"
+    ]
   }
 }

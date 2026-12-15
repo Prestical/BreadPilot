@@ -8,6 +8,7 @@ import { Icon } from "../ui/Icon";
 import { endText, fromPosition, LOG_STEPS, moduleText, toPosition, valueText, type TryControl } from "../steps/tryControls";
 import { flipped } from "../scene/PartInput";
 import { isPhysical, useRun, type RunRequest } from "./runStore";
+import { boardShort } from "../boards";
 import type { AreaId } from "../scene/room/layout";
 
 /** Starts this program on its 3D table (or shows that it is the one running). */
@@ -57,6 +58,7 @@ export function RunBar({ onShowLine }: { onShowLine?: (line: number) => void }) 
   const physical = run.controls.map((c, i) => [c, i] as const).filter(([c]) => isPhysical(c));
   const buzzers = Object.entries(run.buzzers);
   const { state, end } = run;
+  const board = boardShort(run.build.boardId);
   return (
     <section className="run-bar" aria-label="Running program">
       <div className="run-head">
@@ -113,7 +115,7 @@ export function RunBar({ onShowLine }: { onShowLine?: (line: number) => void }) 
 
       {end && (
         <p className={`small${end.ended === "error" ? " try-error" : ""}`} role="status">
-          {endText(end)}{" "}
+          {endText(end, board)}{" "}
           {end.error?.line && onShowLine ? (
             <button type="button" className="link-btn" onClick={() => onShowLine(end.error!.line!)}>
               Show line {end.error.line}
@@ -121,7 +123,7 @@ export function RunBar({ onShowLine }: { onShowLine?: (line: number) => void }) 
           ) : null}
         </p>
       )}
-      {state.behindMs > 0 && run.running && <p className="small muted">Running slower than real time on this computer ({(state.behindMs / 1000).toFixed(1)} s behind), so timings differ from the Pico.</p>}
+      {state.behindMs > 0 && run.running && <p className="small muted">Running slower than real time on this computer ({(state.behindMs / 1000).toFixed(1)} s behind), so timings differ from the {board}.</p>}
       {state.notes.length > 0 && (
         <ul className="small muted run-notes">
           {state.notes.map((n) => (

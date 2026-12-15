@@ -1,6 +1,6 @@
 // "What you need" for a build: the board, the breadboard, every part and the jumper wires, counted
 // from the validated build itself (pure, unit-tested).
-import { fillTemplate, getComponent, getPack, propVars, type Build } from "@breadpilot/circuit-core";
+import { fillTemplate, getBoard, getComponent, getPack, propVars, type Build } from "@breadpilot/circuit-core";
 
 export interface NeedItem {
   count: number;
@@ -13,8 +13,10 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 
 export function partsNeeded(build: Build): NeedItem[] {
+  const board = getBoard(build.boardId);
+  const uno = board?.codeLanguage === "arduino-cpp" ? board : undefined;
   const items: NeedItem[] = [
-    { count: 1, name: "Raspberry Pi Pico 2 W (with headers)" },
+    { count: 1, name: uno ? uno.name : "Raspberry Pi Pico 2 W (with headers)" },
     { count: 1, name: "830-point breadboard" },
   ];
   // Group by type and the property that matters when buying (pack text names.shopBy: LED color,
@@ -40,6 +42,6 @@ export function partsNeeded(build: Build): NeedItem[] {
     const detail = [...colors].sort((a, b) => b[1] - a[1]).map(([c, n]) => `${n} ${c}`).join(", ");
     items.push({ count: build.wires.length, name: `${plural(build.wires.length, "jumper wire", "jumper wires")} (male-male)`, detail });
   }
-  items.push({ count: 1, name: "USB data cable for the Pico" });
+  items.push({ count: 1, name: uno ? `USB data cable for the ${uno.shortName ?? uno.name} (A to B on most boards)` : "USB data cable for the Pico" });
   return items;
 }

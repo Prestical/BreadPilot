@@ -1,5 +1,5 @@
 // What the 3D view and the step player need from an agent project (pure, unit-tested).
-import { resolveBuild, validateBuild, type Build, type BuildStep, type Resolved } from "@breadpilot/circuit-core";
+import { getBoard, resolveBuild, validateBuild, type Build, type BuildStep, type Resolved } from "@breadpilot/circuit-core";
 import type { ApiProject } from "./types";
 
 export interface BuildView {
@@ -49,10 +49,14 @@ export function projectView(p: Pick<ApiProject, "id" | "updatedAt" | "build">, a
   return out;
 }
 
-const EMPTY_BUILD: Build = { boardId: "pico-2-w", parts: [], wires: [], gpioModes: {} };
-let empty: Resolved | null = null;
+const empty = new Map<string, Resolved>();
 
-/** The bare breadboard with the Pico, shown while there's nothing to build yet. */
-export function emptyResolved(): Resolved {
-  return (empty ??= resolveBuild(EMPTY_BUILD).resolved!);
+/** The bare breadboard with its board (the Pico, or the Uno: M22), shown while there's nothing to build yet. */
+export function emptyResolved(boardId = "pico-2-w"): Resolved {
+  let r = empty.get(boardId);
+  if (!r) {
+    const bare: Build = { boardId: getBoard(boardId) ? boardId : "pico-2-w", parts: [], wires: [], gpioModes: {} };
+    empty.set(boardId, (r = resolveBuild(bare).resolved!));
+  }
+  return r;
 }

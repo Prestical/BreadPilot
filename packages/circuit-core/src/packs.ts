@@ -131,9 +131,10 @@ export interface LayoutTemplate {
   main: string;
   /**
    * Wires in order. Signal wires come from the pin ("signal", or "bus.sda"/"bus.scl"). A GND/supply
-   * wire's `far` (M22) is used only next to a board beside the breadboard: the wire starts in that
+   * wire's `far` (M22) can be used next to a board beside the breadboard: the wire then starts in that
    * column of the part's strip and goes to the rail on the far side, clear of the signal wires that
-   * come in from the board's side. Ignored for the Pico.
+   * come in from the board's side; the layout does that only where the rail next to the board would give
+   * crossing wires. Ignored for the Pico.
    */
   wires: ({ pin: string; to: TemplateHole; color?: string } | { ground: TemplateHole; far?: Column } | { power: TemplateHole; far?: Column })[];
 }
@@ -350,6 +351,16 @@ export interface AgentInfo {
     /** Documentation search for the code stage. */
     ragQuery: string;
   };
+  /** M22 U10b: the same part in an Arduino C++ sketch; needed on packs whose `boards` have an Arduino. */
+  arduino?: {
+    /** One line of the sketch's pin table; {g} is the pin as a sketch writes it (3, A0). */
+    pinLine: string;
+    /** Added when the part's pin has PWM (~), and when it hasn't. */
+    pwmLine?: string;
+    noPwmLine?: string;
+    /** Rows of the handoff bundle's pin table. */
+    handoff: string[];
+  };
 }
 
 export interface Pack {
@@ -544,6 +555,7 @@ const agentFile = obj({
   }),
   names: obj({ label: arr(str, 2), count: arr(str, 2), "supports?": str, "short?": arr(str, 2) }),
   code: obj({ pinLine: str, imports: arr(importLine, 4), handoff: words(4), "moduleRule?": str, ragQuery: str }),
+  "arduino?": obj({ pinLine: str, "pwmLine?": str, "noPwmLine?": str, handoff: words(4) }),
 });
 
 const textFile = obj({

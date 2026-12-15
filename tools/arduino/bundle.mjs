@@ -1,6 +1,6 @@
 // M22 U5: the compiler the desktop app ships, cut down to what an Uno sketch needs (the ATmega328P's avr5 libraries, the core's cores/ and variants/, the tools compile() runs) with every licence text.
 // Usage: node tools/arduino/bundle.mjs <fetched toolchain folder> <out folder>; a test compiles with the result and compares it with the full toolchain.
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +10,22 @@ const MULTILIB = "avr5";
 const BIN = ["avr-gcc", "avr-g++", "avr-gcc-ar", "avr-objcopy", "avr-size", "avr-ar", "avr-as", "avr-ld"];
 
 const copy = (from, to, filter) => cpSync(from, to, { recursive: true, ...(filter ? { filter } : {}) });
+
+/**
+ * Every link in `dir` becomes the file it points to. cpSync rewrites avr-gcc's relative link to its
+ * link-time plugin as an absolute path on the building computer (its `dereference` option doesn't reach
+ * links inside folders), and then no sketch compiles anywhere else.
+ */
+function replaceLinks(dir) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, e.name);
+    if (e.isSymbolicLink()) {
+      const real = realpathSync(path);
+      rmSync(path);
+      cpSync(real, path, { recursive: true });
+    } else if (e.isDirectory()) replaceLinks(path);
+  }
+}
 
 /** Library folders of other chip families are left out (avr25, avr6, avrxmega…), everything else is kept. */
 const otherFamily = (name) => /^(avr\d+|avrxmega\d+|avrtiny|tiny-stack)$/.test(name) && name !== MULTILIB;
@@ -52,6 +68,7 @@ export function makeBundle(src, out) {
     return !otherFamily(name);
   });
   for (const extra of readdirSync(gcc).filter((n) => !["bin", "libexec", "lib", "avr", "include", "share"].includes(n))) copy(join(gcc, extra), join(gccOut, extra));
+  replaceLinks(out);
   return out;
 }
 

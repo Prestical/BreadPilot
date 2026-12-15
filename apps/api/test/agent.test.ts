@@ -593,9 +593,10 @@ describe("failures and retry", () => {
     await expect(createProject(deps(llm), "blink", "arduino-uno")).rejects.toMatchObject({ status: 400 });
   });
 
-  it("makes no Uno project yet (Build mode for the Uno is M22 U10), and never asks the AI", async () => {
+  // M22 U10a: Build mode plans Uno projects now (test/agent-uno.test.ts); a board BreadPilot doesn't know is still refused.
+  it("makes no project for an unknown board, and never asks the AI", async () => {
     const { llm, calls } = fakeLlm({});
-    await expect(createProject(deps(llm), "blink an LED", "arduino-uno-r3")).rejects.toMatchObject({ status: 400, message: "Build mode makes projects for the Raspberry Pi Pico 2 W only for now." });
+    await expect(createProject(deps(llm), "blink an LED", "esp32-devkit")).rejects.toMatchObject({ status: 400, message: 'Unknown board "esp32-devkit".' });
     expect(calls.length).toBe(0);
   });
 });

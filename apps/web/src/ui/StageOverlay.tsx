@@ -7,6 +7,7 @@ import { timeline, typicalWait, type Tone } from "../projects/progress";
 import { partsChange } from "../projects/changes";
 import type { ApiProject, PlanPart, PlanVersion } from "../projects/types";
 import { projectView } from "../projects/view";
+import { boardShort, isSketchBoard } from "../boards";
 import { useApp, viewedVersion } from "../store";
 import { aiLabel } from "./AiPicker";
 import { Icon } from "./Icon";
@@ -51,7 +52,8 @@ function Progress() {
   const startedAt = useApp((s) => s.agent.startedAt);
   const model = useApp((s) => aiLabel(s.agent.project?.llm, s.aiOptions));
   const wait = useApp((s) => typicalWait(s.agent.project?.llm));
-  const rows = timeline(events);
+  const board = useApp((s) => s.agent.project?.board);
+  const rows = timeline(events, !!board && isSketchBoard(board));
   return (
     <section className="float-card progress" aria-busy="true" aria-label="Working on it">
       {/* The seconds counter is left out of the screen reader's live updates (it would be read every second). */}
@@ -76,7 +78,7 @@ function Progress() {
   );
 }
 
-export function PlanView({ plan }: { plan: PlanVersion }) {
+export function PlanView({ plan, board = "pico-2-w" }: { plan: PlanVersion; board?: string }) {
   return (
     <div className="plan">
       <h3>{plan.title}</h3>
@@ -99,7 +101,7 @@ export function PlanView({ plan }: { plan: PlanVersion }) {
           ))}
         </ul>
       ) : (
-        <p className="muted small">No extra parts: this uses the Pico's own LED.</p>
+        <p className="muted small">No extra parts: this uses the {boardShort(board)}'s own LED.</p>
       )}
       {plan.feedback && <p className="muted small">Version {plan.version}, after your change: “{plan.feedback}”</p>}
       {plan.autoFix && <p className="muted small">Version {plan.version}, fixed automatically: {plan.autoFix}</p>}
@@ -148,7 +150,7 @@ function ChangeApproval({ p, plan }: { p: ApiProject; plan: PlanVersion }) {
       )}
       <details className="small">
         <summary>The whole new plan</summary>
-        <PlanView plan={plan} />
+        <PlanView plan={plan} board={p.board} />
       </details>
       <div className="card-actions">
         <button type="button" className="btn primary" disabled={busy} onClick={() => void approve()}>
@@ -164,6 +166,7 @@ function ChangeApproval({ p, plan }: { p: ApiProject; plan: PlanVersion }) {
 }
 
 function Approval({ plan }: { plan: PlanVersion }) {
+  const board = useApp((s) => s.agent.project?.board);
   const approve = useApp((s) => s.approve);
   const busy = useApp((s) => s.agent.busy);
   return (
@@ -183,7 +186,7 @@ function Approval({ plan }: { plan: PlanVersion }) {
           </ul>
         </div>
       )}
-      <PlanView plan={plan} />
+      <PlanView plan={plan} {...(board ? { board } : {})} />
       <div className="card-actions">
         <button type="button" className="btn primary" disabled={busy} onClick={() => void approve()}>
           Looks good, build it

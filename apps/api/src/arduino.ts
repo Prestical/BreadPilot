@@ -5,6 +5,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { compile, compilerBlock, findToolchain, MAX_SOURCE_BYTES, type CompileResult, type CompilerBlock, type Toolchain } from "@breadpilot/arduino";
+import type { ArduinoTools } from "./agent/sketch";
 import { checkArduino, getBoard, parseConnections, type Build, type GpioMode } from "@breadpilot/circuit-core";
 
 const PartSchema = z.object({
@@ -40,6 +41,31 @@ function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
   return next;
 }
 
+const NO_COMPILER = { code: "NO_COMPILER", message: "The Arduino compiler isn't installed with this copy of BreadPilot." };
+
+/** Why a sketch can't be compiled on this computer (no compiler, or one that can't start: D6's Rosetta text), or the compiler. */
+async function compilerHere(deps: ArduinoDeps): Promise<{ toolchain: Toolchain } | { blocked: { code: string; message: string } }> {
+  const toolchain = (deps.toolchain ?? (() => findToolchain()))();
+  if (!toolchain) return { blocked: NO_COMPILER };
+  const blocked = await (deps.block ?? compilerBlock)(toolchain);
+  return blocked ? { blocked } : { toolchain };
+}
+
+/** The compiler as Build mode uses it (M22 U10b): the same toolchain, limits and queue as the compile route. */
+export function arduinoTools(deps: ArduinoDeps = {}): Pick<ArduinoTools, "blocked" | "compile"> {
+  return {
+    blocked: async () => {
+      const here = await compilerHere(deps);
+      return "blocked" in here ? here.blocked.message : null;
+    },
+    compile: async (code) => {
+      const here = await compilerHere(deps);
+      if ("blocked" in here) throw new Error(here.blocked.message);
+      return oneAtATime(() => compile(code, { toolchain: here.toolchain, timeoutMs: deps.timeoutMs ?? 20_000 }));
+    },
+  };
+}
+
 export function registerArduinoRoutes(app: FastifyInstance, deps: ArduinoDeps = {}) {
   app.post("/api/arduino/compile", async (req, reply) => {
     const parsed = CompileBodySchema.safeParse(req.body ?? {});
@@ -57,12 +83,10 @@ export function registerArduinoRoutes(app: FastifyInstance, deps: ArduinoDeps = 
     const check = checkArduino(body.code, build, board);
     if (!check.ok) return reply.status(422).send({ code: "CODE_CHECK", message: "Fix the code check's errors first.", check });
 
-    const toolchain = (deps.toolchain ?? (() => findToolchain()))();
-    if (!toolchain) return reply.status(503).send({ code: "NO_COMPILER", message: "The Arduino compiler isn't installed with this copy of BreadPilot." });
     // Decision D6: on an Apple Silicon Mac without Rosetta 2 the answer says what to install, on screen.
-    const block = await (deps.block ?? compilerBlock)(toolchain);
-    if (block) return reply.status(503).send(block);
-    const result: CompileResult = await oneAtATime(() => compile(body.code, { toolchain, timeoutMs: deps.timeoutMs ?? 20_000 }));
+    const here = await compilerHere(deps);
+    if ("blocked" in here) return reply.status(503).send(here.blocked);
+    const result: CompileResult = await oneAtATime(() => compile(body.code, { toolchain: here.toolchain, timeoutMs: deps.timeoutMs ?? 20_000 }));
     return reply.send({ ...result, check });
   });
 }

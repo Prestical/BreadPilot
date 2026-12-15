@@ -122,7 +122,7 @@ function* walk(dir, base = dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, e.name);
     if (e.isDirectory()) yield* walk(path, base);
-    else if (e.isFile()) yield relative(base, path).split(sep).join("/");
+    else if (e.isFile() || e.isSymbolicLink()) yield relative(base, path).split(sep).join("/");
   }
 }
 

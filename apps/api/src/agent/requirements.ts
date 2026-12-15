@@ -25,7 +25,7 @@
 // These rules only understand English. Other languages fall back to the LLM alone.
 
 import type { Board } from "@breadpilot/circuit-core";
-import { AGENT_PACKS, agentOf, joinList } from "./packText";
+import { AGENT_PACKS, agentOf, agentPacksFor, isArduinoBoard, joinList } from "./packText";
 import type { PartKind, Plan } from "./schemas";
 import { ALARM_SOUND_QUESTION, CONTEXTUAL_WORDS, kindClaiming, type SensedId, SOUND_PART, SOUND_VERB_WORDS, STRONG_WORDS, strongEntry, TEMPERATURE_PART, UNSUPPORTED_DISPLAY } from "./vocabulary";
 
@@ -77,6 +77,8 @@ const DETERMINERS = new Set([
 const NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20 };
 const COLORS = new Set(["red", "green", "yellow", "blue", "white", "orange", "purple", "pink", "amber"]);
 const ONBOARD = new Set(["on-board", "onboard", "built-in", "builtin", "internal", "pico's", "board's", "pico"]);
+/** M22: words for the Arduino Uno R3's own LED ("the Uno's LED", "the L LED"), read only in Uno ideas. */
+const ONBOARD_UNO = new Set([...ONBOARD, "uno's", "uno", "arduino's", "arduino", "l"]);
 /**
  * Words that point at the Pico's own temperature sensor, which sits inside its chip (principle 5):
  * "the board's temperature", "the chip temperature", "the CPU's temperature".
@@ -430,7 +432,7 @@ function oneOfSeveral(t: Text, i: number, colors: boolean): boolean {
   return near.includes("one") || near.includes("other") || near.includes("1");
 }
 
-function partsOf(t: Text): { parts: Requirements["parts"]; removed: PartKind[]; fewer: Partial<Record<PartKind, number>>; onboard: boolean; named: PartKind[] } {
+function partsOf(t: Text, onboardWords: Set<string> = ONBOARD): { parts: Requirements["parts"]; removed: PartKind[]; fewer: Partial<Record<PartKind, number>>; onboard: boolean; named: PartKind[] } {
   const parts: Requirements["parts"] = {};
   const removed = new Set<PartKind>();
   const fewer: Partial<Record<PartKind, number>> = {};
@@ -461,7 +463,7 @@ function partsOf(t: Text): { parts: Requirements["parts"]; removed: PartKind[]; 
       if (insideOtherPhrase(kind, i)) continue;
       const word = t.tokens[i]!;
       // "the on-board LED" is the board's own part.
-      if (w.builtIn && before(t, i, 2).some((x) => ONBOARD.has(x))) {
+      if (w.builtIn && before(t, i, 2).some((x) => onboardWords.has(x))) {
         onboard = true;
         continue;
       }
@@ -548,12 +550,30 @@ function pinsOf(t: Text, board: Board): { pins: string[]; ambiguous: string[] } 
   return { pins: [...pins], ambiguous };
 }
 
+/**
+ * M22: pins on the Arduino Uno R3 are named as printed on it: "D3", "digital pin 3", "pin 3" (a bare number
+ * is a digital pin, as in an Arduino sketch), "A0"/"analog pin 0". The article "a" before a number
+ * ("a 5 mm LED") is never A5.
+ */
+function arduinoPinsOf(t: Text): { pins: string[]; ambiguous: string[] } {
+  const pins = new Set<string>();
+  const ambiguous: string[] = [];
+  for (const m of t.joined.matchAll(/\bd ?(\d{1,2})\b/g)) if (Number(m[1]) <= 13) pins.add(`D${Number(m[1])}`);
+  for (const m of t.joined.matchAll(/\b(?:analog (?:pin |input )?|a)([0-5])\b/g)) if (!/\ba [0-5]\b/.test(m[0])) pins.add(`A${m[1]}`);
+  for (const m of t.joined.matchAll(/(?<!analog )\b(?:digital )?pin (?:number )?(\d{1,2})\b/g)) {
+    const n = Number(m[1]);
+    if (n <= 13) pins.add(`D${n}`);
+    else ambiguous.push(`You wrote "pin ${n}". The Arduino Uno R3's digital pins are D0-D13 and its analog pins A0-A5: which one do you mean?`);
+  }
+  return { pins: [...pins], ambiguous };
+}
+
 // ---------------------------------------------------------------- public API
 
 export function analyzeIdea(text: string, board?: Board): Requirements {
   const t = tokenize(text);
   const { unsupported, ambiguous, sensed } = unsupportedParts(t);
-  const { parts, removed, fewer, onboard, named } = partsOf(t);
+  const { parts, removed, fewer, onboard, named } = partsOf(t, isArduinoBoard(board) ? ONBOARD_UNO : ONBOARD);
   for (const kind of sensed) if (!parts[kind] && !removed.includes(kind)) parts[kind] = { min: 1 };
   // "the sensor" in an idea that has a sensor part is that part (M17), not an unknown sensor.
   const SENSOR = "a sensor";
@@ -567,7 +587,7 @@ export function analyzeIdea(text: string, board?: Board): Requirements {
     const asked = (re: RegExp) => matches(t, re).some((i) => !negated(t, i));
     if (asked(/\b(humidity|humid)\b/) || (asked(/\b(temperatures?|weather)\b/) && !chipTemperatureOnly(t))) parts[TEMPERATURE_PART as PartKind] = { min: 1 };
   }
-  const pins = board ? pinsOf(t, board) : { pins: [], ambiguous: [] };
+  const pins = board ? (isArduinoBoard(board) ? arduinoPinsOf(t) : pinsOf(t, board)) : { pins: [], ambiguous: [] };
   // "an alarm" with no sound word: with a buzzer part it may mean a sound or only lights, so ask.
   if (SOUND_PART && !parts[SOUND_PART as PartKind] && !removed.includes(SOUND_PART as PartKind) && matches(t, /\balarms?\b/).some((i) => !negated(t, i))) ambiguous.push(ALARM_SOUND_QUESTION);
   const words = t.tokens.filter((w) => !PUNCT.has(w)).length;
@@ -601,8 +621,15 @@ export function mergeRequirements(base: Requirements, later: Requirements): Requ
 }
 
 /** Problems with a plan, phrased for the repair prompt. Empty = the plan covers the request. */
-export function planProblems(plan: Plan, req: Requirements): string[] {
+export function planProblems(plan: Plan, req: Requirements, board?: Board): string[] {
   const problems: string[] = [];
+  // M22: on the Uno only its own parts (the model was told so; a plan that strays is sent back).
+  if (isArduinoBoard(board)) {
+    const allowed = agentPacksFor(board).map((p) => p.meta.kind!);
+    for (const kind of new Set(plan.parts.map((p) => p.kind))) {
+      if (!allowed.includes(kind)) problems.push(`The ${board!.name} can't use part kind "${kind}" in BreadPilot yet. Use only ${joinList(allowed.map((k) => `"${k}"`), "or")}.`);
+    }
+  }
   for (const [kind, need] of Object.entries(req.parts) as [PartKind, PartNeed][]) {
     const have = plan.parts.filter((p) => p.kind === kind).length;
     const [one, many] = agentOf(kind).names.label;
@@ -627,14 +654,46 @@ export function planProblems(plan: Plan, req: Requirements): string[] {
     }
   }
   if (plan.parts.length === 0 && !req.onboard) {
-    problems.push(`The plan has no parts. Add at least one ${joinList(AGENT_PACKS.flatMap((p) => (p.agent!.names.short ? [p.agent!.names.short[0]] : [])), "or")} (a plan with no parts is only right for projects that use the Pico's on-board LED).`);
+    if (isArduinoBoard(board)) problems.push(`The plan has no parts. Add at least one ${joinList(agentPacksFor(board).flatMap((p) => (p.agent!.names.short ? [p.agent!.names.short[0]] : [])), "or")} (a plan with no parts is only right for projects that use the ${board!.name}'s own "L" LED).`);
+    else problems.push(`The plan has no parts. Add at least one ${joinList(AGENT_PACKS.flatMap((p) => (p.agent!.names.short ? [p.agent!.names.short[0]] : [])), "or")} (a plan with no parts is only right for projects that use the Pico's on-board LED).`);
   }
   return problems;
 }
 
-export function unsupportedMessage(found: string[]): string {
+export function unsupportedMessage(found: string[], board?: Board): string {
+  if (isArduinoBoard(board)) return boardLimitMessage(found, board!);
   const supports = joinList(AGENT_PACKS.flatMap((p) => (p.agent!.names.supports ? [p.agent!.names.supports] : [])), "and");
   return `This project needs ${found.join(", ")}, which the builder can't wire yet. For now it supports ${supports}, plus the Pico's own LED, temperature sensor and Wi-Fi.`;
+}
+
+/** What BreadPilot builds with on a board, in words ("LEDs, push buttons and knobs"). */
+const supportsOn = (board: Board) => joinList(agentPacksFor(board).flatMap((p) => (p.agent!.names.supports ? [p.agent!.names.supports] : [])), "and");
+
+/** Words that can only mean a network (a refusal needs more certainty than the Pico's network hints: "like a phone ringing" isn't one). */
+const NETWORK_ASKED = /\b(wi-?fi|wlan|bluetooth|ble|internet|network|web ?(?:site|page|server|app)|mqtt|https?|e-?mails?|ntp)\b|\b(?:to|from|on|via|with) (?:my |your |the |a )?(?:smart)?phone\b/i;
+/** "no Wi-Fi", "without using Bluetooth": asked not to have it. */
+const NETWORK_DECLINED = /\b(?:no|without|not|don't|never)\s+(?:(?:use|using|need|needing|want|any|a|an|the|require)\s+)*(?:wi-?fi|wlan|bluetooth|ble|internet|network)(?:\s*(?:,|or|and|nor)\s*(?:wi-?fi|wlan|bluetooth|ble|internet|network))*\b/gi;
+
+/**
+ * M22 U10a: what an idea asks of the Arduino Uno R3 that it doesn't have in BreadPilot: a part not
+ * checked at 5 V yet, Wi-Fi or Bluetooth, the chip's own temperature. Empty on the Pico and for an idea
+ * the Uno can do. Labels for the user, in the idea's terms.
+ */
+export function boardLimits(text: string, req: Requirements, board?: Board): string[] {
+  if (!isArduinoBoard(board)) return [];
+  const allowed = new Set(agentPacksFor(board).map((p) => p.meta.kind));
+  const out = (Object.keys(req.parts) as PartKind[]).filter((k) => !allowed.has(k)).map((k) => agentOf(k).names.label[0]);
+  const asked = text.replace(NETWORK_DECLINED, " ");
+  if (NETWORK_ASKED.test(asked)) out.push(/\b(bluetooth|ble)\b/i.test(asked) ? "Bluetooth" : "Wi-Fi or a network");
+  if (chipTemperatureOnly(tokenize(text))) out.push("a temperature reading of its own (the Uno's chip has no sensor BreadPilot can read)");
+  return [...new Set(out)];
+}
+
+/** Why an idea can't be built on the Uno, and the board that can do it. */
+export function boardLimitMessage(found: string[], board: Board): string {
+  // The Pico's wording compares with the OLED, which the Uno doesn't have here either.
+  const names = found.map((f) => (f === UNSUPPORTED_DISPLAY ? "a display" : f));
+  return `This project needs ${joinList(names, "and")}, which BreadPilot can't do on the ${board.name} yet. So far, on the ${board.name} it builds with ${supportsOn(board)}, the parts checked at 5 V, plus its own "L" LED. The Raspberry Pi Pico 2 W can do more: pick it with Change next to the idea box.`;
 }
 
 /** The minimum parts the request needs, as layout requests (used to detect impossible requests early). */

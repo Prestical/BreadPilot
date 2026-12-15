@@ -3,7 +3,8 @@
 // (rebuilt when they change), listens on 127.0.0.1 and indexes new documentation in the background.
 
 import type { ProcessMetric } from "./memory";
-import { behaviourCheck } from "./agent/behaviour";
+import { behaviourCheck, unoBehaviourCheck } from "./agent/behaviour";
+import { arduinoTools } from "./arduino";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { FastifyInstance } from "fastify";
@@ -151,6 +152,7 @@ export async function startApi(opts: StartOptions): Promise<RunningApi> {
     progress: progressBus(),
     search: async (q) => (await rag.search(q, { board: "pico-2-w", k: 2 })).hits.map((h) => ({ content: h.content, citation: h.citation })),
     behaviour: behaviourCheck,
+    arduino: { ...arduinoTools(), behaviour: unoBehaviourCheck },
     log: (m) => log(m),
     appVersion: opts.appVersion ?? null,
   };

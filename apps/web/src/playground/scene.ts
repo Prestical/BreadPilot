@@ -2,7 +2,7 @@
 // ghost of what the next click would add (the part under the pointer, the wire from its first end).
 // The circuit's own scene is made once per change (playgroundBoard); the ghost is laid over it on
 // every hover (withGhost), so the parts already on the board keep their shapes.
-import { resolveBuild, type Build, type Resolved } from "@breadpilot/circuit-core";
+import { PICO_2_W, resolveBuild, type Build, type Resolved } from "@breadpilot/circuit-core";
 import { resolvedWires, type SceneModel, type ScenePart, type SceneWire } from "../scene/model";
 import { targetKey, type Target } from "../scene/targets";
 import { addPart, addWire, defOf, legByLeg, legsAt, withRoles } from "./playground";
@@ -15,10 +15,12 @@ export interface Table {
 
 export function playgroundBoard(build: Build): Table {
   const { resolved } = resolveBuild(withRoles(build));
-  if (!resolved) return { model: { pico: "done", parts: [], wires: [], highlights: [], focus: null }, resolved };
+  if (!resolved) return { model: { pico: "done", ...(build.boardId === PICO_2_W.id ? {} : { board: build.boardId }), parts: [], wires: [], highlights: [], focus: null }, resolved };
   const parts: ScenePart[] = resolved.parts.map((part) => ({ part, state: "done" }));
   const wires = resolvedWires(resolved, build.wires, () => "done");
-  return { model: { pico: "done", parts, wires, highlights: [], focus: null }, resolved };
+  // The Uno (M22) is drawn beside the breadboard; the Pico's model stays as it always was.
+  const board = build.boardId === PICO_2_W.id ? {} : { board: build.boardId };
+  return { model: { pico: "done", ...board, parts, wires, highlights: [], focus: null }, resolved };
 }
 
 /** The part or wire the next click would add, see-through, or nothing. */

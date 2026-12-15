@@ -1,4 +1,5 @@
 // M22 U7: from an Uno sketch to a runnable .hex: the C++ checker first, then a lesson's own compiled program when the source is unchanged, otherwise the engine's compiler (POST /api/arduino/compile).
+import { plainProblem } from "@breadpilot/arduino/plain";
 import { checkArduino, formatWire, getBoard, UNO_R3, type Build, type CodeIssue } from "@breadpilot/circuit-core";
 
 /** A board programmed in Arduino C++ (the Uno), by the board file's pin naming. */
@@ -17,30 +18,6 @@ export interface UnoProgram {
   /** No compiler here (the website, or an app without one): the sketch itself is fine as far as the checker sees. */
   noCompiler?: boolean;
 }
-
-/** The compiler's problem kinds in plain words; a kind without its own words gives the compiler's text. */
-const KINDS: Record<string, string> = {
-  compileTimeout: "compiling took too long",
-  extraClosingBrace: 'there is one "}" too many here',
-  memoryTooBig: "the program's variables need more memory than the Uno has",
-  missingClosingBrace: 'a "}" is missing: every "{" needs its "}"',
-  missingLoop: "the sketch has no loop() function",
-  missingParenthesis: 'a ")" is missing',
-  missingSemicolon: 'a ";" is missing at the end of this line',
-  missingSetup: "the sketch has no setup() function",
-  missingValue: "a value is missing here",
-  notDeclared: '"{name}" isn\'t known here: check its spelling and capitals, or declare it first',
-  programTooBig: "the program is too big for the Uno's memory",
-  redefined: '"{name}" is defined twice',
-  sketchTooLong: "the sketch is too long",
-  strayCharacter: "this line has a character C++ doesn't use here (often a typographic quote from a document)",
-  tooFewArguments: "this call needs more values between its brackets",
-  tooManyArguments: "this call has too many values between its brackets",
-  undefinedFunction: "the function {name}() is called but never written",
-  unknownType: '"{name}" isn\'t a type the Uno knows',
-};
-const plain = (p: { key: string; vars: Record<string, string>; message: string }) =>
-  KINDS[p.key] ? KINDS[p.key]!.replace(/\{(\w+)\}/g, (w, n: string) => p.vars[n] ?? w) : `the compiler says: ${p.message}`;
 
 /** The compile route's refusals by code; others show the route's own text (it already says what to do). */
 const API: Record<string, string> = {
@@ -83,7 +60,7 @@ export async function unoProgram(source: string, build: Build, precompiled?: Pre
   return {
     problems: (body.problems ?? [])
       .filter((p) => p.severity === "error")
-      .map((p) => ({ ...(p.line ? { line: p.line } : {}), message: plain(p) })),
+      .map((p) => ({ ...(p.line ? { line: p.line } : {}), message: plainProblem(p) })),
   };
 }
 

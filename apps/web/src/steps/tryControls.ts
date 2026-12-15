@@ -182,11 +182,12 @@ export function moduleText(type: string, s: { on: number; freq: number } | undef
 }
 
 /** How a run ended, in plain words, with the main.py line of an error. */
-export function endText(end: { ended: string; error?: { type: string; message: string; line?: number } }): string {
-  if (end.ended === "error" && end.error) return `Stopped with ${end.error.type}: ${end.error.message}${end.error.line ? ` (line ${end.error.line})` : ""}. On the Pico it stops there the same way.`;
+/** `board`: the simulated board's short name ("Pico", "Uno"). */
+export function endText(end: { ended: string; error?: { type: string; message: string; line?: number } }, board = "Pico"): string {
+  if (end.ended === "error" && end.error) return `Stopped with ${end.error.type}: ${end.error.message}${end.error.line ? ` (line ${end.error.line})` : ""}. On the ${board} it stops there the same way.`;
   if (end.ended === "finished") return "The program finished.";
   if (end.ended === "stopped") return "Stopped.";
   if (end.ended === "time limit") return "Stopped after 6 hours.";
-  if (["reset", "soft reset", "bootloader", "deep sleep"].includes(end.ended)) return `The program asked for ${end.ended}: on the Pico it would restart or sleep here.`;
+  if (["reset", "soft reset", "bootloader", "deep sleep"].includes(end.ended)) return `The program asked for ${end.ended}: on the ${board} it would restart or sleep here.`;
   return end.ended;
 }

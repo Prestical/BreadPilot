@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Compiles Arduino Uno sketches offline with the bundled avr-gcc and Arduino AVR core, with the commands and flags arduino-cli uses (M22 U5). Node only.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./plain": "./src/plain.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

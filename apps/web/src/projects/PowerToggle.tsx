@@ -1,6 +1,7 @@
-import type { PowerMode } from "@breadpilot/circuit-core";
+import { getBoard, PICO_2_W, powerModes, type PowerMode } from "@breadpilot/circuit-core";
+import { useBoardChoice } from "../boardChoice";
 import { canWireDirect } from "../demos";
-import { currentPower, useApp } from "../store";
+import { currentPower, shownBoard, useApp } from "../store";
 import { Icon } from "../ui/Icon";
 
 const OPTIONS: { mode: PowerMode; label: string; help: string }[] = [
@@ -22,7 +23,11 @@ export function PowerToggle() {
   const setPower = useApp((s) => s.setPower);
   const busy = useApp((s) => s.agent.busy);
   // An example with more than two powered parts can't be wired direct: the rails only.
+  // M22: the Uno is wired with the rails only (D18): nothing to choose.
+  const picked = useBoardChoice((s) => s.board);
+  const board = useApp((s) => shownBoard(s, picked));
   const railsOnly = useApp((s) => s.source.kind === "demo" && !canWireDirect(s.source.id));
+  if (!powerModes(getBoard(board) ?? PICO_2_W).includes("direct")) return null;
   return (
     <div className="power-toggle" data-tour="power" role="group" aria-label="Power wiring (both modes use the Pico's USB power)">
       <span className="power-label" aria-hidden="true">

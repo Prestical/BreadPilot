@@ -24,7 +24,8 @@
     "check:licences": "node apps/desktop/scripts/check-licences.mjs apps/desktop/.stage",
     "pretest": "npm run gen:parts",
     "arduino:fetch": "node tools/arduino/fetch.mjs",
-    "gen:hex": "npm run gen:hex -w @breadpilot/arduino --"
+    "gen:hex": "npm run gen:hex -w @breadpilot/arduino --",
+    "gen:lesson-hex": "npm run gen:lesson-hex -w @breadpilot/lessons --"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

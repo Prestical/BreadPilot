@@ -1,7 +1,7 @@
 import { picoPinHole, type BuildStep, type Resolved, type ResolvedEnd, type ResolvedPart, type Wire } from "@breadpilot/circuit-core";
 import { BOARD, holePos, parseHoleKey, railPos, type Vec3 } from "./coords";
 import type { JumperState } from "./Jumper";
-import { unoObstacles, unoSocketPos } from "./uno";
+import { unoObstacles, unoSocketPos, unoPos, UNO_SIZE } from "./uno";
 import { shapeBounds, type Box3 } from "./bounds";
 import { partShapes } from "./shapes";
 import { wirePath, wireRoutes } from "./wires";
@@ -29,7 +29,10 @@ export interface ScenePart {
 
 /** Everything the 3D view draws. Built by pure functions so the scene stays a dumb renderer. */
 export interface SceneModel {
+  /** The board's state on the table ("pico": named before M22, it is the board's whichever board it is). */
   pico: "hidden" | "ghost" | "done";
+  /** The board on the table when it isn't the Pico (M22: "arduino-uno-r3"). */
+  board?: string;
   parts: ScenePart[];
   wires: SceneWire[];
   /** Target keys to glow ("27g", "RR-:12", "pin:20"). */
@@ -179,9 +182,11 @@ export function buildScene(resolved: Resolved, wires: Wire[], steps: BuildStep[]
   let focus: Vec3[] | null = null;
   const highlights: string[] = [];
   if (step) {
+    // A board beside the breadboard (the Uno, M22): the header sockets the step is about.
+    const sockets = step.focus.pins ?? [];
     // Intro/Pico/USB steps only move the camera; part and wire steps also light up their holes.
-    if (step.kind === "place-part" || step.kind === "wire" || step.kind === "remove-part" || step.kind === "remove-wire") highlights.push(...step.focus.holes);
-    const pts = step.focus.holes.map((k) => keyPos(k)).filter((p): p is Vec3 => !!p);
+    if (step.kind === "place-part" || step.kind === "wire" || step.kind === "remove-part" || step.kind === "remove-wire") highlights.push(...step.focus.holes, ...sockets.map((n) => `pin:${n}`));
+    const pts = [...step.focus.holes.map((k) => keyPos(k)).filter((p): p is Vec3 => !!p), ...sockets.map((n) => unoSocketPos(n))];
     const current = sceneWires.find((w) => w.id === `w${step.wireIndex}`);
     if (current) pts.push(current.from, current.to);
     focus = pts.length ? pts : null;
@@ -189,6 +194,7 @@ export function buildScene(resolved: Resolved, wires: Wire[], steps: BuildStep[]
 
   return {
     pico: current >= picoStep ? "done" : "ghost",
+    ...(resolved.board.placement.kind === "beside" ? { board: resolved.board.id } : {}),
     parts,
     wires: sceneWires,
     highlights,
@@ -200,10 +206,12 @@ export function buildScene(resolved: Resolved, wires: Wire[], steps: BuildStep[]
  * Where the step pop-up is pinned: just past the board's right edge, level with the step's focus
  * points, so the card never covers the holes, pins or parts the step is about.
  */
-export function popupAnchor(focus: SceneModel["focus"]): [number, number, number] | null {
+export function popupAnchor(focus: SceneModel["focus"], board?: string): [number, number, number] | null {
   if (!focus?.length) return null;
   const sum = focus.reduce((a, p) => [a[0] + p[0], a[1] + p[1], a[2] + p[2]], [0, 0, 0]);
-  return [BOARD.maxX + 3, sum[1] / focus.length + 2, sum[2] / focus.length];
+  // The Uno lies on the breadboard's right: the card goes past it, so it never covers its sockets.
+  const edge = board ? Math.max(BOARD.maxX, unoPos(0, 0)[0], unoPos(0, UNO_SIZE.across)[0]) : BOARD.maxX;
+  return [edge + 3, sum[1] / focus.length + 2, sum[2] / focus.length];
 }
 
 /** Step pop-up size in px (matches .step-pop in styles.css) and the stage areas it must avoid. */

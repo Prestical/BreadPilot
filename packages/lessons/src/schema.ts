@@ -116,7 +116,7 @@ function circuit(v: unknown, path: string): Circuit {
       props: opt(q, "props", (r, rp) => record(r, rp, (x2, p2) => (typeof x2 === "number" ? x2 : str(x2, p2))), p),
     });
   });
-  const gpioModes = opt(o, "gpioModes", (x, p) => record(x, p, (m, mp) => str(m, mp, { pattern: /^(out|pwm|in|in_pullup|in_pulldown|adc|i2c[01]_(sda|scl)|spi[01]_(rx|tx|sck|csn)|uart[01]_(tx|rx))$/ }) as never, /^GP\d{1,2}$/), path);
+  const gpioModes = opt(o, "gpioModes", (x, p) => record(x, p, (m, mp) => str(m, mp, { pattern: /^(out|pwm|in|in_pullup|in_pulldown|adc|i2c[01]_(sda|scl)|spi[01]_(rx|tx|sck|csn)|uart[01]_(tx|rx))$/ }) as never, /^(GP\d{1,2}|[DA]\d{1,2})$/), path);
   return clean({ parts, wires: texts(o.wires, `${path}.wires`), gpioModes, broken: opt(o, "broken", (x, p) => str(x, p, { pattern: CHECK_CODE }), path) });
 }
 

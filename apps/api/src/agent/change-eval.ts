@@ -4,7 +4,7 @@
 // pass today's checks. Vague plans and waiting changes are approved as they are, like the model
 // test does. The code before and after is kept for Claude's review: "correct" here is still
 // "passes the checks", not "works on the Pico".
-import { canonicalJson, checkMicroPython, getBoard, type PlacedBlock } from "@breadpilot/circuit-core";
+import { canonicalJson, checkCode, getBoard, type PlacedBlock } from "@breadpilot/circuit-core";
 import { approvePlan, createProject, reviseProject, type AgentDeps } from "./pipeline";
 import type { Project } from "./project";
 
@@ -81,7 +81,7 @@ export async function runChangeCase(deps: AgentDeps, c: ChangeCase): Promise<Cha
   const partsAfter = countParts(p.build?.blocks);
   const { kept, moved } = keptParts(before.build!.blocks, p.build?.blocks ?? []);
   const board = getBoard(p.board)!;
-  const codeOk = !!p.build?.code && checkMicroPython(p.build.code, p.build.build, board).ok;
+  const codeOk = !!p.build?.code && checkCode(p.build.code, p.build.build, board).ok;
   const partsMatch = sameCounts(partsAfter, c.expect.parts);
   return {
     ...base,

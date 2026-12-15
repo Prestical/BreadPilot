@@ -14,16 +14,19 @@
 import {
   BREADBOARD,
   buildNets,
-  checkMicroPython,
+  checkCode,
   formatWire,
+  getBoard,
   getComponent,
   holeKey,
-  isBlockedByPico,
+  isBlockedByBoard,
   parseHole,
   PACKS,
   PICO_2_W,
   resolveBuild,
+  UNO_R3,
   validateBuild,
+  type Board,
   type Build,
   type CodeCheckReport,
   type Column,
@@ -36,11 +39,20 @@ import {
 import { i2cSetup } from "@breadpilot/circuit-core";
 import { targetToEndpoint } from "../tutorial/engine";
 import { targetKey, type Target } from "../scene/targets";
+import { arduinoStarter } from "../run/uno";
 
 export const EMPTY_BUILD: Build = { boardId: PICO_2_W.id, parts: [], wires: [], gpioModes: {} };
+/** An empty board of this kind (M22: the Playground builds on the board picked in the room). */
+export const emptyBuild = (boardId: string): Build => (boardId === PICO_2_W.id ? EMPTY_BUILD : { ...EMPTY_BUILD, boardId });
+/** The build's board (the Pico for a build that names none it knows). */
+export const boardOf = (build: Build): Board => getBoard(build.boardId) ?? PICO_2_W;
+const isUno = (build: Build) => boardOf(build).codeLanguage === "arduino-cpp";
 
 /** The parts of the course 1 lessons, the tray's default. */
 export const COURSE_PARTS = ["led-5mm", "resistor", "button-6mm", "potentiometer", "passive-buzzer", "oled-sh1106-i2c", "dht11"];
+/** The parts checked on the Arduino Uno R3's 5 V so far (M22): the Uno's tray. */
+export const UNO_PARTS = ["led-5mm", "resistor", "button-6mm", "potentiometer"];
+export const trayOf = (build: Build): string[] => (isUno(build) ? UNO_PARTS : COURSE_PARTS);
 
 /** Resistor values a learner can pick (ohms): the ones the lessons use, and the usual neighbours. */
 export const RESISTOR_OHMS = [100, 220, 330, 1000, 4700, 10000];
@@ -122,7 +134,7 @@ export function legsAt(type: string, hole: string): Record<string, string> | str
 export function holeProblem(build: Build, key: string): string | null {
   const hole = parseHole(key);
   if (!hole) return "That isn't a hole of the breadboard.";
-  if (isBlockedByPico(hole)) return `Hole ${key} is under the Pico board, so a leg can't go there.`;
+  if (isBlockedByBoard(boardOf(build), hole)) return `Hole ${key} is under the Pico board, so a leg can't go there.`;
   const part = build.parts.find((p) => Object.values(p.legs).includes(key));
   if (part) return `Hole ${key} already holds ${part.ref}. Each leg needs its own hole.`;
   const { resolved } = resolveBuild({ ...build, gpioModes: {} });
@@ -150,22 +162,25 @@ export function addPart(build: Build, type: string, legs: Record<string, string>
 
 // ---------- Wires ----------
 
-const GROUND_PINS = new Set(PICO_2_W.pins.filter((p) => p.type === "ground").map((p) => p.phys));
-const POWER_PINS = new Set(PICO_2_W.pins.filter((p) => p.type === "power").map((p) => p.phys));
+const pinsOfType = (board: Board, type: string) => new Set(board.pins.filter((p) => p.type === type).map((p) => p.phys));
+const GROUND_PINS = { [PICO_2_W.id]: pinsOfType(PICO_2_W, "ground"), [UNO_R3.id]: pinsOfType(UNO_R3, "ground") } as Record<string, Set<number>>;
+const POWER_PINS = { [PICO_2_W.id]: pinsOfType(PICO_2_W, "power"), [UNO_R3.id]: pinsOfType(UNO_R3, "power") } as Record<string, Set<number>>;
 const SIGNAL_COLORS = ["yellow", "green", "blue", "orange", "white", "purple"];
 
 /** A wire's colour by what it carries, the way the guided builds colour them: GND black, power red. */
 export function wireColor(build: Build, a: Target, b: Target): string {
   const is = (t: Target, pins: Set<number>, rail: "+" | "-") => (t.kind === "pin" && pins.has(t.phys)) || (t.kind === "rail" && t.rail.endsWith(rail));
-  if (is(a, GROUND_PINS, "-") || is(b, GROUND_PINS, "-")) return "black";
-  if (is(a, POWER_PINS, "+") || is(b, POWER_PINS, "+")) return "red";
+  const ground = GROUND_PINS[build.boardId] ?? pinsOfType(boardOf(build), "ground");
+  const power = POWER_PINS[build.boardId] ?? pinsOfType(boardOf(build), "power");
+  if (is(a, ground, "-") || is(b, ground, "-")) return "black";
+  if (is(a, power, "+") || is(b, power, "+")) return "red";
   const signals = build.wires.filter((w) => w.color && SIGNAL_COLORS.includes(w.color)).length;
   return SIGNAL_COLORS[signals % SIGNAL_COLORS.length]!;
 }
 
 export function addWire(build: Build, a: Target, b: Target): Result {
   if (targetKey(a) === targetKey(b)) return { ok: false, message: "Both ends are in the same place. Click another hole, pin or rail for the other end." };
-  const wire: Wire = { from: targetToEndpoint(a), to: targetToEndpoint(b), color: wireColor(build, a, b) };
+  const wire: Wire = { from: targetToEndpoint(a, boardOf(build)), to: targetToEndpoint(b, boardOf(build)), color: wireColor(build, a, b) };
   const next = { ...build, wires: [...build.wires, wire] };
   const index = next.wires.length - 1;
   const issue = resolveBuild(next).issues.find((i) => i.wires?.includes(index));
@@ -264,6 +279,8 @@ const LESSON_OF_PART: Record<string, string> = {
 };
 
 export function lessonFor(issue: Issue, build: Build): string | undefined {
+  // Course 1 teaches the Pico; the Uno has no course in the app yet.
+  if (isUno(build)) return undefined;
   if (LESSON_OF[issue.code]) return LESSON_OF[issue.code];
   for (const ref of issue.parts ?? []) {
     const type = build.parts.find((p) => p.ref === ref)?.type;
@@ -303,6 +320,8 @@ export function circuitOf(build: Build): Build {
  * learner fills in what the circuit should do.
  */
 export function starterCode(build: Build): string {
+  // The Uno's language: an Arduino C++ sketch with each wired pin set up (M22).
+  if (isUno(build)) return arduinoStarter(withRoles(build));
   const roles = pinRoles(build);
   const modes = Object.fromEntries(roles.map((r) => [r.gpio, r.mode]));
   const names = new Set<string>();
@@ -366,10 +385,14 @@ export function starterCode(build: Build): string {
  * and an unused pin harms nothing.
  */
 export function codeCheck(code: string, build: Build): CodeCheckReport {
-  const r = checkMicroPython(code, circuitOf(build), PICO_2_W);
-  const issues = r.issues.map((i) => (i.code === "C006" ? { ...i, severity: "warning" as const } : i));
+  const r = checkCode(code, circuitOf(build), boardOf(build));
+  // C006 (Pico) and its Arduino twin: a wired pin the program doesn't use yet.
+  const issues = r.issues.map((i) => (i.code === "C006" || i.code === UNUSED_PIN_ARDUINO ? { ...i, severity: "warning" as const } : i));
   return { ...r, issues, ok: !issues.some((i) => i.severity === "error") };
 }
+
+/** The Arduino checker's "a wired pin the sketch never uses" code (a warning already; listed for clarity). */
+const UNUSED_PIN_ARDUINO = "A016";
 
 /** Why the program can't run yet (nothing unsafe is ever run), or null when it can. */
 export function runBlocked(build: Build, code: string): string | null {

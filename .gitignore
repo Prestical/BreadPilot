@@ -29,6 +29,8 @@ docs/learning/curriculum.md
 docs/3d-rendering.md
 # The built-in course's lessons ship inside the app only, not in the repository
 data/lessons/course-1/
+# The Arduino Uno R3 course (M22), app-only like course 1
+data/lessons/uno-course-1/
 
 # Local data (exported projects, eval results)
 .local/

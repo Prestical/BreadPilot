@@ -17,6 +17,8 @@ interface Props {
   hasCode?: boolean;
   /** M9: this version is a change: the steps can be only the changes or all of them. */
   change?: BuildView["change"];
+  /** The board's short name ("Pico", "Uno"). */
+  board?: string;
 }
 
 /** M9: which steps are shown after a change, with the switch to the other list. */
@@ -33,7 +35,7 @@ function ChangeNote({ change }: { change: NonNullable<BuildView["change"]> }) {
   );
 }
 
-export function StepCard({ steps, docked = false, need, hasCode = false, change }: Props) {
+export function StepCard({ steps, docked = false, need, hasCode = false, change, board = "Pico" }: Props) {
   const stepIndex = useApp((s) => s.stepIndex);
   const setStep = useApp((s) => s.setStep);
   const setCodeOpen = useApp((s) => s.setCodeOpen);
@@ -85,7 +87,7 @@ export function StepCard({ steps, docked = false, need, hasCode = false, change 
         </button>
         {last && hasCode ? (
           <button type="button" className="primary" onClick={() => setCodeOpen(true)}>
-            Put it on your Pico <Icon name="arrow-right" />
+            Put it on your {board} <Icon name="arrow-right" />
           </button>
         ) : (
           <button type="button" className="primary" onClick={() => setStep(step.index + 1)} disabled={last}>

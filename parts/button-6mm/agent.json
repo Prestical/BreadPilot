@@ -11,5 +11,11 @@
     "imports": ["from machine import Pin"],
     "handoff": ["| {gpio} | {phys} | {refs} | {mode} | `Pin({g}, Pin.IN, Pin.PULL_UP)  (reads 0 while pressed)` |"],
     "ragQuery": "GPIO digital input with pull-up resistor"
+  },
+  "arduino": {
+    "pinLine": "push button {ref} on pin {g}: pinMode({g}, INPUT_PULLUP); digitalRead({g}) is LOW while pressed and HIGH when released.",
+    "handoff": [
+      "| {gpio} | {refs} | {mode} | `pinMode({g}, INPUT_PULLUP)  (reads LOW while pressed)` |"
+    ]
   }
 }

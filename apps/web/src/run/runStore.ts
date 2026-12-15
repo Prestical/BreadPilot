@@ -22,6 +22,8 @@ export interface RunRequest {
   files: Record<string, string>;
   /** The table the circuit is on. */
   area: AreaId;
+  /** An Arduino Uno R3 program, compiled (M22): runs on the emulated Uno instead of MicroPython. */
+  hex?: string;
 }
 
 export interface Run extends RunRequest {
@@ -105,11 +107,12 @@ export const useRun = create<RunStore>((set, get) => {
       set({ run });
       try {
         // MicroPython and the worker load on the first run only.
-        const { startPreview, previewAvailable } = await import("@breadpilot/sim/browser");
+        const { startPreview, startUnoPreview, previewAvailable } = await import("@breadpilot/sim/browser");
         if (get().run?.id !== id) return;
         if (!previewAvailable()) throw new Error("The simulator needs BreadPilot's own page. Restart the app and try again.");
-        const p = startPreview({
+        const p = (req.hex !== undefined ? startUnoPreview : startPreview)({
           code: req.code,
+          hex: req.hex ?? "",
           circuit: req.build,
           files: req.files,
           onEvents: (events) => {

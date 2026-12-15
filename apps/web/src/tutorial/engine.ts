@@ -1,6 +1,6 @@
 // Tutorial engine: pure functions, unit-tested in apps/web/test/tutorial.test.ts.
 
-import { formatWire, parseConnections, PICO_2_W, resolveBuild, validateBuild, type Build, type Endpoint, type Issue, type Wire } from "@breadpilot/circuit-core";
+import { formatWire, parseConnections, PICO_2_W, resolveBuild, validateBuild, type Board, type Build, type Endpoint, type Issue, type Wire } from "@breadpilot/circuit-core";
 import { parseTargetKey, targetKey, targetMatches, type Target } from "../scene/targets";
 import type { Chapter, Expectation } from "./chapters";
 
@@ -16,9 +16,10 @@ export function chapterBuild(chapter: Chapter, extraWires: Wire[] = []): Build {
   return { boardId: PICO_2_W.id, parts: chapter.parts ?? [], wires: [...parsed.wires, ...extraWires], gpioModes: chapter.gpioModes ?? {} };
 }
 
-export function targetToEndpoint(t: Target): Endpoint {
+/** A clicked target as a wire end; a pin is one of `board`'s (the Pico unless the Playground's board is another, M22). */
+export function targetToEndpoint(t: Target, board: Board = PICO_2_W): Endpoint {
   if (t.kind === "pin") {
-    const pin = PICO_2_W.pins.find((p) => p.phys === t.phys)!;
+    const pin = board.pins.find((p) => p.phys === t.phys)!;
     return { kind: "pico", phys: pin.phys, label: pin.name };
   }
   if (t.kind === "rail") return { kind: "rail", rail: t.rail, row: t.row };

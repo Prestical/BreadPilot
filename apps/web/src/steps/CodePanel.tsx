@@ -7,6 +7,8 @@ import { checkDraft, editKey, insertIndent, loadEdit, saveEdit } from "./codeEdi
 import { PlanView } from "../ui/StageOverlay";
 import { PicoBuild } from "./PicoBuild";
 import { RunButton } from "../run/RunBar";
+import { UnoActions, type UnoProblem } from "../run/UnoActions";
+import { isSketchBoard } from "../boards";
 import { useRun } from "../run/runStore";
 import { useApp } from "../store";
 import { setReportState, untestedParts } from "../ui/report";
@@ -34,8 +36,9 @@ function IssueList({ issues }: { issues: CodeIssue[] }) {
     <ul className="small">
       {issues.map((i, n) => (
         <li key={n}>
+          {/* The Arduino checker's messages name their line themselves; its `body` is the text without it. */}
           {i.line ? `Line ${i.line}: ` : ""}
-          {i.message}
+          {i.line && i.body ? i.body : i.message}
         </li>
       ))}
     </ul>
@@ -61,6 +64,11 @@ export function CodePanel({ p }: { p: ApiProject }) {
   const [copied, setCopied] = useState(false);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const edited = draft !== generated;
+  // M22 U10d: an Arduino board's program is a sketch: compiled, then run, sent over USB or downloaded.
+  const sketch = isSketchBoard(p.board);
+  const file = sketch ? "sketch.ino" : "main.py";
+  const [compileProblems, setCompileProblems] = useState<UnoProblem[]>([]);
+  useEffect(() => setCompileProblems([]), [draft, b.build]);
 
   // Another project (or a regenerated one) → show its own code and edits.
   useEffect(() => {
@@ -109,7 +117,7 @@ export function CodePanel({ p }: { p: ApiProject }) {
       <div className="code-main">
         <div className="code-head">
           <span className="eyebrow">
-            main.py {edited && <span className="edited-badge">edited</span>}
+            {file} {edited && <span className="edited-badge">edited</span>}
           </span>
           <span className="code-actions">
             <span className="view-switch" role="group" aria-label="Code view">
@@ -130,9 +138,12 @@ export function CodePanel({ p }: { p: ApiProject }) {
             <button type="button" className="btn small-btn" onClick={() => void copy()}>
               {copied ? "Copied" : "Copy"}
             </button>
-            <button type="button" className="btn small-btn" onClick={() => download("main.py", draft)}>
-              Download
-            </button>
+            {/* A sketch's Download (beside Send to Uno) saves the folder the Arduino IDE needs. */}
+            {!sketch && (
+              <button type="button" className="btn small-btn" onClick={() => download("main.py", draft)}>
+                Download
+              </button>
+            )}
             {edited && (
               <button type="button" className="btn small-btn" onClick={reset}>
                 Reset
@@ -142,7 +153,7 @@ export function CodePanel({ p }: { p: ApiProject }) {
         </div>
 
         {view === "preview" ? (
-          <pre ref={codeRef} className="code numbered" tabIndex={0} aria-label="MicroPython code (preview)">
+          <pre ref={codeRef} className="code numbered" tabIndex={0} aria-label={sketch ? "Arduino sketch (preview)" : "MicroPython code (preview)"}>
             <code>
               {draft.replace(/\n$/, "").split("\n").map((line, i) => (
                 <span key={i} className={i + 1 === shownLine ? "ln ln-error" : "ln"}>
@@ -159,14 +170,14 @@ export function CodePanel({ p }: { p: ApiProject }) {
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
-            aria-label="Edit main.py"
+            aria-label={`Edit ${file}`}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               // Tab indents (4 spaces, like the generated code) instead of leaving the editor.
               if (e.key !== "Tab" || e.shiftKey) return;
               e.preventDefault();
               const el = e.currentTarget;
-              const next = insertIndent(el.value, el.selectionStart, el.selectionEnd);
+              const next = insertIndent(el.value, el.selectionStart, el.selectionEnd, sketch ? 2 : 4);
               setDraft(next.text);
               requestAnimationFrame(() => el.setSelectionRange(next.cursor, next.cursor));
             }}
@@ -177,7 +188,19 @@ export function CodePanel({ p }: { p: ApiProject }) {
       {/* Right: is it safe to run, put it on the Pico, what it does. */}
       <div className="code-aside">
         {/* 20.6a: the program runs on the 3D build table; the panel slides away so the board shows. */}
-        <RunButton title={p.title} code={draft} build={b.build} files={driverFiles} area="build" blocked={blocked} onStart={() => setCodeOpen(false)} />
+        {sketch ? (
+          <UnoActions title={p.title} area="build" code={draft} build={b.build} precompiled={b.program} blocked={blocked} onStart={() => setCodeOpen(false)} onProblems={setCompileProblems} />
+        ) : (
+          <RunButton title={p.title} code={draft} build={b.build} files={driverFiles} area="build" blocked={blocked} onStart={() => setCodeOpen(false)} />
+        )}
+        {compileProblems.length > 0 && (
+          <div className="feedback bad" role="status">
+            <p>
+              <strong>{compileProblems.length === 1 ? "One thing to fix first:" : `${compileProblems.length} things to fix first:`}</strong>
+            </p>
+            <IssueList issues={compileProblems.map((x) => ({ code: "COMPILE", severity: "error", ...x }))} />
+          </div>
+        )}
 
         {!edited && check?.ok && (
           <div className="feedback good">
@@ -206,7 +229,7 @@ export function CodePanel({ p }: { p: ApiProject }) {
 
         {!edited && b.behaviour && <BehaviourBlock behaviour={b.behaviour} />}
 
-        <PicoBuild title={p.title} code={draft} drivers={drivers} blocked={blocked} onBuilt={untested.length ? () => setReportState(p.id, "built") : undefined} />
+        {!sketch && <PicoBuild title={p.title} code={draft} drivers={drivers} blocked={blocked} onBuilt={untested.length ? () => setReportState(p.id, "built") : undefined} />}
 
         {b.codeExplanation && (
           <section>
@@ -222,7 +245,7 @@ export function CodePanel({ p }: { p: ApiProject }) {
               {warnings.map((i, n) => (
                 <li key={n}>
                   {i.line ? `Line ${i.line}: ` : ""}
-                  {i.message}
+                  {i.line && i.body ? i.body : i.message}
                 </li>
               ))}
             </ul>
@@ -232,10 +255,20 @@ export function CodePanel({ p }: { p: ApiProject }) {
         {plan && (
           <details className="small plan-details">
             <summary>Plan</summary>
-            <PlanView plan={plan} />
+            <PlanView plan={plan} board={p.board} />
           </details>
         )}
 
+        {sketch ? (
+          <details className="small">
+            <summary>Use the Arduino IDE instead</summary>
+            <ol className="howto">
+              <li>Click Download and unzip the file: it holds a folder with the sketch.</li>
+              <li>Open the .ino file in the Arduino IDE.</li>
+              <li>Pick the board “Arduino Uno” and its port, then click Upload.</li>
+            </ol>
+          </details>
+        ) : (
         <details className="small">
           <summary>Copy the files by hand (Thonny)</summary>
           <ol className="howto">
@@ -254,6 +287,7 @@ export function CodePanel({ p }: { p: ApiProject }) {
             </li>
           </ol>
         </details>
+        )}
 
         {b.citations.length > 0 && (
           <details className="small">

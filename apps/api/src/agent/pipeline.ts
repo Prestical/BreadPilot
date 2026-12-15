@@ -14,11 +14,11 @@
 import { randomUUID } from "node:crypto";
 import {
   buildSteps,
-  checkMicroPython,
+  checkCode,
   getBoard,
   layoutProject,
   LayoutError,
-  PICO_2_W,
+  powerModes,
   packByKind,
   stableRequests,
   changeSteps,
@@ -32,14 +32,15 @@ import {
 } from "@breadpilot/circuit-core";
 import { assertEngineBuild } from "./gate";
 import { addUsage, LlmError, type LlmCallOptions, type LlmClient, type LlmResult, type TokenUsage } from "./llm";
-import { AGENT_PACKS, agentOf, joinList } from "./packText";
+import { AGENT_PACKS, agentOf, agentPacksFor, isArduinoBoard, joinList } from "./packText";
 import type { ProgressBus } from "./progress";
 import { currentPlan, type BehaviourSummary, type LlmChoice, type Project, type ProjectBuild, type ProjectStore, type StageEvent } from "./project";
 import { claimWords } from "@breadpilot/sim";
-import { codeMessages, importBlock, intakeMessages, needsNetwork, pinTable, planMessages, type ClaimPhrases, type CodeChange } from "./prompts";
+import { codeMessages, importBlock, intakeMessages, needsNetwork, pinTable, planMessages, sketchPinTable, type ClaimPhrases, type CodeChange } from "./prompts";
 import { repairProblems } from "./repair";
+import { compileIssues, forbiddenInSketch, layoutForBuild, programOf, type ArduinoTools } from "./sketch";
 import { addVersion, currentVersionOf, ensureVersions, restoreVersion, RestoreError, syncCurrent } from "./versions";
-import { analyzeIdea, mergeRequirements, minimumParts, planProblems, unsupportedMessage, type Requirements } from "./requirements";
+import { analyzeIdea, boardLimitMessage, boardLimits, mergeRequirements, minimumParts, planProblems, unsupportedMessage, type Requirements } from "./requirements";
 import { codeSchemaFor, IntakeSchema, normalizeIntake, normalizePlan, PlanSchema, type Plan } from "./schemas";
 
 export const MAX_REPAIRS = 3;
@@ -76,6 +77,15 @@ export interface AgentDeps {
    * error; warnings are kept with the project.
    */
   behaviour?: (code: string, build: Build, claims: { when: string; then: string }[]) => Promise<Omit<BehaviourSummary, "ok">>;
+  /** M22 U10b: the Arduino compiler and the emulated Uno; without it there are no Uno projects. */
+  arduino?: ArduinoTools;
+}
+
+const NO_ARDUINO = "The Arduino compiler isn't installed with this copy of BreadPilot.";
+
+/** M22 U10b: an Uno project needs the compiler from the start; without it nothing is begun and the user is told what to do. */
+async function arduinoBlocked(deps: AgentDeps): Promise<string | null> {
+  return deps.arduino ? deps.arduino.blocked() : NO_ARDUINO;
 }
 
 /** `background`: return as soon as the request is accepted; the run continues and reports
@@ -257,9 +267,11 @@ export async function createProject(deps: AgentDeps, idea: string, board = "pico
   if (text.length > 2000) throw new AgentError("Please keep the idea under 2000 characters.", 400);
   const canonical = getBoard(board)?.id;
   if (!canonical) throw new AgentError(`Unknown board "${board}".`, 400);
-  // M22 U10 brings Build mode to the Arduino Uno R3; until then the AI makes Pico projects only.
-  if (getBoard(board)!.codeLanguage !== "micropython") throw new AgentError(`Build mode makes projects for the ${PICO_2_W.name} only for now.`, 400);
   if (opts.llm === "openai" && !deps.cloudLlm) throw new AgentError(OPENAI_MISSING, 400);
+  if (isArduinoBoard(getBoard(canonical))) {
+    const blocked = await arduinoBlocked(deps);
+    if (blocked) throw new AgentError(blocked, 503);
+  }
   const at = (deps.now?.() ?? new Date()).toISOString();
   // Stored as FAILED + resumeFrom until the first stage finishes, so a crash mid-run leaves a
   // project that can simply be retried.
@@ -269,7 +281,8 @@ export async function createProject(deps: AgentDeps, idea: string, board = "pico
     board: canonical,
     title: text.slice(0, 60),
     state: "FAILED",
-    power: opts.power ?? "rails",
+    // The page remembers one power choice for every project; a board without it (the Uno: rails only, D18) keeps its own.
+    power: opts.power && powerModes(getBoard(canonical)!).includes(opts.power) ? opts.power : "rails",
     llm: opts.llm ?? "local",
     plans: [],
     events: [],
@@ -288,6 +301,14 @@ export async function createProject(deps: AgentDeps, idea: string, board = "pico
   );
 }
 
+/** A change that asks for a part or feature the project's board doesn't have here is refused at once; the project stays as it is. */
+function refuseChange(change: string, board: Board): void {
+  const req = analyzeIdea(change, board);
+  if (req.unsupported.length) throw new AgentError(unsupportedMessage(req.unsupported, board), 400);
+  const limits = boardLimits(change, req, board);
+  if (limits.length) throw new AgentError(boardLimitMessage(limits, board), 400);
+}
+
 export async function approvePlan(deps: AgentDeps, id: string, feedback?: string, opts: RunOptions = {}): Promise<Project> {
   return schedule(
     deps,
@@ -303,14 +324,13 @@ export async function approvePlan(deps: AgentDeps, id: string, feedback?: string
         currentPlan(p)!.approved = true;
         return { project: p, run: () => runFrom(deps, p, "build") };
       }
-      const found = analyzeIdea(change, board).unsupported;
-      if (found.length) throw new AgentError(unsupportedMessage(found), 400);
+      refuseChange(change, board);
       const revise = async () => {
         const run = new Run(deps, p);
         try {
           const req = mergeRequirements(requirementsOf(p, board), analyzeIdea(change, board));
           const plan = normalizePlan(
-            await run.llm("plan", (o) => clientFor(deps, p).json(PlanSchema, planMessages(p.idea, p.intake!, { feedback: change, previous: currentPlan(p) }), { ...o, maxTokens: MAX_TOKENS.plan })),
+            await run.llm("plan", (o) => clientFor(deps, p).json(PlanSchema, planMessages(p.idea, p.intake!, { feedback: change, previous: currentPlan(p) }, board), { ...o, maxTokens: MAX_TOKENS.plan })),
             req.pins,
           );
           p.plans.push({ ...plan, version: p.plans.length + 1, approved: false, feedback: change });
@@ -365,6 +385,8 @@ export async function retryProject(deps: AgentDeps, id: string, opts: RunOptions
 export async function setPower(deps: AgentDeps, id: string, power: PowerMode): Promise<Project> {
   return schedule(deps, id, async () => {
     const p = await load(deps, id);
+    const at = getBoard(p.board)!;
+    if (!powerModes(at).includes(power)) throw new AgentError(`The ${at.name} is wired with the breadboard rails only, so there is no other power wiring to switch to.`, 400);
     const run = new Run(deps, p);
     const relayout = async () => {
       if (powerOf(p) === power) return p;
@@ -384,7 +406,7 @@ export async function setPower(deps: AgentDeps, id: string, power: PowerMode): P
         // Key order doesn't count: stored blocks come back from JSONB with their keys re-ordered.
         if (canonicalJson(layout.blocks) !== canonicalJson(pb.blocks)) throw new AgentError("Switching the power wiring would change the parts' pins, so it was not applied.", 409);
         assertEngineBuild(layout.build, `${power} layout`);
-        const check = pb.code ? checkMicroPython(pb.code, layout.build, board) : undefined;
+        const check = pb.code ? checkCode(pb.code, layout.build, board) : undefined;
         if (pb.codeCheck?.ok && check && !check.ok) throw new AgentError("The code doesn't match the new wiring, so the switch was not applied.", 409);
         pb.build = layout.build;
         pb.steps = buildSteps(layout.build);
@@ -470,9 +492,12 @@ export async function reviseProject(deps: AgentDeps, id: string, request: string
       if (change.length > 2000) throw new AgentError("Please keep the change under 2000 characters.", 400);
       if (opts.baseCode !== undefined && opts.baseCode.length > 20_000) throw new AgentError("The edited code is too long to start from.", 400);
       const board = getBoard(p.board)!;
-      const found = analyzeIdea(change, board).unsupported;
-      if (found.length) throw new AgentError(unsupportedMessage(found), 400);
+      refuseChange(change, board);
       if (opts.llm === "openai" && !deps.cloudLlm) throw new AgentError(OPENAI_MISSING, 400);
+      if (isArduinoBoard(board)) {
+        const blocked = await arduinoBlocked(deps);
+        if (blocked) throw new AgentError(blocked, 503);
+      }
       if (opts.llm) p.llm = opts.llm;
       const base = opts.baseCode?.trim() ? opts.baseCode : p.build.code;
       const state = p.state;
@@ -481,7 +506,7 @@ export async function reviseProject(deps: AgentDeps, id: string, request: string
         const r = new Run(deps, p);
         try {
           const req = mergeRequirements(requirementsOf(p, board), analyzeIdea(change, board));
-          const next = normalizePlan(await r.llm("plan", (o) => clientFor(deps, p).json(PlanSchema, planMessages(p.idea, p.intake!, { feedback: change, previous: plan }), { ...o, maxTokens: MAX_TOKENS.plan })), req.pins);
+          const next = normalizePlan(await r.llm("plan", (o) => clientFor(deps, p).json(PlanSchema, planMessages(p.idea, p.intake!, { feedback: change, previous: plan }, board), { ...o, maxTokens: MAX_TOKENS.plan })), req.pins);
           const planCount = p.plans.length;
           const sameParts = partsKey(next) === partsKey(plan);
           p.plans.push({ ...next, version: planCount + 1, approved: sameParts, feedback: change });
@@ -613,15 +638,27 @@ async function runFrom(deps: AgentDeps, p: Project, from: Resume): Promise<Proje
   try {
     if (stage === "intake") {
       const req = analyzeIdea(p.idea, board);
-      const intake = normalizeIntake(await run.llm("intake", (o) => clientFor(deps, p).json(IntakeSchema, intakeMessages(p.idea), { ...o, maxTokens: MAX_TOKENS.intake })));
+      const intake = normalizeIntake(await run.llm("intake", (o) => clientFor(deps, p).json(IntakeSchema, intakeMessages(p.idea, board), { ...o, maxTokens: MAX_TOKENS.intake })));
       const questions: string[] = [...req.ambiguous];
+      // M22 U10a: what the Uno can't do in BreadPilot (a part not checked at 5 V, Wi-Fi, its own temperature) ends here, with the board that can.
+      const limits = boardLimits(p.idea, req, board);
+      if (limits.length && !req.unsupported.length) {
+        p.intake = intake;
+        p.title = intake.title;
+        handoff(p, boardLimitMessage(limits, board));
+        return finish(run);
+      }
       if (req.unsupported.length) {
         Object.assign(intake, { clarity: "unsupported", unsupportedParts: req.unsupported });
       } else if (intake.clarity === "unsupported") {
         // The rules found nothing unsupported but the model thinks so: don't block, ask.
         const parts = intake.unsupportedParts.length ? intake.unsupportedParts.join(", ") : "parts that aren't supported";
         // With 29 parts, naming each one makes a paragraph: point to the list instead (M17).
-        questions.push(`This might need ${parts}. Can it be done with the ${AGENT_PACKS.length} parts BreadPilot supports instead (LEDs, buttons, sensors, displays, buzzers and more: see Supported parts)? If not, ask for the handoff bundle.`);
+        questions.push(
+          board.codeLanguage === "arduino-cpp"
+            ? `This might need ${parts}. Can it be done with ${joinList(agentPacksFor(board).map((x) => x.agent!.names.label[0]), "or")} instead (the parts BreadPilot can use on the ${board.name} so far)? If not, ask for the handoff bundle.`
+            : `This might need ${parts}. Can it be done with the ${AGENT_PACKS.length} parts BreadPilot supports instead (LEDs, buttons, sensors, displays, buzzers and more: see Supported parts)? If not, ask for the handoff bundle.`,
+        );
         intake.clarity = "vague";
       }
       if (intake.clarity !== "unsupported" && (req.tooShort || questions.length)) intake.clarity = "vague";
@@ -630,7 +667,7 @@ async function runFrom(deps: AgentDeps, p: Project, from: Resume): Promise<Proje
       p.title = intake.title;
 
       if (intake.clarity === "unsupported") {
-        handoff(p, unsupportedMessage(intake.unsupportedParts.length ? intake.unsupportedParts : ["parts that aren't supported yet"]));
+        handoff(p, unsupportedMessage(intake.unsupportedParts.length ? intake.unsupportedParts : ["parts that aren't supported yet"], board));
         return finish(run);
       }
       const impossible = impossibleRequest(req, board, powerOf(p));
@@ -643,7 +680,7 @@ async function runFrom(deps: AgentDeps, p: Project, from: Resume): Promise<Proje
 
     if (stage === "plan") {
       const req = requirementsOf(p, board);
-      const plan = normalizePlan(await run.llm("plan", (o) => clientFor(deps, p).json(PlanSchema, planMessages(p.idea, p.intake!), { ...o, maxTokens: MAX_TOKENS.plan })), req.pins);
+      const plan = normalizePlan(await run.llm("plan", (o) => clientFor(deps, p).json(PlanSchema, planMessages(p.idea, p.intake!, {}, board), { ...o, maxTokens: MAX_TOKENS.plan })), req.pins);
       // Questions raised by the rules come first, so the user sees them.
       plan.questions = [...new Set([...(p.ruleQuestions ?? []), ...plan.questions])].slice(0, 4);
       const clear = p.intake!.clarity === "clear";
@@ -698,12 +735,11 @@ async function build(run: Run, deps: AgentDeps, board: Board, change?: BuildChan
   for (let attempt = 0; ; attempt++) {
     const plan = currentPlan(p)!;
     const start = performance.now();
-    let problem = planProblems(plan, req).join(" ");
+    let problem = planProblems(plan, req, board).join(" ");
     if (!problem) {
       try {
-        layout = change
-          ? layoutProject(stableRequests(change.stable, planToRequests(plan)), board, { power: powerOf(p), reservedRefs: change.stable.build.parts.map((x) => x.ref) })
-          : layoutProject(planToRequests(plan), board, { power: powerOf(p) });
+        const requests = change ? stableRequests(change.stable, planToRequests(plan)) : planToRequests(plan);
+        layout = layoutForBuild(requests, board, { power: powerOf(p), ...(change ? { reservedRefs: change.stable.build.parts.map((x) => x.ref) } : {}) });
       } catch (err) {
         if (!(err instanceof LayoutError)) throw err;
         problem = err.message;
@@ -718,7 +754,7 @@ async function build(run: Run, deps: AgentDeps, board: Board, change?: BuildChan
       return handoff(p, `The plan couldn't be turned into a breadboard layout that matches the request (${problem}).`);
     }
     const fixed = normalizePlan(
-      await run.llm("plan", (o) => clientFor(deps, p).json(PlanSchema, planMessages(p.idea, p.intake!, { previous: plan, fixError: problem }), { ...o, maxTokens: MAX_TOKENS.plan })),
+      await run.llm("plan", (o) => clientFor(deps, p).json(PlanSchema, planMessages(p.idea, p.intake!, { previous: plan, fixError: problem }, board), { ...o, maxTokens: MAX_TOKENS.plan })),
       req.pins,
     );
     p.plans.push({ ...fixed, version: p.plans.length + 1, approved: true, autoFix: problem });
@@ -755,19 +791,27 @@ async function references(deps: AgentDeps, layout: Layout): Promise<Reference[]>
 
 async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Board, change?: CodeChange): Promise<void> {
   const p = run.p;
+  // M22 U10b: the Uno's program is an Arduino C++ sketch, checked, compiled and then simulated.
+  const sketch = isArduinoBoard(board);
+  if (sketch) {
+    // Also for a project made where the compiler worked and continued where it doesn't (retry works once it does).
+    const blocked = await arduinoBlocked(deps);
+    if (blocked) throw new Error(blocked);
+  }
   const pb = p.build!;
   const plan = currentPlan(p)!;
   // Part colours for the pin table (parts with a "color" prop, e.g. LEDs).
   const colors = Object.fromEntries(layout.build.parts.filter((x) => x.props?.color !== undefined).map((x) => [x.ref, String(x.props!.color)]));
-  const refs = await references(deps, layout);
+  // The documentation search holds the Pico's and MicroPython's documents: nothing for a sketch.
+  const refs = sketch ? [] : await references(deps, layout);
   pb.citations = [...new Set(refs.map((r) => r.citation))];
   const refText = refs.map((r) => `[${r.citation}]\n${r.content}`).join("\n\n");
-  const pins = pinTable(layout.blocks, colors);
-  const network = needsNetwork([p.idea, plan.goal, ...plan.behavior, ...p.plans.map((x) => x.feedback ?? "")].join(" "));
+  const pins = sketch ? sketchPinTable(layout.blocks, colors, board) : pinTable(layout.blocks, colors);
+  const network = !sketch && needsNetwork([p.idea, plan.goal, ...plan.behavior, ...p.plans.map((x) => x.feedback ?? "")].join(" "));
 
   // M18 18.7g: with a simulator, the code AI states what its program does in the circuit's phrases.
   let words: ClaimPhrases | undefined;
-  if (deps.behaviour) {
+  if (sketch ? deps.arduino?.behaviour : deps.behaviour) {
     try {
       words = claimWords(layout.build);
     } catch {
@@ -782,8 +826,20 @@ async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Bo
   // and over or handed off because the AI described it wrongly). A crash is a real bug: full repairs.
   let claimFixed = false;
   for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
-    const out = await run.llm("code", (o) => clientFor(deps, p).json(codeSchemaFor(words), codeMessages(plan, pins, refText, fix, network, importBlock(layout.blocks, network), change, words), { ...o, maxTokens: MAX_TOKENS.code }));
-    const check = checkMicroPython(out.code, layout.build, board);
+    const out = await run.llm("code", (o) => clientFor(deps, p).json(codeSchemaFor(words), codeMessages(plan, pins, refText, fix, network, sketch ? [] : importBlock(layout.blocks, network), change, words, board), { ...o, maxTokens: MAX_TOKENS.code }));
+    let check = checkCode(out.code, layout.build, board);
+    delete pb.program;
+    // M22 U10b: a sketch the checker passes must also compile; the compiler's errors are repaired the same way.
+    if (sketch && check.ok) {
+      const found = forbiddenInSketch(out.code);
+      if (!found.length) {
+        const compiled = await deps.arduino!.compile(out.code);
+        if (compiled.ok && compiled.hex) pb.program = programOf(out.code, compiled.hex);
+        else if (compiled.problems.some((x) => x.key === "compileTimeout")) throw new Error("Compiling the sketch took too long. Try again.");
+        else found.push(...compileIssues(compiled));
+      }
+      if (!pb.program) check = { ...check, ok: false, issues: [...found, ...check.issues] };
+    }
     // No claims field when the circuit has no phrases (codeSchemaFor).
     const claims = out.claims ?? [];
     pb.code = out.code;
@@ -797,7 +853,7 @@ async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Bo
     if (check.ok) {
       // M18 18.7f: the checked code runs on the circuit in the simulator; a crash is repaired like a
       // checker error (never fixed automatically: the model gets the finding and its own line).
-      const behaviour = await simulate(run, deps, out.code, layout.build, claims);
+      const behaviour = await simulate(run, deps, out.code, layout.build, claims, pb.program?.hex);
       if (behaviour) {
         pb.behaviour = behaviour;
         entry.behaviour = behaviour;
@@ -832,7 +888,7 @@ async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Bo
     p,
     simulated
       ? `The wiring and build steps are ready and checked, but the code still ${simulated === "crash" ? "crashed in the simulator" : "didn't do what it said in the simulator"} after ${MAX_REPAIRS + 1} tries.`
-      : `The wiring and build steps are ready and checked, but the local model couldn't write code that matches the wiring after ${MAX_REPAIRS + 1} tries.`,
+      : `The wiring and build steps are ready and checked, but the local model couldn't write code that matches the wiring${sketch ? " and compiles" : ""} after ${MAX_REPAIRS + 1} tries.`,
   );
 }
 
@@ -840,12 +896,13 @@ async function generateCode(run: Run, deps: AgentDeps, layout: Layout, board: Bo
  * Runs the code in the behaviour simulator (when the engine has one). The simulator never blocks a
  * project by failing itself: then the result says it couldn't run.
  */
-async function simulate(run: Run, deps: AgentDeps, code: string, build: Build, claims: { when: string; then: string }[]): Promise<BehaviourSummary | undefined> {
-  if (!deps.behaviour) return undefined;
+async function simulate(run: Run, deps: AgentDeps, code: string, build: Build, claims: { when: string; then: string }[], hex?: string): Promise<BehaviourSummary | undefined> {
+  const uno = hex !== undefined ? deps.arduino?.behaviour : undefined;
+  if (hex !== undefined ? !uno : !deps.behaviour) return undefined;
   const start = performance.now();
   run.start("simulate");
   try {
-    const r = await deps.behaviour(code, build, claims);
+    const r = uno ? await uno(hex!, code, build, claims) : await deps.behaviour!(code, build, claims);
     const summary: BehaviourSummary = { ...r, ok: !r.findings.some((f) => f.severity === "error") };
     // A finding that sends the code back is reported by the caller (retry or error); a clean run here.
     if (summary.ok) {

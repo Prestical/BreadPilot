@@ -5,7 +5,8 @@ import { partsNeeded } from "./projects/parts";
 import { PowerToggle } from "./projects/PowerToggle";
 import { emptyResolved } from "./projects/view";
 import { buildScene } from "./scene/model";
-import { activeBuild, areaOf, rememberedProject, useApp } from "./store";
+import { activeBuild, areaOf, rememberedProject, shownBoard, useApp } from "./store";
+import { boardShort } from "./boards";
 import { usePlayground, useTurnBench } from "./playground/playgroundStore";
 import { playgroundBoard, withAnswer, withGhost } from "./playground/scene";
 import { answerKey } from "./tutorial/player";
@@ -30,6 +31,8 @@ import { StageOverlay } from "./ui/StageOverlay";
 import { StepCard, StepStrip } from "./ui/StepCard";
 import { VersionMenu } from "./ui/VersionMenu";
 import { PartsDialog } from "./ui/PartsDialog";
+import { BoardDialog } from "./ui/BoardDialog";
+import { useBoardChoice } from "./boardChoice";
 import { LessonTree } from "./ui/LessonTree";
 import { RunBar } from "./run/RunBar";
 import { useRun } from "./run/runStore";
@@ -79,6 +82,23 @@ function useNarrowStage(stage: RefObject<HTMLElement | null>): boolean {
 
 export function App() {
   const mode = useApp((s) => s.mode);
+  // M22 (owner, 15/12/2026): the app opens in Build, so the board pop-up comes first there too: once the
+  // first-run setup and the tour are out of the way, and not over a project that is opened again.
+  const setupOpen = useApp((s) => s.setupOpen);
+  const tourOpen = useApp((s) => s.tourOpen);
+  const [started, setStarted] = useState(false);
+  const startAsk = useRef(true);
+  useEffect(() => {
+    if (!started || setupOpen || tourOpen || !startAsk.current) return;
+    startAsk.current = false;
+    const s = useApp.getState();
+    if (s.mode === "build" && s.source.kind === "agent" && !s.source.id) useBoardChoice.getState().openPicker();
+  }, [started, setupOpen, tourOpen]);
+  // M22: the first time the Playground opens, ask which microcontroller to build with.
+  useEffect(() => {
+    const b = useBoardChoice.getState();
+    if (mode === "playground" && !b.asked && !b.pickerOpen) b.openPicker();
+  }, [mode]);
   const learnView = useApp((s) => s.learnView);
   const setLearnView = useApp((s) => s.setLearnView);
   const setLessonsOpen = useApp((s) => s.setLessonsOpen);
@@ -135,11 +155,13 @@ export function App() {
   // 20.6a: while a program runs on the build table, the whole circuit is on the board (every step
   // done), not the build step the learner was on, and the step card makes room for the run.
   const runningBuild = useRun((s) => s.run?.area === "build");
+  const picked = useBoardChoice((s) => s.board);
+  const tableBoard = shownBoard({ source, agent }, picked);
   const buildTable = useMemo(() => {
-    if (!view) return { model: buildScene(emptyResolved(), [], [], 0), resolved: emptyResolved() };
+    if (!view) return { model: buildScene(emptyResolved(tableBoard), [], [], 0), resolved: emptyResolved(tableBoard) };
     const at = runningBuild ? view.steps.length : stepIndex;
     return { model: buildScene(view.resolved, view.build.wires, view.steps, at, runningBuild ? undefined : view.removed), resolved: view.resolved };
-  }, [view, stepIndex, runningBuild]);
+  }, [view, stepIndex, runningBuild, tableBoard]);
   const learnTable = useMemo(() => tutorialScene(tut), [tut]);
   // 20.6c: the Playground's hand-built circuit on the learning table, with the ghost of the next click.
   const pgBuild = usePlayground((s) => s.build);
@@ -206,9 +228,8 @@ export function App() {
     const { openProject, refreshList, loadAiOptions, checkSetup } = useApp.getState();
     void refreshList();
     void loadAiOptions();
-    void checkSetup();
     const last = rememberedProject();
-    if (last) void openProject(last);
+    void Promise.allSettled([checkSetup(), last ? openProject(last) : null]).then(() => setStarted(true));
   }, []);
 
   // ← / → step through the build. → on the last step opens the code (user, 11/11/2026: no reach for
@@ -236,7 +257,7 @@ export function App() {
   const showSteps = mode === "build" && !!view && !agent.busy && project?.state !== "AWAIT_APPROVAL" && !runningBuild;
   const need = useMemo(() => (view ? partsNeeded(view.build) : undefined), [view]);
   // After a change, "what you need" would list the whole board: the change steps say what to add.
-  const stepCard = showSteps && view ? <StepCard steps={view.steps} docked={narrow} need={view.change?.showing === "changes" ? undefined : need} hasCode={hasCode} change={view.change} /> : null;
+  const stepCard = showSteps && view ? <StepCard steps={view.steps} docked={narrow} need={view.change?.showing === "changes" ? undefined : need} hasCode={hasCode} change={view.change} board={boardShort(view.build.boardId)} /> : null;
   // What's open, so the 3D view isn't anonymous: the project's title and goal, or the example's.
   const demo = source.kind === "demo" ? DEMOS.find((d) => d.id === source.id) : undefined;
   const head = mode !== "build" ? null : project ? { title: project.title, goal: project.plans.at(-1)?.goal } : demo ? { title: demo.title, goal: demo.description } : null;
@@ -249,6 +270,7 @@ export function App() {
       <Sidebar />
       <SettingsDialog />
       <PartsDialog />
+      <BoardDialog />
       <LessonTree />
       <SetupDialog />
       <Tour />

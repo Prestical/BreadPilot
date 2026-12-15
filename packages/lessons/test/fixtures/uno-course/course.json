@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "uno-fixture",
+  "version": "1.0.0",
+  "title": "Uno test fixture",
+  "summary": "One small lesson for the linter's Arduino Uno R3 tests.",
+  "board": "arduino-uno-r3",
+  "language": "en",
+  "licence": "Apache-2.0",
+  "authors": ["BreadPilot contributors"],
+  "lessons": ["press"]
+}
