@@ -20,13 +20,16 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version), __HAS_COURSE_1__: JSON.stringify(hasCourse1) },
   // The 3D chunk (three.js + drei, ~265 kB gzipped) is lazy-loaded after the page shell.
   build: { chunkSizeWarningLimit: 1100 },
+  // Both servers answer this computer only (never --host / server.host on a network address): the
+  // dev server's code paths are what attackers reach when it is exposed (CVE-2026-140097, fixed in
+  // Vite 7.3.8; test/viteSafety.test.ts keeps both).
   server: {
     host: "127.0.0.1",
     port: 5173,
     proxy: { "/api": "http://127.0.0.1:3000" },
     headers: ISOLATION,
   },
-  preview: { headers: ISOLATION },
+  preview: { host: "127.0.0.1", headers: ISOLATION },
   // The preview's Web Worker (packages/sim browser-worker.mjs) is an ES module: it imports MicroPython.
   worker: { format: "es" },
   // MicroPython's loader finds its .wasm by URL; pre-bundling it would move it away from that file.
