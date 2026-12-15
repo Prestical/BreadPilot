@@ -36,4 +36,6 @@ export const PIN_COLORS = {
   power: "#d93a3a",
   control: "#e98aa0",
   reference: "#2f6b2a",
+  /** A socket that isn't connected (the Uno's NC); the Pico has none. */
+  nc: "#8a8f96",
 } as const;

@@ -4,12 +4,12 @@
   "reach": [0, 1],
   "pins": { "signal": { "need": "gpio", "mode": "out" } },
   "parts": [
-    { "ref": "R", "type": "resistor", "legs": { "a": [0, "h"], "b": [3, "h"] }, "props": { "ohms": { "request": "ohms", "by": { "color": { "blue": 100, "white": 100 } }, "default": 330 } } },
-    { "ref": "LED", "type": "self", "legs": { "anode": [3, "g"], "cathode": [4, "g"] }, "props": { "color": { "request": "color", "default": "red" } } }
+    { "ref": "R", "type": "resistor", "legs": { "a": [0, "h"], "b": [3, "h"] }, "besideLegs": { "a": [0, "g"], "b": [3, "g"] }, "props": { "ohms": { "request": "ohms", "computed": "ledResistor", "by": { "color": { "blue": 100, "white": 100 } }, "default": 330 } } },
+    { "ref": "LED", "type": "self", "legs": { "anode": [3, "g"], "cathode": [4, "g"] }, "besideLegs": { "anode": [3, "h"], "cathode": [4, "h"] }, "props": { "color": { "request": "color", "default": "red" } } }
   ],
   "main": "LED",
   "wires": [
     { "pin": "signal", "to": [0, "j", "R.a"] },
-    { "ground": [4, "j", "LED.cathode"] }
+    { "ground": [4, "j", "LED.cathode"], "far": "f" }
   ]
 }

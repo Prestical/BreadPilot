@@ -1,0 +1,3 @@
+# The whole chip manual (653 pages) is not indexed; BreadPilot uses its facts through
+# data/boards/arduino-uno-r3.json.
+atmega328p-datasheet.pdf

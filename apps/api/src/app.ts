@@ -3,6 +3,7 @@ import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import { CIRCUIT_CORE_VERSION } from "@breadpilot/circuit-core";
 import { registerCircuitRoutes } from "./circuit";
+import { registerArduinoRoutes } from "./arduino";
 import { registerAgentRoutes } from "./agent/routes";
 import type { AgentDeps } from "./agent/pipeline";
 import { runHealthChecks, type HealthDeps } from "./health";
@@ -197,6 +198,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   registerCircuitRoutes(app);
+  registerArduinoRoutes(app);
   if (deps.rag) registerRagRoutes(app, deps.rag);
   if (deps.agent) registerAgentRoutes(app, deps.agent);
   registerMemoryRoute(app, deps.memory ?? {});

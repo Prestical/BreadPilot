@@ -9,6 +9,6 @@
   "main": "BTN",
   "wires": [
     { "pin": "signal", "to": [0, "j", "BTN.1b"] },
-    { "ground": [2, "j", "BTN.2b"] }
+    { "ground": [2, "j", "BTN.2b"], "far": "g" }
   ]
 }

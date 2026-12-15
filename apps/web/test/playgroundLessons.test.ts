@@ -20,6 +20,7 @@ const timed = process.env.CI ? it.skip : it;
 
 const targetOf = (end: ResolvedEnd, other: ResolvedEnd): Target => {
   if (end.kind === "rail") return { kind: "rail", rail: end.rail, row: end.row ?? (other.kind === "hole" ? other.hole.row : 30) };
+  if (end.kind === "socket") return { kind: "pin", phys: end.phys };
   if (end.picoPin !== undefined) return { kind: "pin", phys: end.picoPin };
   return { kind: "hole", key: `${end.hole.row}${end.hole.col}` };
 };

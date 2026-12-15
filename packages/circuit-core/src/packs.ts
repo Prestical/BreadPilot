@@ -38,7 +38,12 @@ export interface PackMeta {
   driver?: string;
   /** Wired and run on a real Pico 2 W by the maintainer; missing = not yet (the app then asks for a hardware report). */
   triedOnPico?: boolean;
+  /** Boards whose voltages and pins this pack's facts were checked for; missing = the Pico only (M22). */
+  boards?: string[];
 }
+
+/** The boards a pack may be used on (pack.json `boards`, else the Pico only). */
+export const packBoards = (meta: PackMeta): string[] => meta.boards ?? ["pico-2-w"];
 
 /** A pack as it sits on disk (what parts.generated.ts holds). */
 export interface PackSource {
@@ -83,6 +88,12 @@ export type TemplateHole = [number, Column, string];
  */
 export interface TemplateProp {
   request?: string;
+  /**
+   * A value the layout works out from the board (M22): "ledResistor" = the smallest E6 resistor that keeps
+   * the LED at or under the board's `ledTargetMa`. Only on boards that state that target (the Uno); on the
+   * others `by` and `default` decide as before.
+   */
+  computed?: "ledResistor";
   by?: Record<string, Record<string, string | number>>;
   default: string | number;
 }
@@ -104,11 +115,27 @@ export interface LayoutTemplate {
   /** The block's one pin need. `gpio`: any header GPIO; `adc`: an ADC pin; `i2c-pair`: SDA + SCL on one bus. */
   pins: Record<string, { need: "gpio" | "adc" | "i2c-pair"; mode?: GpioMode }>;
   /** Parts in placement order; `type` "self" = this pack's part. `ref` is the designator prefix. */
-  parts: { ref: string; type: string; legs: Record<string, [number, Column]>; props?: Record<string, TemplateProp> }[];
+  parts: {
+    ref: string;
+    type: string;
+    legs: Record<string, [number, Column]>;
+    /**
+     * The same legs next to a board beside the breadboard (M22, the Uno), where the GND/supply jumpers
+     * leave from a `far` column: e.g. the LED one column farther in, so its jumper doesn't start against
+     * the LED's body. Left out = `legs`.
+     */
+    besideLegs?: Record<string, [number, Column]>;
+    props?: Record<string, TemplateProp>;
+  }[];
   /** The part that names the block (its ref comes first). */
   main: string;
-  /** Wires in order. Signal wires come from the pin ("signal", or "bus.sda"/"bus.scl"). */
-  wires: ({ pin: string; to: TemplateHole; color?: string } | { ground: TemplateHole } | { power: TemplateHole })[];
+  /**
+   * Wires in order. Signal wires come from the pin ("signal", or "bus.sda"/"bus.scl"). A GND/supply
+   * wire's `far` (M22) is used only next to a board beside the breadboard: the wire starts in that
+   * column of the part's strip and goes to the rail on the far side, clear of the signal wires that
+   * come in from the board's side. Ignored for the Pico.
+   */
+  wires: ({ pin: string; to: TemplateHole; color?: string } | { ground: TemplateHole; far?: Column } | { power: TemplateHole; far?: Column })[];
 }
 
 /** Kinds of signal wire a pack can explain (by the Pico pin's mode family). */
@@ -118,6 +145,7 @@ export const SIGNAL_TEXTS = ["out", "in", "adc", "i2c_sda", "i2c_scl"] as const;
  * text.json: the step texts for this part, with {placeholders} (see steps.ts `fill`).
  * Placement: {ref} {name} {list} {holes} {holes.N} {hole.<leg>} {prop.<name>} {ohms} {bands} {note}.
  * whyWithLed adds {led} {ma} {vf}; whyPullUp and whyDivider add {part}; wire texts for signals add {pin} {bus}.
+ * Every text may use the board words {board}, {logicV}, {supply} and {adcMax} (M22: one text for the Pico and the Uno).
  */
 export interface TextTemplates {
   place?: { title: string; text: string; tip?: string };
@@ -425,6 +453,7 @@ const packMeta = obj({
   "kind?": id,
   "driver?": (v, p) => (str(v, p), /^driver\/[a-z0-9_]+\.py$/.test(v as string) || fail(p, "must be driver/<name>.py")),
   "triedOnPico?": bool,
+  "boards?": arr((v, p) => (str(v, p), ["pico-2-w", "arduino-uno-r3"].includes(v as string) || fail(p, "must be a board id: pico-2-w or arduino-uno-r3")), 4),
 });
 
 const LEG_KINDS = ["power_in", "ground", "digital_in", "digital_out", "analog_out", "i2c_sda", "i2c_scl"] as const;
@@ -483,9 +512,9 @@ const layoutFile = obj({
     // One pin need per block for now; a part with two independent pins needs a new layout capability.
     if (Object.keys(v as object).length !== 1) fail(p, "must name exactly one pin need");
   },
-  parts: arr(obj({ ref: (v, p) => (str(v, p), /^[A-Z]+$/.test(v as string) || fail(p, "must be capital letters, e.g. LED")), type: str, legs: record(holeAt), "props?": record(obj({ "request?": str, "by?": record(record(any(str, num))), default: any(str, num) })) }), 8),
+  parts: arr(obj({ ref: (v, p) => (str(v, p), /^[A-Z]+$/.test(v as string) || fail(p, "must be capital letters, e.g. LED")), type: str, legs: record(holeAt), "besideLegs?": record(holeAt), "props?": record(obj({ "request?": str, "computed?": oneOf(["ledResistor"]), "by?": record(record(any(str, num))), default: any(str, num) })) }), 8),
   main: str,
-  wires: arr(any(obj({ pin: str, to: wireEnd, "color?": str }), obj({ ground: wireEnd }), obj({ power: wireEnd })), 16),
+  wires: arr(any(obj({ pin: str, to: wireEnd, "color?": str }), obj({ ground: wireEnd, "far?": oneOf(COLUMNS) }), obj({ power: wireEnd, "far?": oneOf(COLUMNS) })), 16),
 });
 
 const codeFile = obj({
@@ -606,7 +635,8 @@ function checkText(pack: Pack): void {
   const at = `parts/${pack.meta.id}/text.json`;
   const legs = pack.part.legs.map((l) => l.id);
   const props = Object.keys(pack.part.props ?? {});
-  const base = ["ref", "name", "list", "holes", "ohms", "bands", "note", ...legs.map((l) => `hole.${l}`), ...legs.map((_, i) => `holes.${i}`), ...props.map((k) => `prop.${k}`)];
+  // Board words (M22, steps.ts boardVars): {board} "Pico"/"Uno", {logicV} "3.3"/"5", {supply} "3V3"/"5V", {adcMax} "65535"/"1023".
+  const base = ["ref", "name", "list", "holes", "ohms", "bands", "note", "board", "logicV", "supply", "adcMax", ...legs.map((l) => `hole.${l}`), ...legs.map((_, i) => `holes.${i}`), ...props.map((k) => `prop.${k}`)];
   const check = (text: string | undefined, path: string, extra: string[] = []) => {
     for (const m of (text ?? "").matchAll(/\{([^}]*)\}/g)) if (![...base, ...extra].includes(m[1]!)) fail(`${at}.${path}`, `unknown placeholder {${m[1]}}`);
   };
@@ -652,6 +682,11 @@ function checkLayout(pack: Pack, all: Map<string, Pack>): void {
     const legs = Object.keys(part.legs);
     if (legs.sort().join() !== def!.legs.map((l) => l.id).sort().join()) fail(`${at}.parts[${i}].legs`, `must place exactly the legs ${def!.legs.map((l) => l.id).join(", ")}`);
     for (const [leg, [row]] of Object.entries(part.legs)) if (row >= t.height) fail(`${at}.parts[${i}].legs.${leg}`, "outside the block's height");
+    if (part.besideLegs) {
+      if (Object.keys(part.besideLegs).sort().join() !== legs.join()) fail(`${at}.parts[${i}].besideLegs`, `must place exactly the legs ${legs.join(", ")}`);
+      // Only the column may change: the rows (and so the strips the wires reach) stay the same.
+      for (const [leg, [row, c]] of Object.entries(part.besideLegs)) if (row !== part.legs[leg]![0] || (c <= "e") !== (part.legs[leg]![1] <= "e")) fail(`${at}.parts[${i}].besideLegs.${leg}`, "may only move a leg to another column of the same row and half");
+    }
   }
   if (!refs.has(t.main)) fail(`${at}.main`, `"${t.main}" isn't one of the template's parts`);
   if (t.parts.find((p) => p.ref === t.main)!.type !== "self") fail(`${at}.main`, "must be this pack's own part");

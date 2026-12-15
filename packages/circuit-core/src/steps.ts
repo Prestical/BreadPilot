@@ -2,15 +2,15 @@
 // beginner-friendly instructions. Written by code, not by the LLM, so the hole
 // numbers in the text always match the 3D scene.
 //
-// Order: breadboard → Pico → parts → ground wires → signal wires → power wires → USB last.
+// Order: breadboard → board → parts → ground wires → signal wires → power wires → USB last.
 
-import { holeKey, picoPinHole, stripOfHole } from "./breadboard";
+import { boardPinHole, holeKey, stripOfHole } from "./breadboard";
 import { formatWire } from "./dsl";
 import { legLabel, resolveBuild, type Resolved, type ResolvedEnd, type ResolvedPart } from "./resolve";
 import { PACKS, packOfPart, type TextTemplates } from "./packs";
 import { formatOhms } from "./units";
 import { validateBuild } from "./validate";
-import type { Build, Issue, RailId } from "./types";
+import type { Board, BoardPin, Build, Issue, RailId } from "./types";
 
 /** "unplug", "remove-wire", "remove-part": only in the steps for a change to a project (M9 changeSteps). */
 export type StepKind = "intro" | "place-pico" | "place-part" | "wire" | "usb" | "unplug" | "remove-wire" | "remove-part";
@@ -33,8 +33,8 @@ export interface BuildStep {
   /** M9 remove-wire steps: the wire's index in the board before the change. */
   removedWire?: number;
   wireRole?: WireRole;
-  /** Holes ("27g") and rails the camera should frame and the scene should highlight. */
-  focus: { holes: string[]; rails: RailId[] };
+  /** Holes ("27g"), rails and (boards beside the breadboard) header sockets by number that the camera should frame and the scene should highlight. */
+  focus: { holes: string[]; rails: RailId[]; pins?: number[] };
 }
 
 export class StepsError extends Error {
@@ -69,8 +69,9 @@ export function wireRole(resolved: Resolved, ends: [ResolvedEnd, ResolvedEnd]): 
   let role: WireRole = "signal";
   for (const end of ends) {
     if (end.kind === "rail") role = end.rail.endsWith("-") ? "ground" : "power";
-    else if (end.picoPin) {
-      const pin = resolved.board.pins.find((p) => p.phys === end.picoPin)!;
+    else if (end.kind === "socket" || end.picoPin) {
+      const phys = end.kind === "socket" ? end.phys : end.picoPin;
+      const pin = resolved.board.pins.find((p) => p.phys === phys)!;
       if (pin.type === "ground") role = "ground";
       if (pin.type === "power") role = "power";
     }
@@ -83,10 +84,15 @@ function describeEnd(resolved: Resolved, end: ResolvedEnd, otherRow: number | un
     const row = end.row ?? otherRow;
     return `${RAIL_TEXT[end.rail]}${row ? `, next to row ${row}` : ""}`;
   }
+  // A header socket of a board beside the breadboard: "the Uno's D2 (digital pin 2) socket".
+  if (end.kind === "socket") {
+    const pin = resolved.board.pins.find((p) => p.phys === end.phys)!;
+    return `the ${resolved.board.shortName}'s ${socketName(resolved.board, pin)}`;
+  }
   const key = holeKey(end.hole);
   if (end.picoPin) {
     const pin = resolved.board.pins.find((p) => p.phys === end.picoPin)!;
-    return `hole ${key}, right next to Pico pin ${pin.phys} (${pin.name})`;
+    return `hole ${key}, right next to ${resolved.board.shortName} pin ${pin.phys} (${pin.name})`;
   }
   const strip = stripOfHole(end.hole);
   for (const part of resolved.parts) {
@@ -95,8 +101,11 @@ function describeEnd(resolved: Resolved, end: ResolvedEnd, otherRow: number | un
       if (h && stripOfHole(h) === strip) return `hole ${key}, in the same row as ${legLabel(part, leg)}`;
     }
   }
-  const pin = resolved.board.pins.find((p) => stripOfHole(picoPinHole(p.phys)) === strip);
-  if (pin) return `hole ${key}, in the same row as Pico pin ${pin.phys} (${pin.name})`;
+  const pin = resolved.board.pins.find((p) => {
+    const h = boardPinHole(resolved.board, p.phys);
+    return h !== null && stripOfHole(h) === strip;
+  });
+  if (pin) return `hole ${key}, in the same row as ${resolved.board.shortName} pin ${pin.phys} (${pin.name})`;
   return `hole ${key}`;
 }
 
@@ -104,14 +113,57 @@ function describeEnd(resolved: Resolved, end: ResolvedEnd, otherRow: number | un
 // one get the generic sentences below.
 type Vars = Record<string, () => string>;
 
+/**
+ * A header socket as a sentence names it: "D2 (digital pin 2) socket", "5V socket", and a name the board
+ * repeats by a neighbour with a name of its own: "GND socket next to D13".
+ */
+function socketName(board: Board, pin: BoardPin): string {
+  const m = pin.type === "gpio" && pin.sameAs === undefined ? /^([DA])(\d+)$/.exec(pin.name) : null;
+  if (m) return `${pin.name} (${m[1] === "D" ? "digital" : "analog"} pin ${m[2]}) socket`;
+  const unique = (name: string) => board.pins.filter((p) => p.name === name).length === 1;
+  const header = board.placement.kind === "beside" ? board.placement.headers.find((h) => h.sockets.includes(pin.phys)) : undefined;
+  if (unique(pin.name) || !header) return `${pin.name} socket`;
+  const at = header.sockets.indexOf(pin.phys);
+  const near = [header.sockets[at - 1], header.sockets[at + 1]].map((n) => board.pins.find((p) => p.phys === n)).find((p) => p && unique(p.name));
+  return near ? `${pin.name} socket next to ${near.name}` : `${pin.name} socket`;
+}
+
+/** A board step's focus: its holes, or, for a board beside the breadboard (no holes), the first and last socket of each header. */
+function boardFocus(board: Board, holes: string[]): BuildStep["focus"] {
+  if (board.placement.kind !== "beside") return { holes, rails: [] };
+  return { holes: [], rails: [], pins: board.placement.headers.flatMap((h) => [h.sockets[0]!, h.sockets.at(-1)!]) };
+}
+
+/** The sockets a wire's ends are in, for its focus; the key is left out when there are none (the Pico). */
+const socketFocus = (ends: ResolvedEnd[]) => {
+  const pins = ends.flatMap((e) => (e.kind === "socket" ? [e.phys] : []));
+  return pins.length ? { pins } : {};
+};
+
+/**
+ * Board words every pack text can use: {board} ("Pico", "Uno"), {logicV} ("3.3", "5"), {supply} (the
+ * supply pin that powers parts, "3V3" / "5V") and {adcMax} (the analog read's top number: MicroPython's
+ * read_u16 gives 0-65535, Arduino's analogRead 0-1023).
+ */
+function boardVars(board: Board): Vars {
+  const supply = board.pins.find((p) => p.type === "power" && p.role !== "ioRef" && p.voltage === board.electrical.logicVoltage);
+  return {
+    board: () => board.shortName ?? "Pico",
+    logicV: () => String(board.electrical.logicVoltage),
+    supply: () => supply?.name ?? "",
+    adcMax: () => String(board.electrical.adcReadMax ?? (board.codeLanguage === "arduino-cpp" ? 1023 : 65535)),
+  };
+}
+
 /** Fills {placeholders}; values are computed only when used (e.g. color bands throw for odd values). */
 function fill(template: string, vars: Vars): string {
   return template.replace(/\{([^}]*)\}/g, (_m, key: string) => String(vars[key]?.() ?? `{${key}}`));
 }
 
-function partVars(part: ResolvedPart): Vars {
+function partVars(part: ResolvedPart, board: Board): Vars {
   const holes = () => Object.values(part.legs).map(holeKey);
   const vars: Vars = {
+    ...boardVars(board),
     ref: () => part.ref,
     name: () => part.def.name,
     list: () => {
@@ -133,9 +185,9 @@ function partVars(part: ResolvedPart): Vars {
 
 const DEFAULT_PLACE = { title: "Place {ref} ({name})", text: "Place {name} {ref}: {list}.", tip: "{note}" };
 
-function partText(part: ResolvedPart): { title: string; text: string; tip?: string } {
+function partText(part: ResolvedPart, board: Board): { title: string; text: string; tip?: string } {
   const t = packOfPart(part.def)?.text?.place ?? DEFAULT_PLACE;
-  const vars = partVars(part);
+  const vars = partVars(part, board);
   const title = fill(t.title, vars);
   const text = fill(t.text, vars);
   const tip = t.tip === undefined ? "" : fill(t.tip, vars);
@@ -190,7 +242,7 @@ function dividedPart(resolved: Resolved, resistor: ResolvedPart): ResolvedPart |
   );
 }
 
-function ledCurrentMa(led: ResolvedPart, ohms: number, supply = 3.3): { vf: number; ma: number } {
+function ledCurrentMa(led: ResolvedPart, ohms: number, supply: number): { vf: number; ma: number } {
   const table = (led.def.specs?.forwardVoltage ?? {}) as Record<string, number>;
   const vf = table[String(led.props.color)] ?? 2.0;
   return { vf, ma: Math.round(((supply - vf) / ohms) * 10000) / 10 };
@@ -198,11 +250,11 @@ function ledCurrentMa(led: ResolvedPart, ohms: number, supply = 3.3): { vf: numb
 
 function partWhy(resolved: Resolved, part: ResolvedPart): string {
   const t = packOfPart(part.def)?.text;
-  const vars = partVars(part);
+  const vars = partVars(part, resolved.board);
   if (t?.whyWithLed) {
     const led = ledOnResistor(resolved, part);
     if (led) {
-      const { vf, ma } = ledCurrentMa(led, Number(part.props.ohms));
+      const { vf, ma } = ledCurrentMa(led, Number(part.props.ohms), resolved.board.electrical.logicVoltage);
       return fill(t.whyWithLed, { ...vars, led: () => led.ref, vf: () => String(vf), ma: () => String(ma) });
     }
   }
@@ -219,18 +271,19 @@ function partWhy(resolved: Resolved, part: ResolvedPart): string {
 }
 
 /** The first pack (in pack order) with a text for this wire and a part leg in the strip. */
-function packWireText(legs: { part: ResolvedPart }[], key: keyof NonNullable<TextTemplates["wire"]>, extra: Vars = {}): string | undefined {
+function packWireText(board: Board, legs: { part: ResolvedPart }[], key: keyof NonNullable<TextTemplates["wire"]>, extra: Vars = {}): string | undefined {
   for (const pack of PACKS) {
     const text = pack.text?.wire?.[key];
     const hit = text && legs.find((l) => l.part.def.id === pack.meta.id);
-    if (hit) return fill(text, { ...partVars(hit.part), ...extra });
+    if (hit) return fill(text, { ...partVars(hit.part, board), ...extra });
   }
   return undefined;
 }
 
 function wireWhy(resolved: Resolved, build: Build, ends: [ResolvedEnd, ResolvedEnd]): string {
-  const pinEnd = ends.find((e) => e.kind === "hole" && e.picoPin);
-  const pin = pinEnd && pinEnd.kind === "hole" ? resolved.board.pins.find((p) => p.phys === pinEnd.picoPin) : undefined;
+  // The board end: a hole beside a straddling board's pin, or a header socket (the Uno).
+  const pinEnd = ends.find((e) => e.kind === "socket" || (e.kind === "hole" && e.picoPin));
+  const pin = pinEnd?.kind === "socket" ? resolved.board.pins.find((p) => p.phys === pinEnd.phys) : pinEnd?.kind === "hole" ? resolved.board.pins.find((p) => p.phys === pinEnd.picoPin) : undefined;
   const rail = ends.find((e) => e.kind === "rail");
   const plain = ends.find((e) => e.kind === "hole" && !e.picoPin);
   const legs = plain && plain.kind === "hole" ? legsInStrip(resolved, stripOfHole(plain.hole)) : [];
@@ -239,17 +292,21 @@ function wireWhy(resolved: Resolved, build: Build, ends: [ResolvedEnd, ResolvedE
   // A part's GND/3V3 wire goes to a rail, or straight to a Pico pin (direct power mode).
   const ground = minus || (!rail && pin?.type === "ground");
   const power = plus || (!rail && pin?.type === "power");
-  const source = rail ? "the + rail" : `the Pico's ${pin?.name} pin`;
+  const source = rail ? "the + rail" : `the ${resolved.board.shortName}'s ${pin?.name} pin`;
+  // A bridge between the rails of the two halves (boards beside the breadboard feed the far rails this way).
+  if (resolved.board.placement.kind === "beside" && ends.every((e) => e.kind === "rail")) {
+    return minus ? "This joins the two − rails, so the parts' GND wires on the far side reach ground too." : "This joins the two + rails, so the parts' supply wires on the far side get power too.";
+  }
 
   if (pin?.type === "ground" && minus) return "This puts ground (0 V) on the whole − rail, so every part can reach GND with a short wire.";
   if (pin?.type === "power" && plus) return `This puts ${pin.name} on the whole + rail, so parts that need power can reach it with a short wire.`;
   if (ground) {
-    const text = packWireText(legs, "ground");
+    const text = packWireText(resolved.board, legs, "ground");
     if (text) return text;
     if (legs[0]) return `This connects ${legs[0].part.ref} to ground (0 V).`;
   }
   if (power) {
-    const text = packWireText(legs, "power");
+    const text = packWireText(resolved.board, legs, "power");
     if (text) return text;
     if (legs[0]) return `This powers ${legs[0].part.ref} from ${source}.`;
   }
@@ -257,14 +314,14 @@ function wireWhy(resolved: Resolved, build: Build, ends: [ResolvedEnd, ResolvedE
     const mode = build.gpioModes[pin.name];
     const signal = { pin: () => pin.name };
     if (mode === "out" || mode === "pwm") {
-      const own = packWireText(legs, "out", signal);
+      const own = packWireText(resolved.board, legs, "out", signal);
       if (own) return own;
       const res = legs.find((l) => isResistor(l.part));
       const led = res ? ledOnResistor(resolved, res.part) : legs.find((l) => hasElement(l.part, "led"))?.part;
-      return `${pin.name} is an output: when the code turns it on (3.3 V), current flows${res ? ` through ${res.part.ref}` : ""}${led ? ` and lights ${led.ref}` : ""}.`;
+      return `${pin.name} is an output: when the code turns it on (${resolved.board.electrical.logicVoltage} V), current flows${res ? ` through ${res.part.ref}` : ""}${led ? ` and lights ${led.ref}` : ""}.`;
     }
     if (mode === "in_pullup" || mode === "in_pulldown" || mode === "in") {
-      const own = packWireText(legs, "in", signal);
+      const own = packWireText(resolved.board, legs, "in", signal);
       if (own) return own;
       const btn = legs.find((l) => hasElement(l.part, "switch"));
       const states = mode === "in_pullup" ? "1 while it's released and 0 while it's pressed" : mode === "in_pulldown" ? "0 while it's released and 1 while it's pressed" : "its state";
@@ -272,16 +329,16 @@ function wireWhy(resolved: Resolved, build: Build, ends: [ResolvedEnd, ResolvedE
     }
     const i2c = mode ? /^i2c(\d)_(sda|scl)$/.exec(mode) : null;
     if (i2c) {
-      const own = packWireText(legs, i2c[2] === "sda" ? "i2c_sda" : "i2c_scl", { ...signal, bus: () => i2c[1]! });
+      const own = packWireText(resolved.board, legs, i2c[2] === "sda" ? "i2c_sda" : "i2c_scl", { ...signal, bus: () => i2c[1]! });
       if (own) return own;
       // Fallbacks keep the wording from before part packs (the display was the only I2C part), so
       // behaviour stays identical; packs give their own text (wire.i2c_sda / wire.adc).
       const to = legs[0] ? ` to ${legs[0].part.ref}` : "";
       return i2c[2] === "sda"
-        ? `${pin.name} is the I2C${i2c[1]} data line (SDA): the Pico sends the pixels${to} on this wire.`
+        ? `${pin.name} is the I2C${i2c[1]} data line (SDA): the ${resolved.board.shortName} sends the pixels${to} on this wire.`
         : `${pin.name} is the I2C${i2c[1]} clock line (SCL): it sets the pace for the data on SDA.`;
     }
-    if (mode === "adc") return packWireText(legs, "adc", signal) ?? `${pin.name} is an analog input (ADC): it measures the knob's middle-leg voltage and gives the code a number from 0 to 65535.`;
+    if (mode === "adc") return packWireText(resolved.board, legs, "adc", signal) ?? `${pin.name} is an analog input (ADC): it measures the knob's middle-leg voltage and gives the code a number from 0 to ${boardVars(resolved.board).adcMax!()}.`;
     return `${pin.name} carries the signal${legs[0] ? ` to ${legs[0].part.ref}` : ""}.`;
   }
   return "This joins two rows so current can flow between them.";
@@ -303,7 +360,12 @@ export function buildSteps(build: Build): BuildStep[] {
     tip: "Keep the USB cable unplugged until the last step.",
     focus: { holes: ["1a", "63j"], rails: [] },
   });
-  steps.push({
+  const { board } = resolved;
+  if (board.placement.kind === "beside") {
+    // A board beside the breadboard (the Uno): its own words from its board file.
+    const t = board.steps!.place;
+    steps.push({ kind: "place-pico", title: t.title, text: t.text, why: t.why, ...(t.tip ? { tip: t.tip } : {}), focus: boardFocus(board, t.focusHoles ?? []) });
+  } else steps.push({
     kind: "place-pico",
     title: "Insert the Pico 2 W",
     text: "Press the Pico across the center channel with its USB connector toward row 1. Pin 1 goes into hole 1c and pin 40 into hole 1h, so the pins fill rows 1-20 in columns c and h.",
@@ -312,8 +374,10 @@ export function buildSteps(build: Build): BuildStep[] {
     focus: { holes: ["1c", "20h"], rails: [] },
   });
 
-  for (const part of resolved.parts) {
-    const t = partText(part);
+  // Beside the breadboard (the Uno) the parts are placed in breadboard order, first row first.
+  const placing = board.placement.kind === "beside" ? [...resolved.parts].sort((a, b) => Math.min(...Object.values(a.legs).map((h) => h.row)) - Math.min(...Object.values(b.legs).map((h) => h.row))) : resolved.parts;
+  for (const part of placing) {
+    const t = partText(part, board);
     steps.push({ kind: "place-part", ...t, why: partWhy(resolved, part), partRef: part.ref, focus: { holes: Object.values(part.legs).map(holeKey), rails: [] } });
   }
 
@@ -322,7 +386,7 @@ export function buildSteps(build: Build): BuildStep[] {
     .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || a.w.index - b.w.index);
 
   for (const { w, wire, role } of wires) {
-    const rowOf = (e: ResolvedEnd) => (e.kind === "hole" ? e.hole.row : e.row);
+    const rowOf = (e: ResolvedEnd) => (e.kind === "hole" ? e.hole.row : e.kind === "rail" ? e.row : undefined);
     const [a, b] = w.ends;
     const color = wire.color ?? defaultColor(role);
     const holes = w.ends.flatMap((e) => (e.kind === "hole" ? [holeKey(e.hole)] : []));
@@ -334,17 +398,17 @@ export function buildSteps(build: Build): BuildStep[] {
       dsl: formatWire(wire),
       wireIndex: w.index,
       wireRole: role,
-      focus: { holes, rails: w.ends.flatMap((e) => (e.kind === "rail" ? [e.rail] : [])) },
+      focus: { holes, rails: w.ends.flatMap((e) => (e.kind === "rail" ? [e.rail] : [])), ...socketFocus(w.ends) },
     });
   }
 
   steps.push({
     kind: "usb",
     title: "Check, then plug in USB",
-    text: "Compare your board with the 3D view one more time. If every wire matches, plug the USB cable into the Pico. Power always goes in last.",
+    text: board.placement.kind === "beside" ? board.steps!.usb.text : "Compare your board with the 3D view one more time. If every wire matches, plug the USB cable into the Pico. Power always goes in last.",
     why: "Power goes in last, so a misplaced wire can't cause a short while you're still building. BreadPilot checked the wiring it drew, not your real board, so this last look is yours.",
     tip: "If anything gets hot or smells, unplug the USB cable right away.",
-    focus: { holes: ["1c", "1h"], rails: [] },
+    focus: boardFocus(board, ["1c", "1h"]),
   });
 
   return steps.map((s, index) => ({ index, ...s }));
@@ -394,13 +458,13 @@ export function changeSteps(before: Build, after: Build): BuildStep[] {
   steps.push({
     kind: "unplug",
     title: "Unplug the USB cable",
-    text: "Unplug the USB cable from the Pico before you change anything on the breadboard.",
+    text: old.board.placement.kind === "beside" ? old.board.steps!.unplug.text : "Unplug the USB cable from the Pico before you change anything on the breadboard.",
     why: "With the power off, a wire in the wrong hole for a moment can't cause a short.",
-    focus: { holes: ["1c", "1h"], rails: [] },
+    focus: boardFocus(old.board, ["1c", "1h"]),
   });
 
   // Wires first (a part with wires still in it is hard to pull out), then the parts.
-  const rowOf = (e: ResolvedEnd) => (e.kind === "hole" ? e.hole.row : e.row);
+  const rowOf = (e: ResolvedEnd) => (e.kind === "hole" ? e.hole.row : e.kind === "rail" ? e.row : undefined);
   for (const { i } of goneWires) {
     const rw = old.wires.find((x) => x.index === i);
     if (!rw) continue;
@@ -418,7 +482,7 @@ export function changeSteps(before: Build, after: Build): BuildStep[] {
       dsl: formatWire(wire),
       removedWire: i,
       wireRole: role,
-      focus: { holes: rw.ends.flatMap((e) => (e.kind === "hole" ? [holeKey(e.hole)] : [])), rails: rw.ends.flatMap((e) => (e.kind === "rail" ? [e.rail] : [])) },
+      focus: { holes: rw.ends.flatMap((e) => (e.kind === "hole" ? [holeKey(e.hole)] : [])), rails: rw.ends.flatMap((e) => (e.kind === "rail" ? [e.rail] : [])), ...socketFocus(rw.ends) },
     });
   }
   for (const part of goneParts) {
@@ -448,7 +512,7 @@ export function changeSteps(before: Build, after: Build): BuildStep[] {
     text: "Compare your board with the 3D view. If every part and wire matches, plug the USB cable back in.",
     why: "Power goes in last, so a misplaced wire can't cause a short while you're still changing the board. BreadPilot checked the wiring it drew, not your real board, so this last look is yours.",
     tip: "If anything gets hot or smells, unplug the USB cable right away.",
-    focus: { holes: ["1c", "1h"], rails: [] },
+    focus: boardFocus(old.board, ["1c", "1h"]),
   });
   // Steps copied from buildSteps(after) carry their old position; number them for this list.
   return steps.map((st, index) => ({ ...st, index }));

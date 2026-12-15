@@ -8,5 +8,6 @@
     "by": "migrated unchanged from data/components/button-6mm.json (main at e7c3199)",
     "date": "2026-10-23"
   },
-  "triedOnPico": true
+  "triedOnPico": true,
+  "boards": ["pico-2-w", "arduino-uno-r3"]
 }

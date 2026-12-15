@@ -24,6 +24,11 @@ export interface CodeIssue {
    * never changed by BreadPilot.
    */
   fix?: { line: number; write: string };
+  /** The Arduino C++ checker (M22): the board pin the issue is about ("D12"), and the part wired to it. */
+  pin?: string;
+  part?: string;
+  /** The Arduino C++ checker: the message without its "Line N:" start, for a reader that shows it beside the line. */
+  body?: string;
 }
 
 export interface CodeCheckReport {

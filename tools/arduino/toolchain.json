@@ -1,0 +1,233 @@
+{
+  "$comment": "Pinned Arduino AVR toolchain (M22): the core and avr-gcc the app ships, and arduino-cli with the tools it needs for development and tests only; checksums from Arduino's package index and arduino-cli's checksums file.",
+  "core": {
+    "version": "1.8.8",
+    "url": "https://downloads.arduino.cc/cores/staging/avr-1.8.8.tar.bz2",
+    "sha256": "a234c2a43dcd01ce54be665806f183b8e6ec4e966d2e3e0c3358b63023d6390c",
+    "size": 7162150,
+    "licence": "LGPL-2.1"
+  },
+  "avrGcc": {
+    "version": "7.3.0-atmel3.6.1-arduino7",
+    "licence": "GPL-3.0 (with the GCC Runtime Library Exception); avr-libc modified BSD",
+    "hosts": {
+      "darwin-arm64": {
+        "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-apple-darwin14.tar.bz2",
+        "sha256": "f6ed2346953fcf88df223469088633eb86de997fa27ece117fd1ef170d69c1f8",
+        "size": 36684546
+      },
+      "darwin-x64": {
+        "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-apple-darwin14.tar.bz2",
+        "sha256": "f6ed2346953fcf88df223469088633eb86de997fa27ece117fd1ef170d69c1f8",
+        "size": 36684546
+      },
+      "win32-x64": {
+        "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-i686-w64-mingw32.zip",
+        "sha256": "a54f64755fff4cb792a1495e5defdd789902a2a3503982e81b898299cf39800e",
+        "size": 52519412
+      },
+      "linux-x64": {
+        "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2",
+        "sha256": "bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e",
+        "size": 37630618
+      },
+      "linux-arm64": {
+        "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-aarch64-pc-linux-gnu.tar.bz2",
+        "sha256": "03d322b9df6da17289e9e7c6233c34a8535d9c645c19efc772ba19e56914f339",
+        "size": 38045723
+      }
+    }
+  },
+  "devOnly": {
+    "arduinoCli": {
+      "version": "1.6.0",
+      "arduinoVersionDefine": "10607",
+      "licence": "GPL-3.0",
+      "hosts": {
+        "darwin-arm64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_macOS_ARM64.tar.gz",
+          "sha256": "dc70f037fcbc8e7add892282bed5bab5eac317ff00bf0dd2f21e4a8e1d338a1c"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_macOS_64bit.tar.gz",
+          "sha256": "af6a30cf5f57cc076b45fe55c6fd389440156f70706e7f8d3302a11a9fe32913"
+        },
+        "win32-x64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Windows_64bit.zip",
+          "sha256": "2769b9b282ce597db9679d8ec14d726d57004ca4205ef4d7a795bf36b6cdc9d8"
+        },
+        "linux-x64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Linux_64bit.tar.gz",
+          "sha256": "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250"
+        }
+      }
+    },
+    "tools": [
+      {
+        "packager": "arduino",
+        "name": "avrdude",
+        "version": "8.0.0-arduino1",
+        "hosts": {
+          "darwin-arm64": {
+            "url": "https://downloads.arduino.cc/tools/avrdude_8.0-arduino.1_macOS_64bit.tar.gz",
+            "sha256": "8a36cf441a3ce21622eb30b40f0b71d27864b30ea851cb795ae654ee10e2c132",
+            "size": 1173108
+          },
+          "darwin-x64": {
+            "url": "https://downloads.arduino.cc/tools/avrdude_8.0-arduino.1_macOS_64bit.tar.gz",
+            "sha256": "8a36cf441a3ce21622eb30b40f0b71d27864b30ea851cb795ae654ee10e2c132",
+            "size": 1173108
+          },
+          "win32-x64": {
+            "url": "https://downloads.arduino.cc/tools/avrdude_8.0-arduino.1_Windows_32bit.tar.gz",
+            "sha256": "833aa1a66a8e70cd597fcfdbd7e559a91a00eca1d7aa3be2ce9bcadf7ccb987c",
+            "size": 1890359
+          },
+          "linux-x64": {
+            "url": "https://downloads.arduino.cc/tools/avrdude_8.0-arduino.1_Linux_64bit.tar.gz",
+            "sha256": "1d2edadb07e070fcd016e8c802e961e30bfa606c2db63625c930526e7044aaa6",
+            "size": 1476932
+          }
+        }
+      },
+      {
+        "packager": "arduino",
+        "name": "arduinoOTA",
+        "version": "1.3.0",
+        "hosts": {
+          "darwin-arm64": {
+            "url": "https://downloads.arduino.cc/tools/arduinoOTA-1.3.0-darwin_amd64.tar.bz2",
+            "sha256": "d5d0f82ff829c0e434d12a2ee640a6fbd78f893ab37782edbb8b5bf2359d119e",
+            "size": 2766116
+          },
+          "darwin-x64": {
+            "url": "https://downloads.arduino.cc/tools/arduinoOTA-1.3.0-darwin_amd64.tar.bz2",
+            "sha256": "d5d0f82ff829c0e434d12a2ee640a6fbd78f893ab37782edbb8b5bf2359d119e",
+            "size": 2766116
+          },
+          "win32-x64": {
+            "url": "https://downloads.arduino.cc/tools/arduinoOTA-1.3.0-windows_386.zip",
+            "sha256": "051943844eee442460d2c709edefadca184287fffd2b6c100dd53aa742aa05f6",
+            "size": 2768948
+          },
+          "linux-x64": {
+            "url": "https://downloads.arduino.cc/tools/arduinoOTA-1.3.0-linux_amd64.tar.bz2",
+            "sha256": "aa45ee2441ffc3a122daec5802941d1fa2ac47adf5c5c481b5e0daa4dc259ffa",
+            "size": 2716248
+          }
+        }
+      },
+      {
+        "packager": "builtin",
+        "name": "ctags",
+        "version": "5.8-arduino12",
+        "hosts": {
+          "darwin-arm64": {
+            "url": "https://downloads.arduino.cc/tools/ctags/ctags-5.8-arduino12-darwin_arm64.tar.gz",
+            "sha256": "bd6c405d7aff6e9af936563869558b701dfc140385551ad88ac21d8640248145",
+            "size": 99122
+          },
+          "win32-x64": {
+            "url": "https://downloads.arduino.cc/tools/ctags/ctags-5.8-arduino12-windows_386.tar.gz",
+            "sha256": "5759a00d981e2eeaa60f963a9f327a1f53e9c9e02f0dd8acd508d433c4e4f126",
+            "size": 142491
+          },
+          "linux-x64": {
+            "url": "https://downloads.arduino.cc/tools/ctags/ctags-5.8-arduino12-linux_amd64.tar.gz",
+            "sha256": "550f018ba5ee70664913f1b24b059d0bf87e189bf9ddaf4f937235a3a2208a6e",
+            "size": 568761
+          }
+        }
+      },
+      {
+        "packager": "builtin",
+        "name": "dfu-discovery",
+        "version": "0.1.2",
+        "hosts": {
+          "darwin-arm64": {
+            "url": "https://downloads.arduino.cc/discovery/dfu-discovery/dfu-discovery_v0.1.2_macOS_ARM64.tar.gz",
+            "sha256": "50e04bf5d5aa2257a8029f9f4b52893e90272cd747c1059277708cb5eb0e5524",
+            "size": 1816821
+          },
+          "win32-x64": {
+            "url": "https://downloads.arduino.cc/discovery/dfu-discovery/dfu-discovery_v0.1.2_Windows_32bit.zip",
+            "sha256": "eac23fa581431161ddfbbd66a911d1e30b6f582eeb70f5165f2b92ad92a18a93",
+            "size": 2235781
+          },
+          "linux-x64": {
+            "url": "https://downloads.arduino.cc/discovery/dfu-discovery/dfu-discovery_v0.1.2_Linux_64bit.tar.gz",
+            "sha256": "d82649741fd6cbe369d7fe22d290efd7e28e4d6fd0b81b7b1eabff43b495b5f8",
+            "size": 1731768
+          }
+        }
+      },
+      {
+        "packager": "builtin",
+        "name": "mdns-discovery",
+        "version": "1.1.0",
+        "hosts": {
+          "darwin-arm64": {
+            "url": "https://downloads.arduino.cc/discovery/mdns-discovery/mdns-discovery_v1.1.0_macOS_ARM64.tar.gz",
+            "sha256": "f6a221b01024f15de3370a6f3a7efe75f3ac745aef4d8cbb623ddbd57b13526c",
+            "size": 3088630
+          },
+          "win32-x64": {
+            "url": "https://downloads.arduino.cc/discovery/mdns-discovery/mdns-discovery_v1.1.0_Windows_32bit.zip",
+            "sha256": "59600b17e8ecfb6bb69118a50af2773bce0303557f76cf0f4c01a98ac22f079a",
+            "size": 3307305
+          },
+          "linux-x64": {
+            "url": "https://downloads.arduino.cc/discovery/mdns-discovery/mdns-discovery_v1.1.0_Linux_64bit.tar.gz",
+            "sha256": "6966f406e5b6e80d82a388706d6d9d8a63d46035d19d1e6b4fb1ebeaf7fea056",
+            "size": 3220729
+          }
+        }
+      },
+      {
+        "packager": "builtin",
+        "name": "serial-discovery",
+        "version": "1.5.2",
+        "hosts": {
+          "darwin-arm64": {
+            "url": "https://downloads.arduino.cc/discovery/serial-discovery/serial-discovery_v1.5.2_macOS_ARM64.tar.gz",
+            "sha256": "ab85fcd0f14207d97e9095831ce2ddc45718952b125a617695dd190a6a94272f",
+            "size": 2086245
+          },
+          "win32-x64": {
+            "url": "https://downloads.arduino.cc/discovery/serial-discovery/serial-discovery_v1.5.2_Windows_32bit.zip",
+            "sha256": "092a79abd00e0b7203e09c8a2c5132901f3f1365467dd91150b127ad69764c73",
+            "size": 2212537
+          },
+          "linux-x64": {
+            "url": "https://downloads.arduino.cc/discovery/serial-discovery/serial-discovery_v1.5.2_Linux_64bit.tar.gz",
+            "sha256": "7a95d7386c66c0846fe4aa96b601e72783ae64f541eb2f5edb4fc9e69a04b6d3",
+            "size": 2163207
+          }
+        }
+      },
+      {
+        "packager": "builtin",
+        "name": "serial-monitor",
+        "version": "0.15.0",
+        "hosts": {
+          "darwin-arm64": {
+            "url": "https://downloads.arduino.cc/monitor/serial-monitor/serial-monitor_v0.15.0_macOS_ARM64.tar.gz",
+            "sha256": "2b9c5e93f36b07d3a89f7f9a62fa5fe95242042733f39f72eb29b46eea2a4a53",
+            "size": 2276641
+          },
+          "win32-x64": {
+            "url": "https://downloads.arduino.cc/monitor/serial-monitor/serial-monitor_v0.15.0_Windows_32bit.zip",
+            "sha256": "124eaf213e839c1621d0692f90ad4a1791ab26d5f65b63c6e38446b052f4492a",
+            "size": 2447701
+          },
+          "linux-x64": {
+            "url": "https://downloads.arduino.cc/monitor/serial-monitor/serial-monitor_v0.15.0_Linux_64bit.tar.gz",
+            "sha256": "f1bc9680f2cff08688bc4ccbaf5e9be4ce38aa3f10d40a487a7704c04006f19b",
+            "size": 2446183
+          }
+        }
+      }
+    ],
+    "packageIndex": "https://downloads.arduino.cc/packages/package_index.json"
+  }
+}

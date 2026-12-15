@@ -62,6 +62,12 @@ describe("POST /api/validate", () => {
 });
 
 describe("ground-truth endpoints", () => {
+  it("GET /api/boards/arduino-uno-r3 returns the Uno's data (M22)", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/boards/arduino-uno-r3" });
+    expect(res.statusCode).toBe(200);
+    expect([res.json().name, res.json().pins.length, res.json().placement.kind]).toEqual(["Arduino Uno R3", 32, "beside"]);
+  });
+
   it("GET /api/boards/pico-2-wh returns the Pico 2 W data (same board)", async () => {
     const res = await app.inject({ method: "GET", url: "/api/boards/pico-2-wh" });
     expect(res.statusCode).toBe(200);

@@ -18,6 +18,7 @@ import {
   getBoard,
   layoutProject,
   LayoutError,
+  PICO_2_W,
   packByKind,
   stableRequests,
   changeSteps,
@@ -256,6 +257,8 @@ export async function createProject(deps: AgentDeps, idea: string, board = "pico
   if (text.length > 2000) throw new AgentError("Please keep the idea under 2000 characters.", 400);
   const canonical = getBoard(board)?.id;
   if (!canonical) throw new AgentError(`Unknown board "${board}".`, 400);
+  // M22 U10 brings Build mode to the Arduino Uno R3; until then the AI makes Pico projects only.
+  if (getBoard(board)!.codeLanguage !== "micropython") throw new AgentError(`Build mode makes projects for the ${PICO_2_W.name} only for now.`, 400);
   if (opts.llm === "openai" && !deps.cloudLlm) throw new AgentError(OPENAI_MISSING, 400);
   const at = (deps.now?.() ?? new Date()).toISOString();
   // Stored as FAILED + resumeFrom until the first stage finishes, so a crash mid-run leaves a

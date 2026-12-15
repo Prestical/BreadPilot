@@ -8,8 +8,8 @@
   ],
   "main": "POT",
   "wires": [
-    { "power": [0, "j", "POT.end1"] },
+    { "power": [0, "j", "POT.end1"], "far": "j" },
     { "pin": "signal", "to": [1, "j", "POT.wiper"] },
-    { "ground": [2, "j", "POT.end2"] }
+    { "ground": [2, "j", "POT.end2"], "far": "j" }
   ]
 }

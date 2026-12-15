@@ -1,0 +1,20 @@
+{
+  "$comment": "Each .hex is rebuilt from its sketch with exactly this Arduino AVR core (LGPL-2.1) and avr-gcc; written by npm run gen:hex, checked by a test.",
+  "core": "1.8.8",
+  "avrGcc": "7.3.0-atmel3.6.1-arduino7",
+  "arduinoDefine": "10607",
+  "programs": [
+    {
+      "sketch": "blink-builtin.ino",
+      "hex": "blink-builtin.hex",
+      "sketchSha256": "64aa45741f177c8048e73067001555bc5f02b0e2c932fcae100925ecc0527e2f",
+      "hexSha256": "fca1d74f3e16ea45d3e7aaf7d3b89f0dabb462a645d241aa5cf74dce11fb84c3"
+    },
+    {
+      "sketch": "led-pattern.ino",
+      "hex": "led-pattern.hex",
+      "sketchSha256": "af805e722c2411885813ef4b0ab63436bfcfd8c6ee61ec3036d69f71a69986ef",
+      "hexSha256": "0e066d84192c3417a6adee8167f19ac18bfdabaf891687e17e7b7d307ac192f8"
+    }
+  ]
+}

@@ -1,10 +1,25 @@
 // ---------- Board ----------
-export type PinType = "gpio" | "ground" | "power" | "control" | "reference";
+export type PinType = "gpio" | "ground" | "power" | "control" | "reference" | "nc";
+
+/** What a pin does for the rules, so a rule asks for a role and never for one board's pin name (boards beside the breadboard). */
+export type PinRole = "reset" | "enable" | "adcRef" | "ioRef" | "supplyOut" | "supplyIn" | "usbPower";
 
 export interface DocRef {
   doc: string;
   page: number;
   section?: string;
+}
+
+/** A fact taken from pinned software (e.g. the Arduino AVR core), not from a board document. */
+export interface SoftwareRef {
+  software: string;
+  file: string;
+  line?: number;
+}
+
+/** A choice BreadPilot makes (a convention, a safety margin), written as one; not a fact from a document. */
+export interface DecisionRef {
+  decision: string;
 }
 
 export interface BoardPin {
@@ -20,8 +35,82 @@ export interface BoardPin {
   voltageRange?: [number, number];
   maxLoadMa?: number;
   description?: string;
+  /** Boards beside the breadboard: what the pin does for the rules. */
+  role?: PinRole;
+  /** Board header this socket belongs to (boards beside the breadboard). */
+  header?: string;
+  /** The chip's port bit, e.g. "PD2". */
+  port?: string;
+  /** Another socket carrying the same signal (the Uno's SDA/SCL beside AREF = A4/A5). */
+  sameAs?: number;
+  /** Beside the breadboard: the socket's distance from the board's USB edge along its long side (mm). */
+  along?: number;
+  /** A pin the layout uses last: shared with the USB serial link, or with the on-board LED. */
+  avoid?: "serial" | "onboardLed";
   src: DocRef[];
 }
+
+/** Pin current limits of a chip with per-pin and per-port limits (the Uno's ATmega328P). */
+export interface PinCurrent {
+  recommendedMaxMa: number;
+  absoluteMaxMa: number;
+  outputHighMinV: number;
+  outputLowMaxV: number;
+  inputHighMinV: number;
+  inputLowMaxV: number;
+  pullUpOhms: [number, number];
+  /** The internal pull-downs' range, for a chip that has them (the ATmega328P doesn't). */
+  pullDownOhms?: [number, number];
+  /** All current through the chip's supply and ground pins. */
+  supplyPinsMaxMa: number;
+  /** Pins (by name) whose sourced or sunk currents share one limit. */
+  sourceGroups: { pins: string[]; maxMa: number }[];
+  sinkGroups: { pins: string[]; maxMa: number }[];
+  notes?: string[];
+  src: DocRef[];
+}
+
+/**
+ * Where the board sits. The Pico straddles the breadboard's centre: its pins are in breadboard holes
+ * (its rows and columns are in the breadboard file, so parseBoard fills this in). A board "beside" the
+ * breadboard lies next to it and every wire goes from a hole into one of its header sockets.
+ */
+export interface StraddlePlacement {
+  kind: "straddle";
+  firstRow: number;
+  pinsPerSide: number;
+  leftColumn: Column;
+  rightColumn: Column;
+  coveredColumns: Column[];
+  freeLeft: Column[];
+  freeRight: Column[];
+}
+
+export interface BesidePlacement {
+  kind: "beside";
+  /** The breadboard side the board lies on; its signal header faces the breadboard. */
+  side: "left" | "right";
+  /** The breadboard row the board's USB edge lines up with, and which way its `along` runs (-1 = toward row 1). */
+  alongRow0: number;
+  alongDir: 1 | -1;
+  headers: { id: string; label: string; sockets: number[] }[];
+  maxWiresPerSocket: number;
+  src: DecisionRef[];
+}
+
+/** A build step's words for one board (placing it, plugging in and unplugging USB). */
+export interface BoardStepText {
+  title?: string;
+  text: string;
+  why?: string;
+  tip?: string;
+  focusHoles?: string[];
+}
+
+export type Placement = StraddlePlacement | BesidePlacement;
+
+/** The language a board's programs are written in. */
+export type CodeLanguage = "micropython" | "arduino-cpp";
 
 /** GPIO output current facts of the board's chip (RP2350 datasheet for the Pico 2 W). */
 export interface GpioCurrent {
@@ -46,7 +135,28 @@ export interface Board {
   id: string;
   name: string;
   variants: string[];
-  electrical: { logicVoltage: number; gpioMaxInputVoltage: number; adcPinMaxInputVoltage: number; gpioCurrent?: GpioCurrent };
+  /** How GPIOs are named: "pico" = GPn (the default when a board file leaves it out), "arduino" = Dn and An. */
+  gpioNaming?: "pico" | "arduino";
+  /** The language its programs are written in; parseBoard fills it from the naming (pico → MicroPython). */
+  codeLanguage?: CodeLanguage;
+  /** What texts call the board in a sentence ("the Uno"); boards beside the breadboard. */
+  shortName?: string;
+  /** Where it sits; a board file without one straddles the centre the Pico's way (parseBoard fills it in). */
+  placement: Placement;
+  /** The board's own build-step words (placing it, USB in, USB out); boards beside the breadboard. */
+  steps?: { place: BoardStepText & { title: string; why: string }; usb: BoardStepText; unplug: BoardStepText };
+  electrical: {
+    logicVoltage: number;
+    gpioMaxInputVoltage: number;
+    adcPinMaxInputVoltage: number;
+    gpioCurrent?: GpioCurrent;
+    /** The largest number the code's analog read gives (Uno analogRead: 1023). */
+    adcReadMax?: number;
+    /** The most current an LED's resistor is picked for on this board (a named decision in the board file). */
+    ledTargetMa?: number;
+    /** Per-pin and per-port current limits (ATmega328P). */
+    pinCurrent?: PinCurrent;
+  };
   internalGpio: { name: string; use: string }[];
   pins: BoardPin[];
 }
@@ -137,6 +247,8 @@ export interface Part {
   props?: Record<string, string | number>;
 }
 
+/** A wire end. `kind: "pico"` is a board pin by its number in the board file (named after the first
+ * board; on the Uno it is a header socket, e.g. #17(D2)), kept so saved projects and lessons read as before. */
 export type Endpoint =
   | { kind: "pico"; phys: number; label: string }
   | { kind: "hole"; row: number; col?: Column; label?: string }

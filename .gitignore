@@ -55,3 +55,10 @@ docs/hardware/rp2350/*.pdf
 # Mutation testing output (npm run mutation -w @breadpilot/circuit-core)
 packages/circuit-core/reports/
 packages/circuit-core/.stryker-tmp/
+
+# The fetched Arduino AVR toolchain (node tools/arduino/fetch.mjs): downloaded, never committed
+tools/arduino/fetched/
+# Arduino Uno R3 and ATmega328P documents: links + SHA-256 in each folder's reference.md; the PDFs are
+# never committed, shipped or indexed (facts only, cited in data/boards/arduino-uno-r3.json)
+docs/hardware/arduino-uno-r3/*.pdf
+docs/hardware/atmega328p/*.pdf

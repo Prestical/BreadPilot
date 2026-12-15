@@ -1,0 +1,352 @@
+{
+ "01-every-page/circuit/c1": {
+  "gpioModes": {
+   "GP16": "out"
+  },
+  "issues": [],
+  "parts": [
+   {
+    "legs": {
+     "a": "26h",
+     "b": "30h"
+    },
+    "props": {
+     "ohms": 330
+    },
+    "ref": "R1",
+    "type": "resistor"
+   },
+   {
+    "legs": {
+     "anode": "30g",
+     "cathode": "31g"
+    },
+    "ref": "LED1",
+    "type": "led-5mm"
+   }
+  ],
+  "steps": [
+   {
+    "focus": {
+     "holes": [
+      "1a",
+      "63j"
+     ],
+     "rails": []
+    },
+    "index": 0,
+    "kind": "intro",
+    "text": "Put the breadboard in front of you with row 1 at the top. Columns a-e are on the left of the center channel, f-j on the right.",
+    "tip": "Keep the USB cable unplugged until the last step.",
+    "title": "Get your breadboard ready",
+    "why": "Holding the board the same way as the 3D view makes every hole number easy to find."
+   },
+   {
+    "focus": {
+     "holes": [
+      "1c",
+      "20h"
+     ],
+     "rails": []
+    },
+    "index": 1,
+    "kind": "place-pico",
+    "text": "Press the Pico across the center channel with its USB connector toward row 1. Pin 1 goes into hole 1c and pin 40 into hole 1h, so the pins fill rows 1-20 in columns c and h.",
+    "tip": "Press gently and evenly on both edges until the header sits flat on the breadboard.",
+    "title": "Insert the Pico 2 W",
+    "why": "Each Pico pin now sits in its own breadboard row, so a wire plugged into that row connects to that pin. The channel keeps the two sides apart."
+   },
+   {
+    "focus": {
+     "holes": [
+      "26h",
+      "30h"
+     ],
+     "rails": []
+    },
+    "index": 2,
+    "kind": "place-part",
+    "partRef": "R1",
+    "text": "Put the 330 Ω resistor R1 with one leg in hole 26h and the other in hole 30h.",
+    "tip": "Its color bands read orange, orange, brown, gold. Direction doesn't matter.",
+    "title": "Place R1 (330 Ω resistor)",
+    "why": "R1 limits the current through LED1 to about 3.9 mA ((3.3 V − 2 V) ÷ 330 Ω). Without it, too much current would flow and could damage the LED or the Pico pin."
+   },
+   {
+    "focus": {
+     "holes": [
+      "30g",
+      "31g"
+     ],
+     "rails": []
+    },
+    "index": 3,
+    "kind": "place-part",
+    "partRef": "LED1",
+    "text": "Push the red LED LED1 into the breadboard: long leg (+) into hole 30g and short leg (−) into hole 31g.",
+    "tip": "The long leg is + (anode). The short leg is − (cathode), on the side where the LED's rim is flat.",
+    "title": "Place LED1 (red LED)",
+    "why": "An LED only lets current flow one way, from the long leg (+) to the short leg (−). Placed this way round, LED1 lights up when its pin turns on."
+   },
+   {
+    "dsl": "#33(GND) -> #31j(LED1.cathode)",
+    "focus": {
+     "holes": [
+      "8j",
+      "31j"
+     ],
+     "rails": []
+    },
+    "index": 4,
+    "kind": "wire",
+    "text": "Take a black jumper wire. Plug one end into hole 8j, right next to Pico pin 33 (GND). Plug the other end into hole 31j, in the same row as LED1 short leg (−).",
+    "title": "Black wire (ground)",
+    "why": "This completes LED1's circuit: current flows from its pin, through the resistor and the LED, and back to ground here.",
+    "wireIndex": 1,
+    "wireRole": "ground"
+   },
+   {
+    "dsl": "#21(GP16) -> #26j(R1.a)",
+    "focus": {
+     "holes": [
+      "20j",
+      "26j"
+     ],
+     "rails": []
+    },
+    "index": 5,
+    "kind": "wire",
+    "text": "Take a yellow jumper wire. Plug one end into hole 20j, right next to Pico pin 21 (GP16). Plug the other end into hole 26j, in the same row as R1 leg 1.",
+    "title": "Yellow wire (signal)",
+    "why": "GP16 is an output: when the code turns it on (3.3 V), current flows through R1 and lights LED1.",
+    "wireIndex": 0,
+    "wireRole": "signal"
+   },
+   {
+    "focus": {
+     "holes": [
+      "1c",
+      "1h"
+     ],
+     "rails": []
+    },
+    "index": 6,
+    "kind": "usb",
+    "text": "Compare your board with the 3D view one more time. If every wire matches, plug the USB cable into the Pico. Power always goes in last.",
+    "tip": "If anything gets hot or smells, unplug the USB cable right away.",
+    "title": "Check, then plug in USB",
+    "why": "Power goes in last, so a misplaced wire can't cause a short while you're still building. BreadPilot checked the wiring it drew, not your real board, so this last look is yours."
+   }
+  ],
+  "wires": [
+   "#21(GP16) -> #26j(R1.a)",
+   "#33(GND) -> #31j(LED1.cathode)"
+  ]
+ },
+ "01-every-page/code/blink": {
+  "check": {
+   "issues": [],
+   "ok": true,
+   "used": {
+    "GP16": "out"
+   }
+  },
+  "sim": {
+   "claims": [],
+   "findings": [],
+   "notes": [],
+   "result": {
+    "ended": "time limit",
+    "events": [
+     {
+      "a": 16,
+      "b": 1,
+      "c": 0,
+      "kind": "mode",
+      "t": 0
+     },
+     {
+      "a": "LED1",
+      "b": 0,
+      "c": 0,
+      "kind": "led",
+      "t": 0
+     },
+     {
+      "a": 16,
+      "b": 0,
+      "c": 0,
+      "kind": "out",
+      "t": 0
+     },
+     {
+      "a": 16,
+      "b": 1,
+      "c": 0,
+      "kind": "out",
+      "t": 0
+     },
+     {
+      "a": "LED1",
+      "b": 3.94,
+      "c": 0,
+      "kind": "led",
+      "t": 0
+     },
+     {
+      "a": 16,
+      "b": 0,
+      "c": 0,
+      "kind": "out",
+      "t": 500000
+     },
+     {
+      "a": "LED1",
+      "b": 0,
+      "c": 0,
+      "kind": "led",
+      "t": 500000
+     },
+     {
+      "a": 16,
+      "b": 1,
+      "c": 0,
+      "kind": "out",
+      "t": 1000000
+     },
+     {
+      "a": "LED1",
+      "b": 3.94,
+      "c": 0,
+      "kind": "led",
+      "t": 1000000
+     },
+     {
+      "a": 16,
+      "b": 0,
+      "c": 0,
+      "kind": "out",
+      "t": 1500000
+     },
+     {
+      "a": "LED1",
+      "b": 0,
+      "c": 0,
+      "kind": "led",
+      "t": 1500000
+     },
+     {
+      "a": 16,
+      "b": 1,
+      "c": 0,
+      "kind": "out",
+      "t": 2000000
+     },
+     {
+      "a": "LED1",
+      "b": 3.94,
+      "c": 0,
+      "kind": "led",
+      "t": 2000000
+     },
+     {
+      "a": 16,
+      "b": 0,
+      "c": 0,
+      "kind": "out",
+      "t": 2500000
+     },
+     {
+      "a": "LED1",
+      "b": 0,
+      "c": 0,
+      "kind": "led",
+      "t": 2500000
+     },
+     {
+      "a": 16,
+      "b": 1,
+      "c": 0,
+      "kind": "out",
+      "t": 3000000
+     },
+     {
+      "a": "LED1",
+      "b": 3.94,
+      "c": 0,
+      "kind": "led",
+      "t": 3000000
+     },
+     {
+      "a": 16,
+      "b": 0,
+      "c": 0,
+      "kind": "out",
+      "t": 3500000
+     },
+     {
+      "a": "LED1",
+      "b": 0,
+      "c": 0,
+      "kind": "led",
+      "t": 3500000
+     },
+     {
+      "a": 16,
+      "b": 1,
+      "c": 0,
+      "kind": "out",
+      "t": 4000000
+     },
+     {
+      "a": "LED1",
+      "b": 3.94,
+      "c": 0,
+      "kind": "led",
+      "t": 4000000
+     },
+     {
+      "a": 16,
+      "b": 0,
+      "c": 0,
+      "kind": "out",
+      "t": 4500000
+     },
+     {
+      "a": "LED1",
+      "b": 0,
+      "c": 0,
+      "kind": "led",
+      "t": 4500000
+     },
+     {
+      "a": 16,
+      "b": 1,
+      "c": 0,
+      "kind": "out",
+      "t": 5000000
+     },
+     {
+      "a": "LED1",
+      "b": 3.94,
+      "c": 0,
+      "kind": "led",
+      "t": 5000000
+     },
+     {
+      "a": "time limit",
+      "b": 0,
+      "c": 0,
+      "kind": "end",
+      "t": 5000000
+     }
+    ],
+    "prints": [],
+    "reads": {},
+    "stuck": false,
+    "virtualMs": 5000
+   }
+  },
+  "uf2": "f29d27c30d1e2c9304b418c3c103a03c60172f1f22cdc30a04f58741051c59ff"
+ }
+}

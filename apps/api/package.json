@@ -22,6 +22,7 @@
     "pretypecheck": "npm run gen:parts -w @breadpilot/circuit-core"
   },
   "dependencies": {
+    "@breadpilot/arduino": "*",
     "@breadpilot/circuit-core": "*",
     "@breadpilot/sim": "*",
     "@electric-sql/pglite": "0.5.11",

@@ -592,6 +592,12 @@ describe("failures and retry", () => {
     await expect(createProject(deps(llm), "  ")).rejects.toMatchObject({ status: 400 });
     await expect(createProject(deps(llm), "blink", "arduino-uno")).rejects.toMatchObject({ status: 400 });
   });
+
+  it("makes no Uno project yet (Build mode for the Uno is M22 U10), and never asks the AI", async () => {
+    const { llm, calls } = fakeLlm({});
+    await expect(createProject(deps(llm), "blink an LED", "arduino-uno-r3")).rejects.toMatchObject({ status: 400, message: "Build mode makes projects for the Raspberry Pi Pico 2 W only for now." });
+    expect(calls.length).toBe(0);
+  });
 });
 
 describe("LLM client", () => {

@@ -3,7 +3,7 @@
 // `npm run gen:pinout`; a test fails if the committed file is out of date.
 
 import { picoFreeHoles, picoPinHole } from "./breadboard";
-import type { Board, BoardPin } from "./types";
+import type { BesidePlacement, Board, BoardPin } from "./types";
 
 const TYPE_TEXT: Record<BoardPin["type"], string> = {
   gpio: "a general-purpose input/output (GPIO) pin",
@@ -11,6 +11,7 @@ const TYPE_TEXT: Record<BoardPin["type"], string> = {
   power: "a power pin",
   control: "a control pin",
   reference: "a reference-voltage pin",
+  nc: "not connected",
 };
 
 const prettyFn = (f: string) => f.replace(/_/g, " ").replace("CSN", "CSn");
@@ -60,7 +61,54 @@ function summaryLines(board: Board): string[] {
   return lines;
 }
 
+const srcText = (p: BoardPin) => p.src.map((r) => `${r.doc} p.${r.page}${r.section ? ` §${r.section}` : ""}`).join("; ");
+
+/** A board beside the breadboard (the Uno): sockets in headers, Arduino C++ names. */
+function besideMarkdown(board: Board): string {
+  const place = board.placement as BesidePlacement;
+  const header = (p: BoardPin) => place.headers.find((h) => h.id === p.header)!;
+  const c = board.electrical.pinCurrent;
+  const sentence = (p: BoardPin): string => {
+    const names = [p.name, ...(p.aliases ?? [])];
+    let s = `Socket ${p.phys} (${header(p).label} header) is ${names.join(" / ")}. It is ${TYPE_TEXT[p.type]}.`;
+    if (p.sameAs !== undefined) s += ` It carries the same signal as socket ${p.sameAs} (${board.pins.find((q) => q.phys === p.sameAs)!.name}).`;
+    if (p.type === "gpio" && p.gpio !== undefined) {
+      s += p.adc !== undefined ? ` In Arduino C++ it is ${p.name}: analogRead(${p.name}) reads 0-${board.electrical.adcReadMax ?? 1023}, and it also works as digital pin ${p.gpio}.` : ` In Arduino C++ it is pin ${p.gpio}, e.g. digitalWrite(${p.gpio}, HIGH).`;
+      if (p.functions?.includes("PWM")) s += ` It has PWM: analogWrite(${p.gpio}, 0-255).`;
+      const other = (p.functions ?? []).filter((f) => !f.startsWith("ADC") && f !== "PWM");
+      if (other.length) s += ` Other functions: ${other.map(prettyFn).join(", ")}.`;
+    }
+    if (p.type === "power") s += p.voltageRange ? ` Allowed range: ${p.voltageRange[0]}-${p.voltageRange[1]} V.` : ` Voltage: ${p.voltage} V.`;
+    if (p.maxLoadMa) s += ` At most ${p.maxLoadMa} mA.`;
+    if (p.description && p.type !== "nc" && !(p.maxLoadMa && p.description.includes("mA"))) s += ` ${p.description}`;
+    return `- ${s} (Source: ${srcText(p)})`;
+  };
+  const of = (type: BoardPin["type"]) => board.pins.filter((p) => p.type === type);
+  const gpio = of("gpio").filter((p) => p.sameAs === undefined);
+  const pwm = gpio.filter((p) => p.functions?.includes("PWM"));
+  const lines = [
+    `# ${board.name} pinout (generated from verified data, do not edit)`,
+    "",
+    `The ${board.shortName} lies beside the breadboard; each jumper wire goes from a breadboard hole into one of its header sockets (one wire per socket). Its programs are written in Arduino C++. Logic level ${board.electrical.logicVoltage} V.`,
+    `Socket numbering (BreadPilot's): ${place.headers.map((h) => `${h.label} = sockets ${h.sockets[0]}-${h.sockets.at(-1)}`).join(", ")}.`,
+    "",
+    "## Summary",
+    `- Analog input pins: ${gpio.filter((p) => p.adc !== undefined).map((p) => p.name).join(", ")} (analogRead, 0-${board.electrical.adcReadMax ?? 1023} for 0-${board.electrical.adcPinMaxInputVoltage} V). They also work as digital pins.`,
+    `- PWM pins (analogWrite): ${pwm.map((p) => p.name).join(", ")}.`,
+    `- Digital pins: ${gpio.filter((p) => p.adc === undefined).map((p) => p.name).join(", ")}. ${gpio.filter((p) => p.avoid === "serial").map((p) => p.name).join(" and ")} are shared with the USB serial link; ${gpio.filter((p) => p.avoid === "onboardLed").map((p) => p.name).join(", ")} also lights the on-board LED.`,
+    `- Ground (GND) sockets: ${of("ground").map((p) => p.phys).join(", ")}. All are connected together on the board.`,
+    `- Power sockets: ${of("power").map((p) => `${p.name} (socket ${p.phys})`).join(", ")}.`,
+    ...(c ? [`- Current: at most ${c.recommendedMaxMa} mA per I/O pin (absolute maximum ${c.absoluteMaxMa} mA), at most ${c.supplyPinsMaxMa} mA through the chip's supply pins. Inputs have internal pull-ups (${c.pullUpOhms[0] / 1000}-${c.pullUpOhms[1] / 1000} kΩ) and ${c.pullDownOhms ? "pull-downs" : "no pull-downs"}.`] : []),
+    "",
+    "## Sockets",
+    ...board.pins.map(sentence),
+    "",
+  ];
+  return lines.join("\n");
+}
+
 export function pinoutMarkdown(board: Board): string {
+  if (board.placement?.kind === "beside") return besideMarkdown(board);
   const lines = [
     `# ${board.name} pinout (generated from verified data, do not edit)`,
     "",

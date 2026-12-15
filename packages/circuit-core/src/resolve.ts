@@ -3,12 +3,12 @@
 
 import { getBoard, isInternalGpio, isPinLikeLabel, labelMatchesPin, pinByPhys } from "./board";
 import {
+  boardFreeHoles,
+  boardPinHole,
   holeKey,
-  isBlockedByPico,
+  isBlockedByBoard,
   isValidRow,
   parseHole,
-  picoFreeHoles,
-  picoPinHole,
   sideOf,
   stripHolesOuterFirst,
   stripOfHole,
@@ -24,9 +24,12 @@ export interface ResolvedPart {
   props: Record<string, string | number>;
 }
 
+/** A wire end: a breadboard hole (beside a straddling board's pin when `picoPin` is set), a rail, or a
+ * header socket of a board beside the breadboard (the Uno). */
 export type ResolvedEnd =
   | { kind: "hole"; hole: Hole; picoPin?: number }
-  | { kind: "rail"; rail: RailId; row?: number };
+  | { kind: "rail"; rail: RailId; row?: number }
+  | { kind: "socket"; phys: number };
 
 export interface ResolvedWire {
   index: number;
@@ -58,7 +61,7 @@ export function resolveBuild(build: Build): { resolved: Resolved | null; issues:
   const occupied = new Map<string, string>(); // hole key → what is in it
   const occupy = (h: Hole, what: string, extra: Partial<Issue>): boolean => {
     const key = holeKey(h);
-    if (isBlockedByPico(h)) {
+    if (isBlockedByBoard(board, h)) {
       issues.push(err("E013", `Hole ${key} is under the Pico board, so ${what} can't go there.`, extra));
       return false;
     }
@@ -131,7 +134,10 @@ export function resolveBuild(build: Build): { resolved: Resolved | null; issues:
     if (!ep.label) return;
     const extra = { wires: [wireIdx] };
     if (isPinLikeLabel(board, ep.label)) {
-      const pinHere = board.pins.find((p) => stripOfHole(picoPinHole(p.phys)) === stripOfHole(hole));
+      const pinHere = board.pins.find((p) => {
+        const h = boardPinHole(board, p.phys);
+        return h !== null && stripOfHole(h) === stripOfHole(hole);
+      });
       if (!pinHere || !labelMatchesPin(pinHere, ep.label)) {
         issues.push(err("E006", `${formatEndpoint(ep)}: hole ${holeKey(hole)} isn't connected to ${ep.label}.`, extra));
       }
@@ -160,6 +166,7 @@ export function resolveBuild(build: Build): { resolved: Resolved | null; issues:
 
   // ---- Wires: explicit holes first, then auto-picked ones, so auto picks never steal a named hole ----
   const ends: (ResolvedEnd | null)[][] = build.wires.map(() => [null, null]);
+  const sockets = new Map<number, number>(); // header socket → wires in it
   const resolvePass = (auto: boolean) => {
     build.wires.forEach((w, wi) => {
       [w.from, w.to].forEach((ep, ei) => {
@@ -180,7 +187,7 @@ export function resolveBuild(build: Build): { resolved: Resolved | null; issues:
         if (ep.kind === "pico") {
           const pin = pinByPhys(board, ep.phys);
           if (!pin) {
-            issues.push(err("E006", `${formatEndpoint(ep)}: the Pico has pins 1-${board.pins.length}; there is no pin ${ep.phys}.`, extra));
+            issues.push(err("E006", `${formatEndpoint(ep)}: the ${board.shortName} has pins 1-${board.pins.length}; there is no pin ${ep.phys}.`, extra));
             return;
           }
           if (isInternalGpio(board, ep.label)) {
@@ -192,7 +199,18 @@ export function resolveBuild(build: Build): { resolved: Resolved | null; issues:
             issues.push(err("E006", `${formatEndpoint(ep)}: pin ${pin.phys} is ${pin.name}, not ${ep.label}.`, { ...extra, pins: [pin.name] }));
             return;
           }
-          const free = picoFreeHoles(pin.phys).find((h) => !occupied.has(holeKey(h)));
+          // A header socket (the Uno) takes the wire itself, one per socket.
+          if (board.placement.kind === "beside") {
+            const used = (sockets.get(pin.phys) ?? 0) + 1;
+            sockets.set(pin.phys, used);
+            if (used > board.placement.maxWiresPerSocket) {
+              issues.push(err("E013", `The ${board.shortName}'s ${pin.name} socket already holds a wire; a header socket takes one.`, { ...extra, pins: [pin.name] }));
+              return;
+            }
+            ends[wi]![ei] = { kind: "socket", phys: pin.phys };
+            return;
+          }
+          const free = boardFreeHoles(board, pin.phys).find((h) => !occupied.has(holeKey(h)));
           if (!free) {
             issues.push(err("E013", `Both free holes next to pin ${pin.phys} (${pin.name}) are already used.`, extra));
             return;
@@ -238,7 +256,7 @@ export function resolveBuild(build: Build): { resolved: Resolved | null; issues:
           return;
         }
         const free = stripHolesOuterFirst(ep.row, sideOf(sideHole.col)).find(
-          (h) => !occupied.has(holeKey(h)) && !isBlockedByPico(h),
+          (h) => !occupied.has(holeKey(h)) && !isBlockedByBoard(board, h),
         );
         if (!free) {
           issues.push(err("E013", `${formatEndpoint(ep)}: every hole in that strip of row ${ep.row} is already used.`, extra));

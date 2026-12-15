@@ -1,0 +1,1009 @@
+{
+  "$comment": "Ground truth for the Arduino Uno R3 (A000066), used to describe compatibility. Transcribed from A000066-datasheet.pdf (Modified 07/12/2026), A000066-full-pinout.pdf, A000066-schematics.pdf and the ATmega328P datasheet DS40002061B (links and SHA-256 in docs/hardware/*/reference.md). Facts only, no text copied. Edit only against the docs. Run `npm run gen:pinout` after changes.",
+  "id": "arduino-uno-r3",
+  "name": "Arduino Uno R3",
+  "variants": [
+    "arduino-uno-r3"
+  ],
+  "variantNote": "Boards with a CH340 USB-serial chip in place of the ATmega16U2 have the same ATmega328P, headers and pins. On some of them the \"L\" LED is driven from D13 directly instead of through a buffer (typical, not in an official document).",
+  "shortName": "Uno",
+  "steps": {
+    "place": {
+      "title": "Put the Arduino Uno beside the breadboard",
+      "text": "Lay the Uno flat next to the breadboard with its header sockets facing the breadboard, so every wire can reach both.",
+      "why": "The Uno doesn't sit on the breadboard: each jumper wire goes from a breadboard hole straight into one of the Uno's header sockets.",
+      "tip": "Keep the USB cable unplugged until the last step.",
+      "focusHoles": []
+    },
+    "usb": {
+      "text": "Compare your board with the 3D view one more time. If every wire matches, plug the USB cable into the Uno. Power always goes in last.",
+      "focusHoles": []
+    },
+    "unplug": {
+      "text": "Unplug the USB cable from the Uno before you change anything on the breadboard."
+    }
+  },
+  "gpioNaming": "arduino",
+  "placement": {
+    "kind": "beside",
+    "side": "right",
+    "alongRow0": 28,
+    "alongDir": -1,
+    "headers": [
+      {
+        "id": "power",
+        "label": "POWER",
+        "sockets": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      {
+        "id": "analog",
+        "label": "ANALOG IN",
+        "sockets": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ]
+      },
+      {
+        "id": "digital",
+        "label": "DIGITAL (PWM ~)",
+        "sockets": [
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32
+        ]
+      }
+    ],
+    "maxWiresPerSocket": 1,
+    "src": [
+      {
+        "decision": "Socket numbers 1-14 follow JANALOG and 15-32 follow JDIGITAL in the datasheet's order; a female header takes one jumper pin."
+      }
+    ]
+  },
+  "mechanical": {
+    "note": "Socket positions along the board (pins[].along: mm from the USB edge) are read from the board outline drawing, a 2.54 mm grid with the 4.06 mm (160 mil) step between D7 and D8; the drawing is an image, so these numbers are checked by eye only.",
+    "src": [
+      {
+        "doc": "A000066-datasheet.pdf",
+        "page": 11,
+        "section": "5.4"
+      }
+    ]
+  },
+  "electrical": {
+    "logicVoltage": 5.0,
+    "ledTargetMa": 15,
+    "ledTargetNote": "Decision: an LED's resistor is picked for at most 15 mA, three quarters of Arduino's 20 mA per pin, leaving room for LED and resistor tolerances.",
+    "gpioMaxInputVoltage": 5.0,
+    "adcPinMaxInputVoltage": 5.0,
+    "notes": [
+      "The ATmega328P runs at 5 V on the Uno; inputs must stay within -0.5 V to VCC + 0.5 V (absolute maximum).",
+      "Arduino's analogReference(DEFAULT) selects AVCC (5 V on the Uno), so A0-A5 read 0-5 V; the chip also offers its internal 1.1 V reference and the AREF pin.",
+      "The ADC has 10-bit resolution, so analogRead() gives 0-1023 for 0-5 V.",
+      "Every port pin has an internal pull-up and no pull-down, so a button to 5V needs its own pull-down resistor."
+    ],
+    "adcReadMax": 1023,
+    "src": [
+      {
+        "doc": "atmega328p-datasheet.pdf",
+        "page": 322,
+        "section": "30.1"
+      },
+      {
+        "doc": "atmega328p-datasheet.pdf",
+        "page": 252,
+        "section": "24.5.2"
+      },
+      {
+        "doc": "atmega328p-datasheet.pdf",
+        "page": 246,
+        "section": "24.1"
+      },
+      {
+        "doc": "atmega328p-datasheet.pdf",
+        "page": 84,
+        "section": "14.1"
+      },
+      {
+        "software": "Arduino AVR core 1.8.8",
+        "file": "cores/arduino/Arduino.h",
+        "line": 83
+      }
+    ],
+    "pinCurrent": {
+      "recommendedMaxMa": 20,
+      "absoluteMaxMa": 40,
+      "outputHighMinV": 4.2,
+      "outputLowMaxV": 0.9,
+      "inputHighMinV": 3.0,
+      "inputLowMaxV": 1.5,
+      "pullUpOhms": [
+        20000,
+        50000
+      ],
+      "supplyPinsMaxMa": 200,
+      "sourceGroups": [
+        {
+          "pins": [
+            "A0",
+            "A1",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "D0",
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ],
+          "maxMa": 150
+        },
+        {
+          "pins": [
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12",
+            "D13",
+            "D5",
+            "D6",
+            "D7"
+          ],
+          "maxMa": 150
+        }
+      ],
+      "sinkGroups": [
+        {
+          "pins": [
+            "A0",
+            "A1",
+            "A2",
+            "A3",
+            "A4",
+            "A5"
+          ],
+          "maxMa": 100
+        },
+        {
+          "pins": [
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12",
+            "D13",
+            "D5",
+            "D6",
+            "D7"
+          ],
+          "maxMa": 100
+        },
+        {
+          "pins": [
+            "D0",
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ],
+          "maxMa": 100
+        }
+      ],
+      "notes": [
+        "Arduino: at most 20 mA per I/O pin. ATmega328P absolute maximum: 40 mA per I/O pin and 200 mA through the VCC and GND pins.",
+        "At 5 V and 20 mA an output is at least 4.2 V high and at most 0.9 V low (85 C).",
+        "Inputs at VCC 5 V: VIH >= 0.6 VCC (3.0 V) reads 1, VIL <= 0.3 VCC (1.5 V) reads 0; the internal pull-up is 20-50 kOhm.",
+        "Port sums: current sourced by C0-C5 + D0-D4 at most 150 mA, by B0-B5 + D5-D7 at most 150 mA; current sunk by C0-C5 at most 100 mA, by B0-B5 + D5-D7 at most 100 mA, by D0-D4 at most 100 mA."
+      ],
+      "src": [
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        },
+        {
+          "doc": "atmega328p-datasheet.pdf",
+          "page": 322,
+          "section": "30.1, Table 30-1"
+        },
+        {
+          "doc": "atmega328p-datasheet.pdf",
+          "page": 323,
+          "section": "Table 30-1 notes 3 and 4"
+        }
+      ]
+    },
+    "ledTargetSrc": [
+      {
+        "decision": "Decision: an LED's resistor is picked for at most 15 mA, three quarters of Arduino's 20 mA per pin, leaving room for LED and resistor tolerances."
+      }
+    ]
+  },
+  "onboardLed": {
+    "pin": "D13",
+    "label": "L",
+    "src": [
+      {
+        "doc": "A000066-full-pinout.pdf",
+        "page": 1
+      },
+      {
+        "doc": "A000066-schematics.pdf",
+        "page": 1
+      }
+    ]
+  },
+  "usb": {
+    "chip": "ATmega16U2",
+    "otherChips": [
+      "CH340"
+    ],
+    "otherChipsNote": "The CH340 is the usual USB-serial chip on boards that use another one (typical, not in an official document).",
+    "src": [
+      {
+        "doc": "A000066-datasheet.pdf",
+        "page": 6,
+        "section": "3.1"
+      }
+    ]
+  },
+  "internalGpio": [],
+  "pins": [
+    {
+      "phys": 1,
+      "name": "NC",
+      "type": "nc",
+      "header": "power",
+      "along": 27.94,
+      "description": "Not connected.",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        }
+      ]
+    },
+    {
+      "phys": 2,
+      "name": "IOREF",
+      "type": "power",
+      "header": "power",
+      "along": 30.48,
+      "voltage": 5.0,
+      "role": "ioRef",
+      "description": "Reference for the board's logic voltage; connected to 5V.",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        }
+      ]
+    },
+    {
+      "phys": 3,
+      "name": "RESET",
+      "type": "control",
+      "header": "power",
+      "along": 33.02,
+      "role": "reset",
+      "description": "Resets the ATmega328P when pulled to GND (the reset button does the same).",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 4,
+      "name": "3.3V",
+      "type": "power",
+      "header": "power",
+      "along": 35.56,
+      "aliases": [
+        "3V3",
+        "+3V3"
+      ],
+      "voltage": 3.3,
+      "maxLoadMa": 50,
+      "role": "supplyOut",
+      "description": "3.3 V output; at most 50 mA.",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 5,
+      "name": "5V",
+      "type": "power",
+      "header": "power",
+      "along": 38.1,
+      "aliases": [
+        "+5V"
+      ],
+      "voltage": 5.0,
+      "role": "supplyOut",
+      "description": "5 V supply rail of the board (from USB or the regulator).",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        }
+      ]
+    },
+    {
+      "phys": 6,
+      "name": "GND",
+      "type": "ground",
+      "header": "power",
+      "along": 40.64,
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        }
+      ]
+    },
+    {
+      "phys": 7,
+      "name": "GND",
+      "type": "ground",
+      "header": "power",
+      "along": 43.18,
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        }
+      ]
+    },
+    {
+      "phys": 8,
+      "name": "VIN",
+      "type": "power",
+      "header": "power",
+      "along": 45.72,
+      "voltageRange": [
+        7,
+        12
+      ],
+      "role": "supplyIn",
+      "description": "Input voltage when powered from the barrel jack (7-12 V); not a supply for parts.",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 5,
+          "section": "2.2"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 9,
+      "name": "A0",
+      "type": "gpio",
+      "header": "analog",
+      "along": 50.8,
+      "gpio": 14,
+      "adc": 0,
+      "port": "PC0",
+      "functions": [
+        "ADC0"
+      ],
+      "aliases": [
+        "D14"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 10,
+      "name": "A1",
+      "type": "gpio",
+      "header": "analog",
+      "along": 53.34,
+      "gpio": 15,
+      "adc": 1,
+      "port": "PC1",
+      "functions": [
+        "ADC1"
+      ],
+      "aliases": [
+        "D15"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 11,
+      "name": "A2",
+      "type": "gpio",
+      "header": "analog",
+      "along": 55.88,
+      "gpio": 16,
+      "adc": 2,
+      "port": "PC2",
+      "functions": [
+        "ADC2"
+      ],
+      "aliases": [
+        "D16"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 12,
+      "name": "A3",
+      "type": "gpio",
+      "header": "analog",
+      "along": 58.42,
+      "gpio": 17,
+      "adc": 3,
+      "port": "PC3",
+      "functions": [
+        "ADC3"
+      ],
+      "aliases": [
+        "D17"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 13,
+      "name": "A4",
+      "type": "gpio",
+      "header": "analog",
+      "along": 60.96,
+      "gpio": 18,
+      "adc": 4,
+      "port": "PC4",
+      "functions": [
+        "ADC4",
+        "I2C0_SDA"
+      ],
+      "aliases": [
+        "D18",
+        "SDA"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 14,
+      "name": "A5",
+      "type": "gpio",
+      "header": "analog",
+      "along": 63.5,
+      "gpio": 19,
+      "adc": 5,
+      "port": "PC5",
+      "functions": [
+        "ADC5",
+        "I2C0_SCL"
+      ],
+      "aliases": [
+        "D19",
+        "SCL"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.1 JANALOG"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 15,
+      "name": "D0",
+      "type": "gpio",
+      "avoid": "serial",
+      "header": "digital",
+      "along": 63.5,
+      "gpio": 0,
+      "port": "PD0",
+      "functions": [
+        "UART0_RX"
+      ],
+      "description": "Shared with the USB serial link to the computer (uploading and Serial).",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 16,
+      "name": "D1",
+      "type": "gpio",
+      "avoid": "serial",
+      "header": "digital",
+      "along": 60.96,
+      "gpio": 1,
+      "port": "PD1",
+      "functions": [
+        "UART0_TX"
+      ],
+      "description": "Shared with the USB serial link to the computer (uploading and Serial).",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 17,
+      "name": "D2",
+      "type": "gpio",
+      "header": "digital",
+      "along": 58.42,
+      "gpio": 2,
+      "port": "PD2",
+      "functions": [],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 18,
+      "name": "D3",
+      "type": "gpio",
+      "header": "digital",
+      "along": 55.88,
+      "gpio": 3,
+      "port": "PD3",
+      "functions": [
+        "PWM"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 19,
+      "name": "D4",
+      "type": "gpio",
+      "header": "digital",
+      "along": 53.34,
+      "gpio": 4,
+      "port": "PD4",
+      "functions": [],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 20,
+      "name": "D5",
+      "type": "gpio",
+      "header": "digital",
+      "along": 50.8,
+      "gpio": 5,
+      "port": "PD5",
+      "functions": [
+        "PWM"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 21,
+      "name": "D6",
+      "type": "gpio",
+      "header": "digital",
+      "along": 48.26,
+      "gpio": 6,
+      "port": "PD6",
+      "functions": [
+        "PWM"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 22,
+      "name": "D7",
+      "type": "gpio",
+      "header": "digital",
+      "along": 45.72,
+      "gpio": 7,
+      "port": "PD7",
+      "functions": [],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 23,
+      "name": "D8",
+      "type": "gpio",
+      "header": "digital",
+      "along": 41.66,
+      "gpio": 8,
+      "port": "PB0",
+      "functions": [],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 24,
+      "name": "D9",
+      "type": "gpio",
+      "header": "digital",
+      "along": 39.12,
+      "gpio": 9,
+      "port": "PB1",
+      "functions": [
+        "PWM"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 25,
+      "name": "D10",
+      "type": "gpio",
+      "header": "digital",
+      "along": 36.58,
+      "gpio": 10,
+      "port": "PB2",
+      "functions": [
+        "PWM",
+        "SPI0_SS"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 26,
+      "name": "D11",
+      "type": "gpio",
+      "header": "digital",
+      "along": 34.04,
+      "gpio": 11,
+      "port": "PB3",
+      "functions": [
+        "PWM",
+        "SPI0_COPI"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 27,
+      "name": "D12",
+      "type": "gpio",
+      "header": "digital",
+      "along": 31.5,
+      "gpio": 12,
+      "port": "PB4",
+      "functions": [
+        "SPI0_CIPO"
+      ],
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 28,
+      "name": "D13",
+      "type": "gpio",
+      "avoid": "onboardLed",
+      "header": "digital",
+      "along": 28.96,
+      "gpio": 13,
+      "port": "PB5",
+      "functions": [
+        "SPI0_SCK",
+        "LED_BUILTIN"
+      ],
+      "description": "Also drives the on-board LED \"L\" (through an LMV358 buffer in the A000066 schematic).",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        },
+        {
+          "doc": "A000066-schematics.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 29,
+      "name": "GND",
+      "type": "ground",
+      "header": "digital",
+      "along": 26.42,
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        }
+      ]
+    },
+    {
+      "phys": 30,
+      "name": "AREF",
+      "type": "reference",
+      "header": "digital",
+      "along": 23.88,
+      "role": "adcRef",
+      "description": "ADC reference input; only connect an external reference voltage here.",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        },
+        {
+          "doc": "atmega328p-datasheet.pdf",
+          "page": 252,
+          "section": "24.5.2"
+        }
+      ]
+    },
+    {
+      "phys": 31,
+      "name": "SDA",
+      "type": "gpio",
+      "header": "digital",
+      "along": 21.34,
+      "sameAs": 13,
+      "description": "The same signal as A4 (I2C data), duplicated near AREF.",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "phys": 32,
+      "name": "SCL",
+      "type": "gpio",
+      "header": "digital",
+      "along": 18.8,
+      "sameAs": 14,
+      "description": "The same signal as A5 (I2C clock), duplicated near AREF.",
+      "src": [
+        {
+          "doc": "A000066-datasheet.pdf",
+          "page": 10,
+          "section": "5.2 JDIGITAL"
+        },
+        {
+          "doc": "A000066-full-pinout.pdf",
+          "page": 1
+        }
+      ]
+    }
+  ]
+}

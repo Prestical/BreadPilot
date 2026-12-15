@@ -1,0 +1,5 @@
+# Arduino's documents are not indexed: their text is not ours to ship. BreadPilot uses their facts
+# through data/boards/arduino-uno-r3.json (and its generated pinout text).
+A000066-datasheet.pdf
+A000066-full-pinout.pdf
+A000066-schematics.pdf

@@ -10,21 +10,54 @@ import { pinByGpio } from "./board";
 import { buildNets, partElements, type Net, type Nets, type PartElement } from "./netlist";
 import { legLabel, resolveBuild, type Resolved, type ResolvedPart } from "./resolve";
 import { formatOhms } from "./units";
-import type { BoardPin, Build, GpioMode, Issue, ValidationReport } from "./types";
+import type { Board, BoardPin, Build, GpioMode, Issue, ValidationReport } from "./types";
 
 const MAX_EXHAUSTIVE_SWITCHES = 8;
 
 const INPUT_MODES: ReadonlySet<GpioMode> = new Set(["in", "in_pullup", "in_pulldown", "adc"]);
-/** Modes where the Pico actively drives the pin (an output in electrical terms). */
+/** Modes where the board actively drives the pin (an output in electrical terms). */
 export function isDriven(mode: GpioMode | undefined): boolean {
   if (!mode || INPUT_MODES.has(mode)) return false;
   return !/^(spi\d_rx|uart\d_rx)$/.test(mode);
 }
 
-const pinText = (p: BoardPin) => `${p.name} (pin ${p.phys})`;
+/** A pin as messages name it: "GP15 (pin 20)" on a board with numbered pins, "D2" on a header socket (the Uno). */
+const pinText = (p: BoardPin) => (p.header ? p.name : `${p.name} (pin ${p.phys})`);
 const isPower = (p: BoardPin) => p.type === "power";
 const isGround = (p: BoardPin) => p.type === "ground";
-const isGpio = (p: BoardPin) => p.type === "gpio";
+/** A GPIO in its own right: a socket that only repeats another pin's signal (the Uno's SDA = A4) counts as that pin. */
+const isGpio = (p: BoardPin) => p.type === "gpio" && p.sameAs === undefined;
+
+// ---- M22: board words and facts for the rules (the Pico's own messages are kept word for word).
+/** The Arduino-named boards (the Uno): their rules read pin roles, header sockets and the ATmega328P's limits. */
+const isArduino = (board: Board) => board.gpioNaming === "arduino";
+/** "a, b and c" / "a, b or c". */
+const listText = (items: string[], last: "and" | "or" = "and") => (items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`);
+/** A power pin's highest voltage (the Uno's VIN states only a range). */
+const voltsOf = (p: BoardPin) => p.voltage ?? p.voltageRange?.[1] ?? 0;
+/** A power pin's voltage in words: "5 V", "7-12 V". */
+const voltsText = (p: BoardPin) => (p.voltage !== undefined ? `${p.voltage} V` : p.voltageRange ? `${p.voltageRange[0]}-${p.voltageRange[1]} V` : "?");
+/** The highest supply output at or below `maxV` (the Uno's 5V or 3.3V). */
+const supplyUpTo = (board: Board, maxV: number) =>
+  board.pins.filter((p) => p.role === "supplyOut" && (p.voltage ?? Infinity) <= maxV + 1e-9).sort((a, b) => (b.voltage ?? 0) - (a.voltage ?? 0))[0];
+/** The supply at the board's logic level (the Uno's 5V). */
+const logicSupply = (board: Board) => supplyUpTo(board, board.electrical.logicVoltage)!;
+/** The board's analog pins: "A0, A1, A2, A3, A4 and A5". */
+const adcPinText = (board: Board, last: "and" | "or") => listText(board.pins.filter((p) => p.adc !== undefined && p.sameAs === undefined).map((p) => p.name), last);
+/** The usable GPIO names as ranges: "D0-D13 or A0-A5". */
+function gpioRanges(board: Board): string {
+  const pins = board.pins.filter((p) => isGpio(p) && p.gpio !== undefined).sort((a, b) => a.gpio! - b.gpio!);
+  const runs: BoardPin[][] = [];
+  for (const p of pins) {
+    const run = runs.at(-1);
+    const prev = run?.at(-1);
+    if (run && prev && p.gpio === prev.gpio! + 1 && p.name[0] === prev.name[0]) run.push(p);
+    else runs.push([p]);
+  }
+  return listText(runs.map((r) => (r.length > 1 ? `${r[0]!.name}-${r.at(-1)!.name}` : r[0]!.name)), "or");
+}
+/** Whether the board's chip has internal pull-down resistors (the ATmega328P has pull-ups only, datasheet p.84). */
+const hasPullDowns = (board: Board) => !board.electrical.pinCurrent || !!board.electrical.pinCurrent.pullDownOhms;
 
 interface SwitchState {
   closed: Set<string>;
@@ -121,11 +154,15 @@ function checkModes(resolved: Resolved, build: Build, out: IssueList) {
     }
     const pin = pinByGpio(board, name);
     if (!pin) {
-      out.add({ code: "E006", severity: "error", message: `"${name}" isn't a GPIO on the Pico 2 W (use GP0-GP22 or GP26-GP28).`, pins: [name] });
+      out.add({ code: "E006", severity: "error", message: isArduino(board) ? `"${name}" isn't a GPIO on the ${board.name} (use ${gpioRanges(board)}).` : `"${name}" isn't a GPIO on the Pico 2 W (use GP0-GP22 or GP26-GP28).`, pins: [name] });
       continue;
     }
+    // E020: a pull-down the chip doesn't have (the pin would float; Arduino has no INPUT_PULLDOWN).
+    if (mode === "in_pulldown" && !hasPullDowns(board)) {
+      out.add({ code: "E020", severity: "error", message: `${pinText(pin)} can't use "in_pulldown": the ${board.shortName}'s chip has internal pull-ups only. Wire the button to GND and use "in_pullup", or add a 10 kΩ resistor from ${pin.name} to GND and use "in".`, pins: [name] });
+    }
     if (mode === "adc" && pin.adc === undefined) {
-      out.add({ code: "E008", severity: "error", message: `${pinText(pin)} can't read analog values. Only GP26, GP27 and GP28 have an ADC.`, pins: [name] });
+      out.add({ code: "E008", severity: "error", message: `${pinText(pin)} can't read analog values. Only ${isArduino(board) ? adcPinText(board, "and") : "GP26, GP27 and GP28"} have an ADC.`, pins: [name] });
     }
     const bus = /^(i2c|spi|uart)(\d)_(\w+)$/.exec(mode);
     if (bus) {
@@ -164,6 +201,7 @@ function checkCircuit(resolved: Resolved, build: Build, out: IssueList) {
   const leds = elements.filter((e) => e.el.kind === "led");
   const ledFacts = new Map<string, LedFacts[]>(leds.map((l) => [l.id, []]));
   let worstLoad3v3 = 0;
+  const loads = new Map<number, number>(); // Arduino boards: supply socket → worst current drawn from it
   const worstResistor = new Map<string, { pe: PartElement; ma: number }>();
 
   for (const state of switchStates(elements)) {
@@ -179,6 +217,12 @@ function checkCircuit(resolved: Resolved, build: Build, out: IssueList) {
     checkGpioCurrents(cur, resolved, when, out);
     for (const [id, r] of cur.resistors) if (r.ma > (worstResistor.get(id)?.ma ?? 0)) worstResistor.set(id, r);
     worstLoad3v3 = Math.max(worstLoad3v3, load3v3(nets, elements) + cur.chain3v3);
+    if (isArduino(resolved.board)) {
+      for (const sp of resolved.board.pins.filter((p) => p.role === "supplyOut" && p.maxLoadMa)) {
+        const ma = supplyLoad(nets, elements, sp) + (cur.chains.get(nets.pinNet(sp.phys).id) ?? 0);
+        loads.set(sp.phys, Math.max(loads.get(sp.phys) ?? 0, ma));
+      }
+    }
   }
 
   // E017: a resistor past its power rating (P = I² × R), at its worst switch state and output level.
@@ -197,7 +241,7 @@ function checkCircuit(resolved: Resolved, build: Build, out: IssueList) {
     const ref = led.part.ref;
     const anode = led.part.def.legs.find((l) => l.id === led.el.a)!;
     if (facts.some((f) => f.resistorFree)) {
-      out.add({ code: "E004", severity: "error", message: `${ref} has no resistor in its path. Without one, too much current flows and the LED (or the Pico pin) can burn out. Add a 220-330 Ω resistor in series.`, parts: [ref] });
+      out.add({ code: "E004", severity: "error", message: `${ref} has no resistor in its path. Without one, too much current flows and the LED (or the ${resolved.board.shortName} pin) can burn out. Add a 220-330 Ω resistor in series.`, parts: [ref] });
     }
     const input = facts.find((f) => f.inputSourcedBy)?.inputSourcedBy;
     if (input && !facts.some((f) => f.forward)) {
@@ -211,7 +255,12 @@ function checkCircuit(resolved: Resolved, build: Build, out: IssueList) {
     }
   }
 
-  const threeV3 = resolved.board.pins.find((p) => p.type === "power" && p.voltage === 3.3);
+  // W001: a supply pin past its load (the Uno's 3.3V socket: 50 mA, full pinout p.1).
+  for (const [phys, ma] of loads) {
+    const sp = resolved.board.pins.find((p) => p.phys === phys)!;
+    if (ma > sp.maxLoadMa!) out.add({ code: "W001", severity: "warning", message: `Parts on the ${sp.name} pin draw about ${Math.round(ma)} mA, more than the ${sp.maxLoadMa} mA the datasheet recommends. Power big loads from a separate supply.`, pins: [sp.name] });
+  }
+  const threeV3 = isArduino(resolved.board) ? undefined : resolved.board.pins.find((p) => p.type === "power" && p.voltage === 3.3);
   if (threeV3?.maxLoadMa && worstLoad3v3 > threeV3.maxLoadMa) {
     out.add({ code: "W001", severity: "warning", message: `Parts on the 3V3 pin draw about ${Math.round(worstLoad3v3)} mA, more than the ${threeV3.maxLoadMa} mA the datasheet recommends. Power big loads from a separate supply.`, pins: [threeV3.name] });
   }
@@ -226,17 +275,27 @@ function checkNet(
   when: { when?: string },
   out: IssueList,
 ) {
-  const powers = net.pins.filter(isPower);
+  // IOREF last, so a message names the real supply it is joined to (the Uno's IOREF is its 5V).
+  const powers = net.pins.filter(isPower).sort((a, b) => Number(a.role === "ioRef") - Number(b.role === "ioRef"));
   const grounds = net.pins.filter(isGround);
   const gpios = net.pins.filter(isGpio);
   const pinNames = net.pins.map((p) => p.name);
 
   // E001: power straight to ground.
   if (powers.length && grounds.length) {
-    out.add({ code: "E001", severity: "error", message: `Short circuit: ${pinText(powers[0]!)} is connected straight to ${pinText(grounds[0]!)}. This can damage the Pico or your USB port.`, pins: pinNames, wires: net.wires, ...when });
+    out.add({ code: "E001", severity: "error", message: `Short circuit: ${pinText(powers[0]!)} is connected straight to ${pinText(grounds[0]!)}. This can damage the ${resolved.board.shortName} or your USB port.`, pins: pinNames, wires: net.wires, ...when });
   }
-  // E002 / W007: two supplies joined.
-  const has = (n: string) => powers.find((p) => p.name === n);
+  // E002 / W007: two supplies joined. Arduino boards: any two supplies of different voltage (IOREF is joined
+  // to its supply on the board itself, so it never counts as a second one).
+  if (isArduino(resolved.board)) {
+    const supplies = powers.filter((p) => p.role !== "ioRef").sort((a, b) => voltsOf(a) - voltsOf(b));
+    const lowest = supplies[0];
+    const higher = supplies.find((p) => voltsOf(p) > voltsOf(lowest!) + 1e-9);
+    if (lowest && higher) {
+      out.add({ code: "E002", severity: "error", message: `${pinText(lowest)} is connected to ${pinText(higher)}. These are different voltages (${voltsText(lowest)} and ~${voltsText(higher)}) and must never be joined.`, pins: pinNames, wires: net.wires, ...when });
+    }
+  }
+  const has = (n: string) => (isArduino(resolved.board) ? undefined : powers.find((p) => p.name === n));
   const threeV3 = has("3V3");
   const higher = has("VBUS") ?? has("VSYS");
   if (threeV3 && higher) {
@@ -264,17 +323,33 @@ function checkNet(
     out.add({ code: "E003", severity: "error", message: `${driven.map(pinText).join(" and ")} are both outputs and connected together. If one goes HIGH and the other LOW, they short.`, pins: driven.map((p) => p.name), wires: net.wires, ...when });
   }
 
-  // E007: more than 3.3 V into a GPIO.
+  // E007: more than the board's GPIO voltage into a GPIO (3.3 V on the Pico, 5 V on the Uno).
   if (gpios.length) {
-    const fiveV = powers.find((p) => (p.voltage ?? 0) > resolved.board.electrical.adcPinMaxInputVoltage);
+    const { board } = resolved;
+    const fiveV = powers.find((p) => voltsOf(p) > board.electrical.adcPinMaxInputVoltage);
     const highOutput = net.legs.find(
-      (l) => (l.leg.kind === "digital_out" || l.leg.kind === "analog_out" || l.leg.kind === "i2c_sda" || l.leg.kind === "i2c_scl") && l.leg.level === "vcc" && partSupplyVoltage(l.part, nets) > resolved.board.electrical.adcPinMaxInputVoltage,
+      (l) => (l.leg.kind === "digital_out" || l.leg.kind === "analog_out" || l.leg.kind === "i2c_sda" || l.leg.kind === "i2c_scl") && l.leg.level === "vcc" && partSupplyVoltage(l.part, nets) > board.electrical.adcPinMaxInputVoltage,
     );
     for (const g of gpios) {
       if (fiveV) {
-        out.add({ code: "E007", severity: "error", message: `${pinText(g)} is connected to ${pinText(fiveV)} (~5 V). Pico GPIOs work at 3.3 V; 5 V can damage them.`, pins: [g.name, fiveV.name], wires: net.wires, ...when });
+        const message = isArduino(board)
+          ? `${pinText(g)} is connected to ${pinText(fiveV)} (~${voltsText(fiveV)}). ${board.shortName} GPIOs work at ${board.electrical.logicVoltage} V; ${voltsText(fiveV)} can damage them.`
+          : `${pinText(g)} is connected to ${pinText(fiveV)} (~5 V). Pico GPIOs work at 3.3 V; 5 V can damage them.`;
+        out.add({ code: "E007", severity: "error", message, pins: [g.name, fiveV.name], wires: net.wires, ...when });
       }
-      if (highOutput) {
+      if (highOutput && isArduino(board)) {
+        const v = partSupplyVoltage(highOutput.part, nets);
+        const logic = `${board.shortName} GPIOs work at ${board.electrical.logicVoltage} V`;
+        const safe = pinText(supplyUpTo(board, board.electrical.adcPinMaxInputVoltage)!);
+        const leg = legLabel(highOutput.part, highOutput.leg);
+        const message =
+          highOutput.leg.kind === "digital_out"
+            ? `${leg} outputs ~${v} V into ${pinText(g)}. ${logic}: add a voltage divider (e.g. 1 kΩ + 2 kΩ) or a level shifter.`
+            : highOutput.leg.kind === "analog_out"
+            ? `${leg} can rise to the module's ~${v} V supply, and it's wired to ${pinText(g)}. ${board.shortName} pins take at most ${board.electrical.logicVoltage} V: power ${highOutput.part.ref} from ${safe}.`
+            : `${leg} can be pulled up to the module's ~${v} V supply, and it's wired to ${pinText(g)}. ${logic}: power ${highOutput.part.ref} from ${safe}.`;
+        out.add({ code: "E007", severity: "error", message, pins: [g.name], parts: [highOutput.part.ref], ...when });
+      } else if (highOutput) {
         const v = partSupplyVoltage(highOutput.part, nets);
         const message =
           highOutput.leg.kind === "digital_out"
@@ -287,24 +362,25 @@ function checkNet(
     }
   }
 
-  // W005: RUN / 3V3_EN to ground.
+  // W005: a reset or enable pin to ground (the Pico's RUN / 3V3_EN, the Uno's RESET).
   if (grounds.length) {
     for (const c of net.pins.filter((p) => p.type === "control")) {
-      const effect = c.name === "RUN" ? "holds the Pico in reset (it stops running)" : "turns off the Pico's 3.3 V supply";
+      const short = resolved.board.shortName;
+      const effect = c.name === "RUN" || c.role === "reset" ? `holds the ${short} in reset (it stops running)` : `turns off the ${short}'s 3.3 V supply`;
       out.add({ code: "W005", severity: "warning", message: `${pinText(c)} is connected to GND, which ${effect}.`, pins: [c.name], ...when });
     }
   }
   // W006: anything on ADC_VREF.
   const vref = net.pins.find((p) => p.type === "reference");
   if (vref && (net.wires.length || net.legs.length || net.pins.length > 1)) {
-    out.add({ code: "W006", severity: "warning", message: `${pinText(vref)} is the ADC's reference voltage. Only connect an external voltage reference here; use 3V3 (pin 36) to power parts.`, pins: [vref.name] });
+    out.add({ code: "W006", severity: "warning", message: `${pinText(vref)} is the ADC's reference voltage. Only connect an external voltage reference here; use ${isArduino(resolved.board) ? pinText(logicSupply(resolved.board)) : "3V3 (pin 36)"} to power parts.`, pins: [vref.name] });
   }
 
   // E008: analog output (e.g. potentiometer wiper) into a non-ADC GPIO.
   for (const l of net.legs.filter((l) => l.leg.kind === "analog_out")) {
     for (const g of gpios) {
       if (modeOf(g) === "adc" && g.adc !== undefined) continue;
-      const reason = g.adc === undefined ? `${pinText(g)} can't read analog values; use GP26, GP27 or GP28` : `set ${g.name} to "adc" mode`;
+      const reason = g.adc === undefined ? `${pinText(g)} can't read analog values; use ${isArduino(resolved.board) ? adcPinText(resolved.board, "or") : "GP26, GP27 or GP28"}` : `set ${g.name} to "adc" mode`;
       out.add({ code: "E008", severity: "error", message: `${legLabel(l.part, l.leg)} gives an analog voltage, but ${reason}.`, pins: [g.name], parts: [l.part.ref] });
     }
   }
@@ -357,7 +433,10 @@ function checkReleasedOnly(
     const reaches = (pred: (n: Net) => boolean) => reachable(nets, elements, net, pred, ["resistor", "load"]);
     const anchored = reaches((n) => n.pins.some((p) => isPower(p) || isGround(p) || (isGpio(p) && isDriven(modeOf(p))))) || net.legs.some((l) => l.leg.kind === "digital_out");
     if (!anchored) {
-      out.add({ code: "W003", severity: "warning", message: `${pinText(pin)} is an input with nothing pulling it HIGH or LOW, so it will read random values while the button is released. Use "in_pullup" (button to GND) or "in_pulldown" (button to 3V3).`, pins: [pin.name] });
+      const fix = hasPullDowns(resolved.board)
+        ? `Use "in_pullup" (button to GND) or "in_pulldown" (button to ${isArduino(resolved.board) ? logicSupply(resolved.board).name : "3V3"}).`
+        : `Use "in_pullup" (button to GND), or add a 10 kΩ resistor from ${pin.name} to GND (button to ${logicSupply(resolved.board).name}).`;
+      out.add({ code: "W003", severity: "warning", message: `${pinText(pin)} is an input with nothing pulling it HIGH or LOW, so it will read random values while the button is released. ${fix}`, pins: [pin.name] });
     }
   }
   pullDirectionCheck(resolved, elements, modeOf, out);
@@ -368,7 +447,12 @@ function checkReleasedOnly(
     for (const leg of part.def.legs.filter((l) => l.kind === "power_in" && part.legs[l.id])) {
       const v = partSupplyVoltage(part, nets);
       if (leg.maxSafeVoltage !== undefined && v > leg.maxSafeVoltage) {
-        out.add({ code: "E014", severity: "error", message: `${legLabel(part, leg)} gets ~${v} V. Power ${part.ref} from 3V3 (pin 36) instead: at ${v} V its data lines may carry ${v} V into the Pico's 3.3 V GPIOs.`, parts: [part.ref] });
+        const { board } = resolved;
+        if (isArduino(board)) {
+          const low = supplyUpTo(board, leg.maxSafeVoltage);
+          const reason = v > board.electrical.logicVoltage ? `at ${v} V its data lines may carry ${v} V into the ${board.shortName}'s ${board.electrical.logicVoltage} V GPIOs` : `it is made for at most ${leg.maxSafeVoltage} V`;
+          out.add({ code: "E014", severity: "error", message: `${legLabel(part, leg)} gets ~${v} V. Power ${part.ref} from ${low ? pinText(low) : `a ${leg.maxSafeVoltage} V supply`} instead: ${reason}.`, parts: [part.ref] });
+        } else out.add({ code: "E014", severity: "error", message: `${legLabel(part, leg)} gets ~${v} V. Power ${part.ref} from 3V3 (pin 36) instead: at ${v} V its data lines may carry ${v} V into the Pico's 3.3 V GPIOs.`, parts: [part.ref] });
       } else if (v === 0) {
         out.add({ code: "W008", severity: "warning", message: `${legLabel(part, leg)} isn't connected to a power pin, so ${part.ref} won't work.`, parts: [part.ref] });
       } else if (leg.voltageRange && (v < leg.voltageRange[0] || v > leg.voltageRange[1])) {
@@ -379,7 +463,8 @@ function checkReleasedOnly(
     const powered = part.def.legs.some((l) => l.kind === "power_in" && part.legs[l.id] && partSupplyVoltage(part, nets) > 0);
     for (const leg of part.def.legs.filter((l) => l.kind === "ground" && part.legs[l.id])) {
       const net = nets.legNet(part, leg.id);
-      const supply = net.pins.find(isPower);
+      // The real supply is named, not IOREF (the Uno's IOREF is its 5V, joined inside the board).
+      const supply = net.pins.filter(isPower).sort((a, b) => Number(a.role === "ioRef") - Number(b.role === "ioRef"))[0];
       if (supply) {
         out.add({ code: "E018", severity: "error", message: `${legLabel(part, leg)} is connected to ${pinText(supply)}. ${part.ref} is in the wrong way round or its GND wire goes to a supply; reversed power can destroy it. Its GND leg goes to GND.`, parts: [part.ref], pins: [supply.name] });
       } else if (powered && !net.pins.some(isGround)) {
@@ -392,7 +477,7 @@ function checkReleasedOnly(
       if (!net.pins.some(isGpio)) continue;
       const pulled = reachable(nets, elements, net, (n) => n !== net && n.pins.some(isPower), ["resistor"]);
       if (!pulled) {
-        out.add({ code: "W012", severity: "warning", message: `${legLabel(part, leg)} needs a pull-up resistor to the part's supply (a few kΩ, from ${leg.label.split(" ")[0]} to VCC). Without it ${part.ref} can't answer the Pico, and every reading fails.`, parts: [part.ref] });
+        out.add({ code: "W012", severity: "warning", message: `${legLabel(part, leg)} needs a pull-up resistor to the part's supply (a few kΩ, from ${leg.label.split(" ")[0]} to VCC). Without it ${part.ref} can't answer the ${resolved.board.shortName}, and every reading fails.`, parts: [part.ref] });
       }
     }
     // Completely unconnected parts.
@@ -415,26 +500,39 @@ function checkI2cLegs(resolved: Resolved, nets: Nets, modeOf: (p: BoardPin) => G
   for (const part of resolved.parts) {
     const lines = part.def.legs.filter((l) => (l.kind === "i2c_sda" || l.kind === "i2c_scl") && part.legs[l.id]);
     if (!lines.length) continue;
-    const buses = new Set<string>();
+    const used = new Set<string>();
     for (const leg of lines) {
       const signal = leg.kind === "i2c_sda" ? "sda" : "scl";
       const gpios = nets.legNet(part, leg.id).pins.filter(isGpio);
+      const { board } = resolved;
+      const SIG = signal.toUpperCase();
       if (!gpios.length) {
-        out.add({ code: "E015", severity: "error", message: `${legLabel(part, leg)} isn't wired to a Pico pin. Connect it to an I2C ${signal.toUpperCase()} pin (e.g. ${signal === "sda" ? "GP16 (pin 21)" : "GP17 (pin 22)"}).`, parts: [part.ref] });
+        const example = isArduino(board) ? board.pins.find((p) => p.sameAs === undefined && p.functions?.some((f) => f.endsWith(`_${SIG}`))) : undefined;
+        const hint = isArduino(board) ? (example ? ` (e.g. ${pinText(example)})` : "") : ` (e.g. ${signal === "sda" ? "GP16 (pin 21)" : "GP17 (pin 22)"})`;
+        out.add({ code: "E015", severity: "error", message: `${legLabel(part, leg)} isn't wired to a ${board.shortName} pin. Connect it to an I2C ${SIG} pin${hint}.`, parts: [part.ref] });
         continue;
       }
+      // Arduino boards: a pin that can't be this I2C line at all gets the board's own I2C pins; one bus means one mode.
+      const able = (p: BoardPin) => p.functions?.some((f) => new RegExp(`^I2C\\d_${SIG}$`).test(f));
+      const buses = [...new Set(board.pins.flatMap((p) => (p.functions ?? []).map((f) => /^I2C(\d)_SDA$/.exec(f)?.[1]).filter((b): b is string => !!b)))].sort();
       for (const g of gpios) {
         const mode = modeOf(g) ?? "";
         const m = /^i2c(\d)_(sda|scl)$/.exec(mode);
-        if (!m) {
+        if (!m && isArduino(board) && !able(g)) {
+          const pins = board.pins.filter((p) => p.sameAs === undefined && able(p)).map((p) => p.name);
+          out.add({ code: "E015", severity: "error", message: `${legLabel(part, leg)} goes to ${pinText(g)}, which can't be an I2C ${SIG} line. The ${board.shortName}'s I2C ${SIG} pin${pins.length > 1 ? "s are" : " is"} ${listText(pins)}.`, pins: [g.name], parts: [part.ref] });
+        } else if (!m && isArduino(board)) {
+          const modes = listText(buses.map((b) => `"i2c${b}_${signal}"`), "or");
+          out.add({ code: "E015", severity: "error", message: `${legLabel(part, leg)} goes to ${pinText(g)}, which isn't set up as I2C ${SIG}. Set its mode to ${modes}${buses.length > 1 ? " (whichever bus the pin supports)" : ""}.`, pins: [g.name], parts: [part.ref] });
+        } else if (!m) {
           out.add({ code: "E015", severity: "error", message: `${legLabel(part, leg)} goes to ${pinText(g)}, which isn't set up as I2C ${signal.toUpperCase()}. Set its mode to "i2c0_${signal}" or "i2c1_${signal}" (whichever bus the pin supports).`, pins: [g.name], parts: [part.ref] });
         } else if (m[2] !== signal) {
           out.add({ code: "E015", severity: "error", message: `${legLabel(part, leg)} goes to ${pinText(g)}, which is the I2C ${m[2]!.toUpperCase()} line: SDA and SCL are swapped.`, pins: [g.name], parts: [part.ref] });
-        } else buses.add(m[1]!);
+        } else used.add(m[1]!);
       }
     }
-    if (buses.size > 1) {
-      out.add({ code: "E015", severity: "error", message: `${part.ref}'s SDA and SCL are on different I2C buses (I2C${[...buses].sort().join(" and I2C")}). Use an SDA and SCL pair from the same bus.`, parts: [part.ref] });
+    if (used.size > 1) {
+      out.add({ code: "E015", severity: "error", message: `${part.ref}'s SDA and SCL are on different I2C buses (I2C${[...used].sort().join(" and I2C")}). Use an SDA and SCL pair from the same bus.`, parts: [part.ref] });
     }
   }
 }
@@ -451,9 +549,11 @@ function pullDirectionCheck(resolved: Resolved, elements: PartElement[], modeOf:
       const toPower = net.pins.some(isPower);
       const toGround = net.pins.some(isGround);
       if (mode === "in_pullup" && toPower && !toGround) {
-        out.add({ code: "W003", severity: "warning", message: `${pinText(pin)} uses a pull-up, but ${sw.part.ref} connects it to 3V3, so it always reads 1. Wire the button to GND instead (or use "in_pulldown").`, pins: [pin.name], parts: [sw.part.ref] });
+        const supply = isArduino(resolved.board) ? logicSupply(resolved.board).name : "3V3";
+        out.add({ code: "W003", severity: "warning", message: `${pinText(pin)} uses a pull-up, but ${sw.part.ref} connects it to ${supply}, so it always reads 1. Wire the button to GND instead${hasPullDowns(resolved.board) ? ' (or use "in_pulldown")' : ""}.`, pins: [pin.name], parts: [sw.part.ref] });
       }
-      if (mode === "in_pulldown" && toGround && !toPower) {
+      // Without internal pull-downs E020 already explains the pin.
+      if (mode === "in_pulldown" && hasPullDowns(resolved.board) && toGround && !toPower) {
         out.add({ code: "W003", severity: "warning", message: `${pinText(pin)} uses a pull-down, but ${sw.part.ref} connects it to GND, so it always reads 0. Wire the button to 3V3 instead (or use "in_pullup").`, pins: [pin.name], parts: [sw.part.ref] });
       }
     }
@@ -466,7 +566,7 @@ function pullDirectionCheck(resolved: Resolved, elements: PartElement[], modeOf:
 function partSupplyVoltage(part: ResolvedPart, nets: Nets): number {
   let v = 0;
   for (const leg of part.def.legs.filter((l) => l.kind === "power_in" && part.legs[l.id])) {
-    for (const p of nets.legNet(part, leg.id).pins) if (isPower(p)) v = Math.max(v, p.voltage ?? 0);
+    for (const p of nets.legNet(part, leg.id).pins) if (isPower(p)) v = Math.max(v, voltsOf(p));
   }
   return v;
 }
@@ -515,7 +615,7 @@ function analyzeLed(led: PartElement, nets: Nets, elements: PartElement[], modeO
   // Walks toward a source ("up": against current flow) or a sink ("down"). Resistive parts
   // conduct both ways; other LEDs only in their forward direction. With resistive=false only
   // LEDs are followed (used to find paths with no resistor at all).
-  const walk = (start: Net, dir: "up" | "down", pred: (n: Net) => boolean, withResistive = true) => {
+  const walk = (start: Net, dir: "up" | "down", pred: (n: Net) => boolean, withResistive = true, withLeds = true) => {
     const seen = new Set([start.id]);
     const queue = [start];
     while (queue.length) {
@@ -537,7 +637,7 @@ function analyzeLed(led: PartElement, nets: Nets, elements: PartElement[], modeO
           else if (b.id === n.id) step(a);
         }
       }
-      for (const e of ledEdges) {
+      for (const e of withLeds ? ledEdges : []) {
         const a = nets.legNet(e.part, e.el.a);
         const b = nets.legNet(e.part, e.el.b);
         if (dir === "down" && a.id === n.id) step(b);
@@ -548,7 +648,11 @@ function analyzeLed(led: PartElement, nets: Nets, elements: PartElement[], modeO
   };
 
   facts.forward = walk(anode, "up", isSource) && walk(cathode, "down", isSink);
-  facts.backward = walk(cathode, "up", isSource) && walk(anode, "down", isSink);
+  // One leg reaches nothing but other LEDs while the other leg is wired properly: a return wire is missing, and
+  // turning this LED round would only light it backwards through another LED, pin to pin (W008, not W009).
+  const dead = (n: Net) => !walk(n, "up", (m) => isSource(m) || isSink(m), true, false);
+  const missingSide = (dead(cathode) && walk(anode, "up", isSource, true, false)) || (dead(anode) && walk(cathode, "down", isSink, true, false));
+  facts.backward = !missingSide && walk(cathode, "up", isSource) && walk(anode, "down", isSink);
   if (!facts.forward && walk(cathode, "down", isSink)) {
     let found: BoardPin | undefined;
     walk(anode, "up", (n) => {
@@ -623,13 +727,15 @@ interface StateCurrents {
   resistors: Map<string, { pe: PartElement; ma: number }>;
   /** Current from the 3V3 pin through resistor/LED paths to GND. */
   chain3v3: number;
+  /** Current from each supply net (by net id) through resistor/LED paths to GND. */
+  chains: Map<string, number>;
 }
 
 function stateCurrents(nets: Nets, elements: PartElement[], resolved: Resolved, modeOf: (p: BoardPin) => GpioMode | undefined): StateCurrents {
   const high = resolved.board.electrical.logicVoltage;
   const toGround = (n: Net) => (n.pins.some(isGround) ? 0 : undefined);
   const toSupply = (n: Net) => {
-    const v = n.pins.filter(isPower).map((p) => p.voltage ?? 0);
+    const v = n.pins.filter(isPower).map(voltsOf);
     return v.length ? Math.max(...v) : undefined;
   };
   const sourced = new Map<string, { pe: PartElement; ma: number }>();
@@ -650,6 +756,7 @@ function stateCurrents(nets: Nets, elements: PartElement[], resolved: Resolved, 
   // Supply → resistors/LEDs → GND: flows whatever the outputs do.
   const always = new Map<string, { pe: PartElement; ma: number }>();
   let chain3v3 = 0;
+  const chains = new Map<string, number>();
   const supplyNets = new Map<string, Net>();
   for (const p of resolved.board.pins.filter(isPower)) supplyNets.set(nets.pinNet(p.phys).id, nets.pinNet(p.phys));
   for (const net of supplyNets.values()) {
@@ -657,17 +764,70 @@ function stateCurrents(nets: Nets, elements: PartElement[], resolved: Resolved, 
     const paths = currentPaths(nets, elements, net, toSupply(net)!, toGround, true);
     add(always, paths);
     if (net.pins.some((p) => isPower(p) && p.voltage === high)) chain3v3 += sumMa(paths);
+    chains.set(net.id, sumMa(paths));
   }
   const resistors = new Map<string, { pe: PartElement; ma: number }>();
   for (const id of new Set([...sourced.keys(), ...sunk.keys(), ...always.keys()])) {
     const pe = (sourced.get(id) ?? sunk.get(id) ?? always.get(id))!.pe;
     resistors.set(id, { pe, ma: Math.max(sourced.get(id)?.ma ?? 0, sunk.get(id)?.ma ?? 0) + (always.get(id)?.ma ?? 0) });
   }
-  return { pins, resistors, chain3v3 };
+  return { pins, resistors, chain3v3, chains };
+}
+
+/**
+ * Per-pin and per-port limits of a chip like the Uno's ATmega328P (DS40002061B Table 30-1 and its notes):
+ * E019 past the absolute maximum per pin (40 mA), W011 past Arduino's recommended 20 mA, E016 past a port
+ * group's sum (150 mA sourced / 100 mA sunk) or the 200 mA through the chip's supply pins.
+ */
+function checkPinCurrents(cur: StateCurrents, resolved: Resolved, when: { when?: string }, out: IssueList) {
+  const c = resolved.board.electrical.pinCurrent!;
+  for (const { pin, source, sink } of cur.pins) {
+    const worst = Math.max(source, sink);
+    const how = source >= sink ? `give about ${fmtMa(source)} mA when HIGH` : `take about ${fmtMa(sink)} mA when LOW`;
+    if (worst > c.absoluteMaxMa + 1e-9) {
+      out.add({ code: "E019", severity: "error", message: `${pinText(pin)} would ${how}, more than the ${c.absoluteMaxMa} mA that damages the chip's pin. Use a bigger resistor, or a transistor for big loads.`, pins: [pin.name], ...when });
+    } else if (worst > c.recommendedMaxMa + 1e-9) {
+      out.add({ code: "W011", severity: "warning", message: `${pinText(pin)} would ${how}, more than the ${c.recommendedMaxMa} mA Arduino recommends per pin. Past that the pin's voltage sags (the datasheet guarantees ${c.outputHighMinV} V HIGH and ${c.outputLowMaxV} V LOW only up to ${c.recommendedMaxMa} mA). Use a bigger resistor.`, pins: [pin.name], ...when });
+    }
+  }
+  const groupCheck = (key: "source" | "sink", groups: { pins: string[]; maxMa: number }[]) => {
+    const verb = key === "source" ? "HIGH" : "LOW";
+    const does = key === "source" ? "give" : "take";
+    for (const g of groups) {
+      const inGroup = cur.pins.filter((p) => g.pins.includes(p.pin.name) && p[key] > 0);
+      const total = inGroup.reduce((sum, p) => sum + p[key], 0);
+      if (total > g.maxMa + 1e-9) {
+        out.add({ code: "E016", severity: "error", message: `With all outputs ${verb} at once, ${listText(inGroup.map((p) => p.pin.name))} ${does} about ${fmtMa(total)} mA together, more than the ${g.maxMa} mA the ATmega328P datasheet allows for that group of pins. Use bigger resistors or spread the parts over other pins.`, pins: inGroup.map((p) => p.pin.name), ...when });
+      }
+    }
+    const all = cur.pins.reduce((sum, p) => sum + p[key], 0);
+    if (all > c.supplyPinsMaxMa + 1e-9) {
+      const on = cur.pins.filter((p) => p[key] > 0);
+      out.add({ code: "E016", severity: "error", message: `With all outputs ${verb} at once the pins ${does} about ${fmtMa(all)} mA together (${on.map((p) => `${p.pin.name} ${fmtMa(p[key])} mA`).join(", ")}), more than the ${c.supplyPinsMaxMa} mA the chip's supply pins can carry. Use bigger resistors, fewer parts on pins, or a transistor for big loads.`, pins: on.map((p) => p.pin.name), ...when });
+    }
+  };
+  groupCheck("source", c.sourceGroups);
+  groupCheck("sink", c.sinkGroups);
+}
+
+/** Current drawn from one supply pin by parts with a known load (Arduino boards; the Pico uses load3v3). */
+function supplyLoad(nets: Nets, elements: PartElement[], supply: BoardPin): number {
+  let total = 0;
+  for (const pe of elements) {
+    if (pe.el.kind !== "load" || !pe.el.currentMa) continue;
+    if (!pe.part.legs[pe.el.a] || !pe.part.legs[pe.el.b]) continue;
+    const a = nets.legNet(pe.part, pe.el.a);
+    const b = nets.legNet(pe.part, pe.el.b);
+    const onSupply = (n: Net) => n.pins.some((p) => p.phys === supply.phys);
+    const onGnd = (n: Net) => n.pins.some(isGround);
+    if ((onSupply(a) && onGnd(b)) || (onSupply(b) && onGnd(a))) total += pe.el.currentMa;
+  }
+  return total;
 }
 
 /** W011 (one pin past its drive strength) and E016 (all GPIOs together past the chip's limit) in one switch state. */
 function checkGpioCurrents(cur: StateCurrents, resolved: Resolved, when: { when?: string }, out: IssueList) {
+  if (resolved.board.electrical.pinCurrent) return checkPinCurrents(cur, resolved, when, out);
   const g = resolved.board.electrical.gpioCurrent;
   if (!g) return;
   for (const { pin, source, sink } of cur.pins) {

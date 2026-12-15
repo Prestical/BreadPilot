@@ -1,6 +1,10 @@
 import { picoPinHole, type BuildStep, type Resolved, type ResolvedEnd, type ResolvedPart, type Wire } from "@breadpilot/circuit-core";
 import { BOARD, holePos, parseHoleKey, railPos, type Vec3 } from "./coords";
 import type { JumperState } from "./Jumper";
+import { unoObstacles, unoSocketPos } from "./uno";
+import { shapeBounds, type Box3 } from "./bounds";
+import { partShapes } from "./shapes";
+import { wirePath, wireRoutes } from "./wires";
 import type { ItemState } from "./shapes";
 
 export interface SceneWire {
@@ -11,6 +15,8 @@ export interface SceneWire {
   state: JumperState;
   /** Arc height (see wireLifts): a wire that crosses a lower one goes over it. */
   lift?: number;
+  /** Boards beside the breadboard (M22): the routed wire's control points (wires.ts), instead of an arc. */
+  path?: Vec3[];
 }
 
 export interface ScenePart {
@@ -34,10 +40,12 @@ export interface SceneModel {
 
 export const EMPTY_SCENE: SceneModel = { pico: "done", parts: [], wires: [], highlights: [], focus: null };
 
-const endRow = (e: ResolvedEnd) => (e.kind === "hole" ? e.hole.row : e.row);
+const endRow = (e: ResolvedEnd) => (e.kind === "hole" ? e.hole.row : e.kind === "rail" ? e.row : undefined);
 
 export function endPos(end: ResolvedEnd, other: ResolvedEnd): Vec3 {
   if (end.kind === "hole") return holePos(end.hole);
+  // A header socket of the Uno beside the breadboard (M22): the wire's plug stands in the socket's opening.
+  if (end.kind === "socket") return unoSocketPos(end.phys);
   return railPos(end.rail, end.row ?? endRow(other) ?? 32);
 }
 
@@ -85,10 +93,36 @@ export function wireLifts(segs: { id: string; from: Vec3; to: Vec3 }[]): Map<str
   return lifts;
 }
 
+/** The parts' bodies on the board, and a board beside the breadboard's tall pieces, as boxes (what routed wires must pass over). */
+export function partBoxes(resolved: Resolved): Box3[] {
+  const parts = resolved.parts.flatMap((part) => {
+    const box = shapeBounds(partShapes(part, "done"));
+    return box ? [box] : [];
+  });
+  return resolved.board.placement.kind === "beside" ? [...parts, ...unoObstacles()] : parts;
+}
+
 export function resolvedWires(resolved: Resolved, wires: Wire[], state: (index: number) => JumperState | null): SceneWire[] {
   // Heights from every wire of the build (not only the ones shown yet), so a wire keeps its height
   // while the steps add the others.
-  const all = resolved.wires.map((w) => ({ id: `w${w.index}`, from: endPos(w.ends[0], w.ends[1]), to: endPos(w.ends[1], w.ends[0]) }));
+  const all = resolved.wires.map((w) => ({
+    id: `w${w.index}`,
+    from: endPos(w.ends[0], w.ends[1]),
+    to: endPos(w.ends[1], w.ends[0]),
+    ...(w.ends[0].kind === "socket" ? { socket: "from" as const } : w.ends[1].kind === "socket" ? { socket: "to" as const } : {}),
+  }));
+  // A board beside the breadboard (the Uno, M22): every wire routed in lanes over the parts (wires.ts);
+  // the Pico's wires keep their arcs.
+  if (resolved.board.placement.kind === "beside") {
+    const routes = wireRoutes(all, partBoxes(resolved));
+    return resolved.wires.flatMap((w, i) => {
+      const s = state(w.index);
+      if (!s) return [];
+      const { from, to, id } = all[i]!;
+      const r = routes.get(id)!;
+      return [{ id, from, to, color: wires[w.index]?.color ?? "yellow", state: s, path: wirePath(from, to, r.level, r.run) }];
+    });
+  }
   const lifts = wireLifts(all);
   return resolved.wires.flatMap((w, i) => {
     const s = state(w.index);

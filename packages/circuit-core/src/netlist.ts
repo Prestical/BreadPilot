@@ -3,7 +3,7 @@
 // Pico's internal ground plane, part legs in their holes, and a part's internal
 // "short" and closed "switch" elements.
 
-import { picoPinHole, railNode, stripOfHole } from "./breadboard";
+import { boardPinHole, railNode, stripOfHole } from "./breadboard";
 import type { Resolved, ResolvedEnd, ResolvedPart } from "./resolve";
 import type { BoardPin, ElementDef, LegDef } from "./types";
 
@@ -59,7 +59,7 @@ export interface Nets {
 export const legNode = (ref: string, legId: string) => `LEG:${ref}:${legId}`;
 export const pinNode = (phys: number) => `PIN:${phys}`;
 
-const endNode = (end: ResolvedEnd) => (end.kind === "rail" ? railNode(end.rail) : stripOfHole(end.hole));
+const endNode = (end: ResolvedEnd) => (end.kind === "rail" ? railNode(end.rail) : end.kind === "socket" ? pinNode(end.phys) : stripOfHole(end.hole));
 
 export function partElements(resolved: Resolved): PartElement[] {
   return resolved.parts.flatMap((part) => part.def.elements.map((el, i) => ({ part, el, id: `${part.ref}#${i}` })));
@@ -70,8 +70,18 @@ export function buildNets(resolved: Resolved, closedSwitches: ReadonlySet<string
   const uf = new UnionFind();
   const { board } = resolved;
 
-  for (const pin of board.pins) uf.union(pinNode(pin.phys), stripOfHole(picoPinHole(pin.phys)));
-  // All ground pins share the Pico's ground plane.
+  for (const pin of board.pins) {
+    // A straddling board's pin is in a breadboard strip; a socket beside the breadboard only joins its wires.
+    const hole = boardPinHole(board, pin.phys);
+    if (hole) uf.union(pinNode(pin.phys), stripOfHole(hole));
+    if (pin.sameAs !== undefined) uf.union(pinNode(pin.phys), pinNode(pin.sameAs));
+  }
+  // IOREF is the board's logic supply itself (the Uno's IOREF is wired to 5V).
+  for (const ref of board.pins.filter((p) => p.role === "ioRef")) {
+    const supply = board.pins.find((p) => p.role === "supplyOut" && p.voltage === ref.voltage);
+    if (supply) uf.union(pinNode(ref.phys), pinNode(supply.phys));
+  }
+  // All ground pins share the board's ground plane.
   const grounds = board.pins.filter((p) => p.type === "ground");
   for (const g of grounds.slice(1)) uf.union(pinNode(grounds[0]!.phys), pinNode(g.phys));
 

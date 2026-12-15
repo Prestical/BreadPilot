@@ -1,5 +1,6 @@
 // Connection DSL:
-//   #<pico_pin>(<pin_name>)            Pico physical pin, e.g. #33(GND), #20(GP15)
+//   #<pin>(<pin_name>)                 board pin by its number in the board file: a Pico pin, e.g. #33(GND),
+//                                      #20(GP15), or an Uno header socket, e.g. #29(GND), #17(D2)
 //   #<row><col>[(<label>)]             breadboard hole, e.g. #26a(R1.a)
 //   #<row>(<component>[.<leg>])        breadboard row; the column is picked automatically
 //   #RL+ / #RL- / #RR+ / #RR-[(label)] power rails (left/right, + or −)
@@ -51,7 +52,7 @@ export function parseEndpoint(token: string, board: Board = PICO_2_W): Endpoint 
 
   if (col) return label ? { kind: "hole", row: num, col, label } : { kind: "hole", row: num, col };
   if (!label) {
-    return `"${t}" is ambiguous. Write #${num}(GND) style for a Pico pin, or #${num}a style for a breadboard hole.`;
+    return `"${t}" is ambiguous. Write #${num}(GND) style for a ${board.shortName ?? "Pico"} pin, or #${num}a style for a breadboard hole.`;
   }
   if (isPinLikeLabel(board, label)) return { kind: "pico", phys: num, label };
   return { kind: "hole", row: num, label };

@@ -105,7 +105,7 @@ export function BenchArea({ area, model, active, shown, rig, onHoverTarget, onHo
         );
       })}
       {model.wires.map((w) => (
-        <Jumper key={w.id} from={w.from} to={w.to} color={w.color} state={w.state} lift={w.lift} {...(active && onWire && /^w\d+$/.test(w.id) ? { onClick: () => onWire(Number(w.id.slice(1))) } : {})} />
+        <Jumper key={w.id} from={w.from} to={w.to} color={w.color} state={w.state} lift={w.lift} {...(w.path ? { path: w.path } : {})} {...(active && onWire && /^w\d+$/.test(w.id) ? { onClick: () => onWire(Number(w.id.slice(1))) } : {})} />
       ))}
       </group>
     </group>

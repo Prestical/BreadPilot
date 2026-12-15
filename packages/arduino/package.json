@@ -1,0 +1,16 @@
+{
+  "name": "@breadpilot/arduino",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Compiles Arduino Uno sketches offline with the bundled avr-gcc and Arduino AVR core, with the commands and flags arduino-cli uses (M22 U5). Node only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "reference": "node --import tsx scripts/reference-hex.ts",
+    "gen:hex": "node --import tsx scripts/gen-hex.ts"
+  }
+}
