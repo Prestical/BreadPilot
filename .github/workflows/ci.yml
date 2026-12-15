@@ -50,9 +50,10 @@ jobs:
         run: npm run typecheck
 
       # CI runners are slower than a laptop and run the simulator tests side by side: a small test can
-      # wait more than vitest's 5 s default for a turn, so CI allows 30 s per test.
+      # wait more than vitest's 5 s default for a turn, and an Arduino test emulates 20 s of the chip, so
+      # CI allows 90 s per test.
       - name: Tests
-        run: npm test -- --testTimeout=30000
+        run: npm test -- --testTimeout=90000
 
   audit:
     name: Dependency audit

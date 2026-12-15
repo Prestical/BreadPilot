@@ -7,6 +7,7 @@ import { UNO_R3, getBoard, type Build } from "@breadpilot/circuit-core";
 import { electricalModel } from "../circuit";
 import { endOf, type Scenario, type SimError, type SimEvent, type SimInputs } from "../trace";
 import type { SimResult } from "../run";
+import { endWorker } from "../endWorker";
 import { avrPinsOf } from "./pins";
 
 export { avrPinsOf as avrPins } from "./pins";
@@ -20,7 +21,7 @@ export interface UnoRunOptions {
   inputs?: SimInputs;
   /** Virtual time to run (default 10 s); an Arduino program never ends by itself. */
   virtualSeconds?: number;
-  /** Real time before the run is stopped (default: enough for this computer to run the virtual time, plus 3 s). */
+  /** Real time before the run is stopped (default: 3 s for each virtual second, plus 3 s). */
   wallMs?: number;
   live?: { sab: SharedArrayBuffer; slots: { group: "switches" | "pots" | "sensors"; key: string }[]; speed?: number };
   onEvents?: (events: SimEvent[]) => void;
@@ -58,11 +59,11 @@ export function runUnoProgram(opts: UnoRunOptions): Promise<SimResult> {
   });
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (ended: string, error?: SimError) => {
+    const finish = (ended: string, error?: SimError, done = false) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      void worker.terminate();
+      endWorker(worker, done);
       const last = Math.max(events.at(-1)?.t ?? 0, progressT);
       resolve({
         ended,
@@ -75,8 +76,9 @@ export function runUnoProgram(opts: UnoRunOptions): Promise<SimResult> {
         stuck: false,
       });
     };
-    // About 6x real time on a 2024 laptop: a slow classroom computer gets four times that.
-    const timer = setTimeout(() => finish("wall limit"), opts.wallMs ?? (opts.live ? 6 * 3600_000 : Math.round(seconds * 700 + 3000)));
+    // About 6x real time on a 2024 laptop. Emulated time always moves on, so a program can't get stuck:
+    // the limit is only for a computer far too slow, and a busy one still gets its whole test run.
+    const timer = setTimeout(() => finish("wall limit"), opts.wallMs ?? (opts.live ? 6 * 3600_000 : Math.round(seconds * 3000 + 3000)));
     worker.on("message", (msg: { type: string; t?: number; reads?: Record<string, number[]>; events?: [number, string, unknown, unknown, unknown][] }) => {
       if (msg.type === "progress") {
         progressT = Math.max(progressT, msg.t!);
@@ -95,7 +97,7 @@ export function runUnoProgram(opts: UnoRunOptions): Promise<SimResult> {
       }
       if (msg.type !== "done") return;
       const end = endOf(events);
-      finish(end.ended, end.error);
+      finish(end.ended, end.error, true);
     });
     worker.on("error", (err) => finish("error", { type: "SimulatorError", message: err.message, traceback: String(err.stack ?? err) }));
   });

@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { Build } from "@breadpilot/circuit-core";
 import { electricalModel } from "./circuit";
+import { endWorker } from "./endWorker";
 import { ENGINE } from "./index";
 import { endOf, PY_FILES, type Scenario, type SimError, type SimEvent, type SimInputs } from "./trace";
 
@@ -106,11 +107,11 @@ export function runProgram(opts: RunOptions): Promise<SimResult> {
   });
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (ended: string, error?: SimError) => {
+    const finish = (ended: string, error?: SimError, done = false) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      void worker.terminate();
+      endWorker(worker, done);
       const last = Math.max(events.at(-1)?.t ?? 0, progressT);
       resolve({
         ended,
@@ -145,7 +146,7 @@ export function runProgram(opts: RunOptions): Promise<SimResult> {
       }
       if (msg.type !== "done") return;
       const end = endOf(events);
-      finish(end.ended, end.error);
+      finish(end.ended, end.error, true);
     });
     worker.on("error", (err) => finish("error", { type: "SimulatorError", message: err.message, traceback: String(err.stack ?? err) }));
   });

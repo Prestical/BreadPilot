@@ -112,14 +112,16 @@ export function createUno(hex, pins, on = {}) {
   const pwmPins = new Map();
   for (const t of TIMERS) for (const o of t.outputs) pwmPins.set(`${o.port}${o.bit}`, [t, o]);
 
+  const pwmOutput = new Map(list.map((p) => [p, pwmPins.get(`${p.letter}${p.bit}`)]));
   const stateOf = (p) => {
-    const pwm = pwmPins.get(`${p.letter}${p.bit}`);
-    return (pwm && pwmOf(...pwm)) || LEVEL[ports[p.letter].pinState(p.bit)];
+    const pwm = pwmOutput.get(p);
+    return (pwm && pwmOf(pwm[0], pwm[1])) || LEVEL[ports[p.letter].pinState(p.bit)];
   };
   const last = new Map(list.map((p) => [p.name, stateOf(p)]));
-  /** Compares every pin with its last state; only real changes are reported (a PWM pin's own toggling isn't one). */
-  const refresh = () => {
-    for (const p of list) {
+  const onPort = Object.fromEntries(Object.keys(PORTS).map((k) => [k, list.filter((p) => p.letter === k)]));
+  /** Compares the pins (all, or one port's) with their last state; only real changes are reported (a PWM pin's own toggling isn't one). */
+  const refresh = (which = list) => {
+    for (const p of which) {
       const s = stateOf(p);
       if (!same(s, last.get(p.name))) {
         last.set(p.name, s);
@@ -127,7 +129,8 @@ export function createUno(hex, pins, on = {}) {
       }
     }
   };
-  for (const port of Object.values(ports)) port.addListener(refresh);
+  // A program without delay() writes its pins all the time: only the written port is looked at.
+  for (const [k, port] of Object.entries(ports)) port.addListener(() => refresh(onPort[k]));
   // A timer register write changes PWM; it is looked at on the next clock tick, after the write lands.
   let queued = false;
   const later = () => {
@@ -168,14 +171,16 @@ export function createUno(hex, pins, on = {}) {
       if (p) ports[p.letter].setPin(p.bit, !!high);
     },
     /** The board pins on a port, for reads. */
-    pinsOn: (letter) => list.filter((p) => p.letter === letter),
+    pinsOn: (letter) => onPort[letter],
     pin: (letter, bit) => byBit.get(`${letter}${bit}`),
     /** Runs until virtual time reaches `us` microseconds. */
     runUntil(us) {
       const end = (us / 1e6) * UNO_HZ;
       while (cpu.cycles < end) {
         avrInstruction(cpu);
-        cpu.tick();
+        // tick() only when it has something to do: most instructions have no timer event and no interrupt due.
+        const next = cpu.nextClockEvent;
+        if ((next && next.cycles <= cpu.cycles) || (cpu.nextInterrupt >= 0 && cpu.interruptsEnabled)) cpu.tick();
       }
     },
   };
