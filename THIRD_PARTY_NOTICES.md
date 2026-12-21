@@ -32,6 +32,26 @@ The Raspberry Pi documents are included for the documentation search. Part datas
 don't allow republishing aren't in the repository: each part's `reference.md` (in `parts/<id>/`) links
 to them, with the pages used and a checksum.
 
+## Lesson sources
+
+The lessons are written for BreadPilot. No text, code, table or picture is copied from the works below:
+they were used to check facts and to choose the order of the topics. Each course lists them in its
+`SOURCES.md`, in the Lessons list and under Settings → Credits.
+
+| Work | Author | License | Link |
+|---|---|---|---|
+| *Lessons In Electric Circuits*, volume I | Tony R. Kuphaldt | CC BY 4.0 | https://ibiblio.org/kuphaldt/electricCircuits/ |
+| *College Physics* | OpenStax | CC BY 4.0 | https://openstax.org/books/college-physics/pages/preface |
+| MicroPython documentation, RP2 quick reference | Damien P. George and contributors | MIT | https://docs.micropython.org/en/latest/rp2/quickref.html |
+| Raspberry Pi Pico MicroPython examples | Raspberry Pi Ltd | BSD-3-Clause | https://github.com/raspberrypi/pico-micropython-examples |
+| *Getting started with Raspberry Pi Pico*, *LED firefly*, *Sensory gadget* | Raspberry Pi Foundation | CC BY-SA 4.0 | https://projects.raspberrypi.org/en/projects |
+| Arduino built-in examples | Arduino | CC0 1.0 | https://github.com/arduino/arduino-examples |
+| Arduino documentation, built-in examples | Arduino | CC BY-SA 4.0 | https://docs.arduino.cc/built-in-examples/ |
+| *SparkFun Inventor's Kit Experiment Guide*, v4.1 | SparkFun Electronics | CC BY-SA 4.0 | https://learn.sparkfun.com/tutorials/sparkfun-inventors-kit-experiment-guide---v41/all |
+
+BreadPilot is not affiliated with or endorsed by these authors, OpenStax, the MicroPython project,
+Raspberry Pi Ltd, the Raspberry Pi Foundation, Arduino or SparkFun.
+
 ## MicroPython license (MIT)
 
 The MicroPython firmware is distributed under the MIT license. The full text, with the list of other
