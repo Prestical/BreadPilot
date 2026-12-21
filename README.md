@@ -623,7 +623,9 @@ places) with the keychain entry "BreadPilot Dev data key".
 
 Contributions are welcome: bug reports, new part packs, documentation and fixes. A new part is
 usually just one folder in `parts/` (see [Adding a new part](#adding-a-new-part)). Run
-`npm run typecheck` and `npm test` before opening a pull request.
+`npm run typecheck` and `npm test` before opening a pull request. The full guide is
+[CONTRIBUTING.md](CONTRIBUTING.md); everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+Security problems are reported privately: see [SECURITY.md](SECURITY.md).
 
 Built a project on a real board? A
 [hardware report](https://github.com/Prestical/BreadPilot/issues/new?template=hardware-report.yml)
