@@ -81,10 +81,10 @@ export interface LintResult {
 }
 
 /** Read pages: 2-4 points, each short (balanced text, PLAN 20.4). Warnings only: teachers decide. */
-export const READ_LIMITS = { minPoints: 2, maxPoints: 4, pointChars: 140, whyChars: 160 };
+export const READ_LIMITS = { minPoints: 2, maxPoints: 4, pointChars: 140, whyChars: 160, inARow: 5 };
 
 /** Fields that hold text the learner reads (markup and values are checked in them). */
-const TEXT_KEYS = new Set(["title", "summary", "points", "why", "more", "question", "choices", "reasons", "text", "try", "task", "goal", "hints", "expect", "caption", "alt", "success", "hint", "explain", "do"]);
+const TEXT_KEYS = new Set(["title", "summary", "points", "why", "more", "question", "choices", "reasons", "text", "try", "task", "goal", "hints", "expect", "troubleshoot", "caption", "alt", "success", "hint", "explain", "do"]);
 
 const HOLE = /^\d{1,2}[a-j]$/;
 const RAIL = /^R[LR][+-]$/;
@@ -149,9 +149,11 @@ export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | 
       err(where, resolved.issues[0]!.message);
       continue;
     }
-    const errors = validateBuild(build).issues.filter((i) => i.severity === "error");
+    const found = validateBuild(build).issues;
+    const errors = found.filter((i) => i.severity === "error");
     if (c.broken) {
-      if (!errors.some((i) => i.code === c.broken)) err(where, `is marked broken with ${c.broken}, but the validator doesn't find ${c.broken}${errors.length ? ` (it finds ${errors.map((i) => i.code).join(", ")})` : ""}`);
+      // Wrong on purpose: an error (no resistor) or a warning (an LED in backwards, a floating input).
+      if (!found.some((i) => i.code === c.broken)) err(where, `is marked broken with ${c.broken}, but the validator doesn't find ${c.broken}${found.length ? ` (it finds ${found.map((i) => i.code).join(", ")})` : ""}`);
     } else if (errors.length) {
       err(where, `${errors[0]!.code}: ${errors[0]!.message}`);
       continue;
@@ -208,6 +210,13 @@ export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | 
   });
   const allRefs = new Set(Object.values(lesson.circuits ?? {}).flatMap((c) => c.parts.map((p) => p.ref)));
 
+  // Reading pages (read, meet) one after another tire the learner: at most READ_LIMITS.inARow.
+  let run = 0;
+  for (const [i, page] of lesson.pages.entries()) {
+    run = page.kind === "read" || page.kind === "meet" ? run + 1 : 0;
+    if (run === READ_LIMITS.inARow + 1) warn(`${L} › page ${i + 1}`, `${run} reading pages in a row; keep it to ${READ_LIMITS.inARow} or fewer (put something to do between them)`);
+  }
+
   for (const [i, page] of lesson.pages.entries()) {
     const where = `${L} › page ${i + 1}${page.id ? ` (${page.id})` : ""}`;
     const circuitName = circuitOfPage(page, lesson);
@@ -257,6 +266,7 @@ export async function lintLesson(lesson: Lesson, course: Pick<Course, "board" | 
 
     switch (page.kind) {
       case "read": {
+        circuitRef(page.circuit);
         if (page.points.length < READ_LIMITS.minPoints || page.points.length > READ_LIMITS.maxPoints) warn(where, `${page.points.length} key point${page.points.length === 1 ? "" : "s"}; a page reads best with ${READ_LIMITS.minPoints}-${READ_LIMITS.maxPoints}`);
         page.points.forEach((p, n) => p.length > READ_LIMITS.pointChars && warn(where, `point ${n + 1} is ${p.length} characters; keep a point under ${READ_LIMITS.pointChars} (details go in "more")`));
         if (page.why && page.why.length > READ_LIMITS.whyChars) warn(where, `"why" is ${page.why.length} characters; keep it to one line`);

@@ -3,6 +3,7 @@
 // progress saved on this computer. Picking a lesson opens its start screen in Learn, so any lesson
 // can be reached directly; nothing has to be played first.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useBoardChoice } from "../boardChoice";
 import { COURSES } from "../lessons/course";
 import { courseProgress, useApp } from "../store";
 import { lessonNumber, lessonState, type LessonState } from "../tutorial/player";
@@ -17,6 +18,8 @@ export function LessonTree() {
   const tut = useApp((s) => s.tut);
   const ref = useRef<HTMLDialogElement>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Only the courses of the board picked in the room (owner, 21/12/2026: no Uno lessons while on the Pico, and back).
+  const board = useBoardChoice((s) => s.board);
 
   useEffect(() => {
     const d = ref.current;
@@ -38,9 +41,11 @@ export function LessonTree() {
       </header>
       <div className="settings-body">
         <p className="muted small">Pick any lesson. Your progress is saved on this computer.</p>
+        {open && !COURSES.some((c) => c.course.board === board) && <p>No course for this board yet.</p>}
         {open && (
           <ul className="lesson-tree">
             {COURSES.map((c, ci) => {
+              if (c.course.board !== board) return null;
               const p = progress[ci]!;
               const done = c.lessons.filter((l, li) => lessonState(l, li, p) === "done").length;
               const shut = !!collapsed[c.course.id];

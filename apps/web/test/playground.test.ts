@@ -154,7 +154,7 @@ describe("what the checks say (golden)", () => {
     let b = part(EMPTY_BUILD, "potentiometer", legsAt("potentiometer", "40j") as Record<string, string>);
     b = wire(b, "pin:21", "41i");
     const f = check(b).findings.find((x) => x.issue.code === "E008");
-    expect(f?.lesson).toBe("04-knob");
+    expect(f?.lesson).toBe("06-knob");
   });
 
   it("a part with no wires is told it isn't connected (W008)", () => {
@@ -165,7 +165,7 @@ describe("what the checks say (golden)", () => {
 describe("which lesson explains a finding", () => {
   it("a part that isn't connected points to the lesson that brings in that part", () => {
     const knob = check(part(EMPTY_BUILD, "potentiometer", legsAt("potentiometer", "40j") as Record<string, string>)).findings;
-    expect(knob.find((f) => f.issue.code === "W008")?.lesson).toBe("04-knob");
+    expect(knob.find((f) => f.issue.code === "W008")?.lesson).toBe("06-knob");
     const led = check(part(EMPTY_BUILD, "led-5mm", { anode: "30j", cathode: "31j" })).findings;
     expect(led.find((f) => f.issue.code === "W008")?.lesson).toBe("01-led");
   });

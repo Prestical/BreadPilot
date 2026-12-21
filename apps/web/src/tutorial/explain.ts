@@ -4,7 +4,7 @@
 // code from the circuit and the part packs), pins come from the board file, and a code line is
 // linked to the pins it names and the parts wired to those pins (the netlist).
 import { buildNets, getBoard, PICO_2_W, pinByGpio, resolveBuild, sketchPinLines, stripStringsAndComments, type Board, type Build, type GpioMode } from "@breadpilot/circuit-core";
-import { stepsOf } from "./player";
+import { stepsOrNull } from "./player";
 
 /** What the learner asked about. */
 export type ExplainTarget = { kind: "part"; ref: string } | { kind: "wire"; index: number } | { kind: "pin"; phys: number } | { kind: "line"; line: number };
@@ -71,7 +71,7 @@ export function explainPart(build: Build, ref: string): Explanation | null {
   const n = nets(build);
   const part = n?.resolved.parts.find((p) => p.ref === ref);
   if (!n || !part) return null;
-  const step = stepsOf(build).find((s) => s.kind === "place-part" && s.partRef === ref);
+  const step = stepsOrNull(build)?.find((s) => s.kind === "place-part" && s.partRef === ref);
   const lines = [step?.why, step?.tip].filter((x): x is string => !!x);
   // Which Pico pins it reaches, so the learner sees where it is controlled from.
   const pins = new Set<string>();
@@ -82,7 +82,7 @@ export function explainPart(build: Build, ref: string): Explanation | null {
 }
 
 export function explainWire(build: Build, index: number): Explanation | null {
-  const step = stepsOf(build).find((s) => s.wireIndex === index);
+  const step = stepsOrNull(build)?.find((s) => s.wireIndex === index);
   if (!step) return null;
   return { title: step.title, lines: [step.text, step.why].filter(Boolean), highlights: [...step.focus.holes] };
 }
@@ -151,6 +151,9 @@ function lineMeaning(raw: string): string | null {
   if ((m = /^from (\w+) import (.+)$/.exec(t))) return `Loads ${m[2]!.trim()} from the ${m[1]} module, so the program can use ${m[2]!.includes(",") ? "them" : "it"}.`;
   if ((m = /^import (\w+)$/.exec(t))) return m[1] === "time" ? "Loads `time`, so the program can wait." : `Loads the ${m[1]} module.`;
   if (/^while True:$/.test(t)) return "Repeats the lines under it (the ones with 4 more spaces) forever.";
+  if ((m = /^def (\w+)\(.*\):$/.exec(t))) return `Starts our own function, ${m[1]}: the lines under it run when the program uses that name.`;
+  if ((m = /^for (\w+) in range\((\d+)\):$/.exec(t))) return `Repeats the lines under it ${m[2]} times: ${m[1]} counts 0, 1, 2 and so on.`;
+  if (/^for .+:$/.test(t)) return "Repeats the lines under it, once for each value.";
   if ((m = /^time\.sleep\(([\d.]+)\)$/.exec(t))) return `Waits ${m[1]} second${Number(m[1]) === 1 ? "" : "s"}.`;
   if (/^time\.sleep\(/.test(t)) return "Waits, for the time in the brackets (in seconds).";
   if (/^if .+:$/.test(t)) return "Runs the lines under it only when this is true.";
@@ -178,6 +181,7 @@ function lineMeaning(raw: string): string | null {
   if (/\.measure\(\)/.test(t)) return "Asks the sensor for a new reading.";
   if (/\.temperature\(\)|\.humidity\(\)/.test(t)) return "Gives the last reading's temperature or humidity.";
   if (/^\w+ = .+$/.test(t)) return "Keeps a value under a name, to use later.";
+  if (/^\w+\(.*\)$/.test(t)) return "Uses our own function, with the values in the brackets.";
   return null;
 }
 
@@ -193,6 +197,7 @@ export function sketchMeaning(raw: string): string | null {
   if (/^\} else \{/.test(t)) return "In every other case: runs the lines up to its }.";
   if (/^if\b/.test(t)) return "Runs the lines up to its } only when this is true.";
   if (/^(for|while)\b/.test(t)) return "Repeats the lines up to its }.";
+  if (/^const \w+ \w+\[\d*\]\s*=/.test(t)) return "Gives a list of values one name: an array. const means they never change.";
   if (/^const \w+ \w+\s*=/.test(t)) return "Gives a value a name. const means it never changes.";
   if (/^pinMode\(.*INPUT_PULLUP\)/.test(t)) return "Sets the pin up as an input with the pull-up on.";
   if (/^pinMode\(.*OUTPUT\)/.test(t)) return "Sets the pin up as an output, so the Uno drives it.";

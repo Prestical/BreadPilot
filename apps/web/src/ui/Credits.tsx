@@ -41,7 +41,8 @@ export function Credits() {
     };
   }, []);
   // The open works the courses' facts were checked with.
-  const books = COURSES.flatMap((c) => c.course.credits ?? []);
+  // A work both courses name is listed once.
+  const books = [...new Map(COURSES.flatMap((c) => c.course.credits ?? []).map((b) => [b.url, b])).values()];
   return (
     <>
       {CREDITS.map((g) => (
@@ -67,7 +68,7 @@ export function Credits() {
           </details>
         ))}
       </section>
-      <p className="muted small">BreadPilot is not affiliated with or endorsed by any of these projects, Raspberry Pi Ltd or Arduino.</p>
+      <p className="muted small">BreadPilot is not affiliated with or endorsed by any of these projects, Raspberry Pi Ltd, the Raspberry Pi Foundation, Arduino or SparkFun.</p>
     </>
   );
 }

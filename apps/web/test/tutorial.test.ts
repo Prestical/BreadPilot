@@ -70,3 +70,36 @@ describe("wire answers use the real validator", () => {
     expect(r.issue?.code).toBe("E001");
   });
 });
+
+describe("a tour on the Arduino Uno R3 (v0.6.1: the Uno course's Lesson 0)", () => {
+  const pin = (phys: number): Target => ({ kind: "pin", phys });
+  const uno = (steps: Expectation[]): Chapter => ({ ...bare(steps), board: "arduino-uno-r3" });
+
+  it("builds on the Uno and names its pins", () => {
+    const r = checkWire(uno([]), wire(["pin:29"], ["RR-"]), pin(29), { kind: "rail", rail: "RR-", row: 10 });
+    expect(r.ok).toBe(true);
+    expect(r.dsl).toMatch(/^#29\(GND\) -> #RR-/);
+  });
+
+  it("stops a short from 5V to GND with the Uno's own check", () => {
+    const r = checkWire(uno([]), wire(["pin:5"], ["pin:6", "pin:29"], "E001"), pin(5), pin(29));
+    expect(r.ok).toBe(true);
+    expect(r.issue?.code).toBe("E001");
+  });
+
+  it("a chapter without a board is still on the Pico", () => {
+    expect(checkWire(bare([]), wire(["3j", "pin:38"], ["RR-"]), hole("3j"), { kind: "rail", rail: "RR-", row: 10 }).ok).toBe(true);
+  });
+});
+
+describe("what a page's show lights on the table", async () => {
+  const { showKeys } = await import("../src/tutorial/scene");
+  const build = { boardId: "pico-2-w", parts: [{ ref: "LED1", type: "led-5mm", legs: { anode: "30g", cathode: "31g" } }], wires: [], gpioModes: {} } as never;
+  it("holes, rails and pins as they are; parts, legs and pin names as holes and pins", () => {
+    expect(showKeys(["30c", "RR-:9", "pin:21"], build, "pico-2-w")).toEqual(["30c", "RR-:9", "pin:21"]);
+    expect(showKeys(["LED1"], build, "pico-2-w")).toEqual(["30g", "31g"]);
+    expect(showKeys(["LED1.cathode", "GP16"], build, "pico-2-w")).toEqual(["31g", "pin:21"]);
+    expect(showKeys(["D9"], undefined, "arduino-uno-r3")).toEqual(["pin:24"]);
+    expect(showKeys(["LED9", "LED1.nose"], build, "pico-2-w")).toEqual([]);
+  });
+});

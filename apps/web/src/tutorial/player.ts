@@ -39,6 +39,18 @@ export function stepsOf(build: Build): BuildStep[] {
   return s;
 }
 
+/**
+ * The build steps, or null for a circuit that has none: one wrong on purpose (a "what's wrong here?"
+ * page), which the step maker refuses like every unsafe circuit. Such a circuit is only shown, finished.
+ */
+export function stepsOrNull(build: Build): BuildStep[] | null {
+  try {
+    return stepsOf(build);
+  } catch {
+    return null;
+  }
+}
+
 /** The circuit a page shows on the learning table, if any. */
 export function circuitOf(lm: LessonModel, page: Page): string | undefined {
   if ("circuit" in page && page.circuit) return page.circuit;
@@ -52,10 +64,10 @@ export function stepCount(lm: LessonModel, page: Page): number {
   return 1;
 }
 
-/** A tour page as the tutorial engine's chapter (its circuit's parts and wires). */
-export function tourChapter(lm: LessonModel, page: TourPage): Chapter {
+/** A tour page as the tutorial engine's chapter (its circuit's parts and wires, on the course's board). */
+export function tourChapter(lm: LessonModel, page: TourPage, board?: string): Chapter {
   const c = page.circuit ? lm.lesson.circuits?.[page.circuit] : undefined;
-  return { id: page.id, title: page.title, summary: page.summary, ...(c ? { parts: c.parts, ...(c.wires.length ? { wires: c.wires } : {}), ...(c.gpioModes ? { gpioModes: c.gpioModes } : {}) } : {}), steps: page.steps };
+  return { id: page.id, title: page.title, summary: page.summary, ...(board ? { board } : {}), ...(c ? { parts: c.parts, ...(c.wires.length ? { wires: c.wires } : {}), ...(c.gpioModes ? { gpioModes: c.gpioModes } : {}) } : {}), steps: page.steps };
 }
 
 /** The question a page asks (predict, explain, a code page's predict stage). */

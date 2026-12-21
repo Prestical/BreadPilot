@@ -20,7 +20,7 @@ export type Geometry =
   /** Box with rounded edges: width, height, depth, edge radius. */
   | { type: "roundedBox"; args: [number, number, number, number] }
   /** `arc` = [start, length] in radians draws only that part of the round wall and its two ends. */
-  | { type: "cylinder"; args: [number, number, number, number]; arc?: [number, number] }
+  | { type: "cylinder"; args: [number, number, number, number]; arc?: [number, number]; detail?: "flat" | "splines" }
   | { type: "sphere"; args: [number, number, number, number, number, number, number] }
   | { type: "capsule"; args: [number, number, number, number] }
   | { type: "plane"; args: [number, number] }
@@ -127,17 +127,17 @@ function led(part: ResolvedPart, state: ItemState, lit: boolean | number, v: Spe
   // An unknown colour shows as the first one listed (red for the LED).
   const color = v.colors[String(part.props[v.colorProp])] ?? Object.values(v.colors)[0]!;
   const center = mid([anode, cathode]);
-  const opacity = state === "ghost" ? 0.25 : 0.85;
+  const opacity = state === "ghost" ? 0.25 : 0.69;
   const rod = fade(state);
   const baseY = 4.2; // underside of the flange
   const R = 2.5;
   const straight = 5.1;
-  const dome: [number, number][] = [[R, 0], [R, straight], ...Array.from({ length: 10 }, (_, i): [number, number] => {
+  const dome: [number, number][] = [[R, 0], [R, 0.12], [2.46, 0.22], [2.46, 0.32], [R, 0.4], [R, straight], ...Array.from({ length: 10 }, (_, i): [number, number] => {
     const a = ((i + 1) / 10) * (Math.PI / 2);
     return [Math.max(0, R * Math.cos(a)), straight + R * Math.sin(a)];
   })];
   const epoxy = { roughness: 0.18, transparent: true, opacity };
-  const frame = std("#9aa0a8", opacity * 0.9, { ...METAL, transparent: true });
+  const frame = std("#d3d6de", rod, METAL);
   return {
     node: "group",
     children: [
@@ -147,15 +147,18 @@ function led(part: ResolvedPart, state: ItemState, lit: boolean | number, v: Spe
         [center[0], baseY, center[2]],
         [
           // flange (rim)
-          { node: "mesh", position: [0, 0.5, 0], geometry: { type: "cylinder", args: [2.95, 2.95, 1, 32] }, material: { kind: "standard", color, ...epoxy } },
+          { node: "mesh", position: [0, 0.5, 0], geometry: { type: "cylinder", args: [2.95, 2.95, 1, 48], detail: "flat" }, material: { kind: "standard", color, ...epoxy } },
           // body and dome
           // A lit dome glows by itself (emissive only: a light added while running would rebuild every
           // shader) and doesn't pulse (the pulse sets the glow every frame).
           { node: "mesh", position: [0, 1, 0], geometry: { type: "lathe", args: [32], points: dome }, pulse: level === 0, material: { kind: "standard", color, emissive: level > 0 ? color : "#ffffff", emissiveIntensity: 1.05 * level, ...epoxy } },
           // inside: anvil with the chip's cup (cathode side, local +z) and the post (anode side)
-          { node: "mesh", position: [0, 2.6, 0.75], noRaycast: true, geometry: { type: "box", args: [0.5, 3.2, 1.7] }, material: frame },
+          { node: "mesh", position: [0, 2.25, 0.75], noRaycast: true, geometry: { type: "box", args: [0.5, 3.9, 1.7] }, material: frame },
           { node: "mesh", position: [0, 4.3, 0.35], noRaycast: true, geometry: { type: "cylinder", args: [0.95, 0.6, 0.6, 16] }, material: frame },
-          { node: "mesh", position: [0, 2.5, -1], noRaycast: true, geometry: { type: "box", args: [0.5, 3, 0.6] }, material: frame },
+          { node: "mesh", position: [0, 2.15, -1.08], noRaycast: true, geometry: { type: "box", args: [0.5, 3.7, 0.75] }, material: frame },
+          // Die and arched gold bond wire to the narrow post.
+          { node: "mesh", position: [0, 4.68, 0.35], noRaycast: true, geometry: { type: "roundedBox", args: [0.52, 0.18, 0.52, 0.04] }, material: std("#ffcd72", rod, { emissive: color, emissiveIntensity: level * 2 }) },
+          { node: "lead", points: [[0, 4.75, 0.35], [0, 5.32, -0.1], [0, 5.18, -0.87], [0, 3.96, -1.08]], bend: 0.42, radius: 0.047, opacity: rod, color: "#e9ba58" },
           // Shines when lit, so on and off are plain to see (always there, hidden at 0: no new shader mid-run).
           // A wide halo and a bright core: a lit LED reads as light from across the table. The halo
           // tints what's around it in the LED's colour (added light would wash red out to pink on
@@ -187,7 +190,9 @@ function axial(part: ResolvedPart, state: ItemState, v: Spec<"axial">): ShapeNod
   const h = L / 2;
   const cap = 1.8 * k;
   // [radius, position along the body]: rounded end, thick cap, thinner waist, and back
-  const half: [number, number][] = [[0, -h], [0.7, -h + 0.04], [1.08, -h + 0.3 * k], [1.2, -h + cap * 0.5], [1.14, -h + cap * 0.85], [0.98, -h + cap * 1.1], [0.95, -h + cap * 1.4]];
+  const half: [number, number][] = [[0, -h], [0.33, -h], [0.43, -h + 0.11 * k],
+    [0.87, -h + 0.15 * k], [1.11, -h + 0.31 * k], [1.2, -h + 0.55 * k],
+    [1.2, -h + 1.21 * k], [1.15, -h + 1.41 * k], [1, -h + 1.7 * k], [0.95, -h + 1.92 * k]];
   const profile: [number, number][] = [...half, ...half.map(([r, p]): [number, number] => [r, -p]).reverse()];
   // The first band and the tolerance band sit on the thick ends, the others on the waist.
   const places = [-h + cap * 0.5, -0.8 * k, 0.15 * k, h - cap * 0.5];
@@ -198,11 +203,11 @@ function axial(part: ResolvedPart, state: ItemState, v: Spec<"axial">): ShapeNod
       group(
         [center[0], y, center[2]],
         [
-          { node: "mesh", rotation: [Math.PI / 2, 0, 0], geometry: { type: "lathe", args: [20], points: profile }, pulse: true, material: std(v.body, opacity, { emissive: "#ffffff", roughness: 0.55 }) },
+          { node: "mesh", rotation: [Math.PI / 2, 0, 0], geometry: { type: "lathe", args: [32], points: profile }, pulse: true, material: std(v.body, opacity, { emissive: "#ffffff", roughness: 0.55 }) },
           ...bands.map((band, i): ShapeNode => {
             const z = places[Math.min(i, places.length - 1)]!;
-            const r = Math.abs(z) > h - cap ? 1.22 : 0.975;
-            return { node: "mesh", rotation: [Math.PI / 2, 0, 0], position: [0, 0, z], geometry: { type: "cylinder", args: [r, r, 0.5 * k, 20] }, material: std(BAND_HEX[band]!, opacity, { roughness: 0.5 }) };
+            const r = Math.abs(z) > h - cap ? 1.21 : 0.96;
+            return { node: "mesh", rotation: [Math.PI / 2, 0, 0], position: [0, 0, z], geometry: { type: "cylinder", args: [r, r, (band === "gold" ? 0.4 : 0.54) * k, 32] }, material: std(BAND_HEX[band]!, opacity, band === "gold" ? { metalness: 0.58, roughness: 0.31 } : { roughness: 0.5 }) };
           }),
         ],
         { rotation: [0, turnTo(a, b), 0], hover: true },
@@ -238,17 +243,19 @@ function button(part: ResolvedPart, state: ItemState, v: Spec<"tact-button">): S
         [
           { node: "mesh", position: [0, 2, 0], geometry: { type: "roundedBox", args: [6, 3.4, 6, 0.25] }, pulse: true, material: std(v.body, opacity, { emissive: "#ffffff", roughness: 0.6 }) },
           // metal plate on top, bent down at the four sides like the real part
-          { node: "mesh", position: [0, 3.82, 0], geometry: { type: "box", args: [6.2, 0.25, 6.2] }, material: metal },
+          { node: "mesh", position: [0, 3.82, 0], geometry: { type: "roundedBox", args: [6.2, 0.25, 6.2, 0.11] }, material: metal },
           ...([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(
             ([x, z]): ShapeNode => ({ node: "mesh", position: [x * 3.05, 3.1, z * 3.05], geometry: { type: "box", args: [x ? 0.2 : 2.2, 1.3, z ? 0.2 : 2.2] }, material: metal }),
           ),
           // the body's four pegs that come up through the plate's corners
           ...([[-1, -1], [-1, 1], [1, -1], [1, 1]] as const).map(
-            ([x, z]): ShapeNode => ({ node: "mesh", position: [x * 2.25, 4.02, z * 2.25], noRaycast: true, geometry: { type: "cylinder", args: [0.45, 0.45, 0.2, 14] }, material: std("#111214", opacity, { roughness: 0.6 }) }),
+            ([x, z]): ShapeNode => ({ node: "mesh", position: [x * 2.25, 4.02, z * 2.25], noRaycast: true, geometry: { type: "cylinder", args: [0.36, 0.49, 0.23, 16] }, material: std("#111214", opacity, { roughness: 0.6 }) }),
           ),
+          // Stamped lip around the moving plunger.
+          { node: "mesh", noRaycast: true, geometry: { type: "lathe", args: [32], points: [[2.2, 3.93], [2.13, 4.06], [2.04, 4.1], [1.96, 4.08], [1.91, 3.94]] }, material: std("#9da6b4", opacity, METAL) },
           // plunger: a short collar and the round cap you press
           { node: "mesh", position: [0, 4.1, 0], geometry: { type: "cylinder", args: [1.9, 1.9, 0.4, 28] }, material: std(v.body, opacity, { roughness: 0.5 }) },
-          { node: "mesh", position: [0, 4.85, 0], geometry: { type: "cylinder", args: [1.6, 1.7, 1.3, 28] }, material: std(v.cap, opacity, { roughness: 0.45 }) },
+          { node: "mesh", position: [0, 4.85, 0], geometry: { type: "cylinder", args: [1.55, 1.7, 1.26, 32] }, material: std(v.cap, opacity, { roughness: 0.45 }) },
         ],
         { hover: true },
       ),
@@ -284,12 +291,15 @@ function knob(part: ResolvedPart, state: ItemState, v: Spec<"rotary-knob">): Sha
         [center[0] + inward * (R + 1.6), 0, center[2]],
         [
           { node: "mesh", position: [0, 4.2, 0], geometry: { type: "cylinder", args: [R, R, 3.8, 40] }, pulse: true, material: { kind: "standard", color: v.body, emissive: "#ffffff", metalness: 0.55, roughness: 0.35, transparent: t, opacity } },
+          // Crimped shell edge and washer.
+          { node: "mesh", noRaycast: true, geometry: { type: "lathe", args: [40], points: [[4.99, 5.48], [5.04, 5.53], [5.04, 5.94], [4.86, 6.16], [4.56, 6.18], [4.48, 6.09]] }, material: metal },
+          { node: "mesh", position: [0, 6.19, 0], noRaycast: true, geometry: { type: "cylinder", args: [4, 4, 0.18, 36] }, material: metal },
           { node: "mesh", position: [0, 6.75, 0], geometry: { type: "cylinder", args: [3.6, 3.6, 1.3, 6] }, material: metal },
           { node: "mesh", position: [0, 8.75, 0], geometry: { type: "cylinder", args: [2.5, 2.5, 2.7, 24] }, material: metal },
           // thread ridges on the bushing
           ...[7.9, 8.6, 9.3].map((y): ShapeNode => ({ node: "mesh", position: [0, y, 0], noRaycast: true, geometry: { type: "cylinder", args: [2.68, 2.68, 0.22, 24] }, material: metal })),
-          { node: "mesh", position: [0, 13.35, 0], geometry: { type: "cylinder", args: [1.8, 1.8, 6.5, 18] }, material: { ...metal, flatShading: true } },
-          { node: "mesh", position: [0, 16.5, 0], noRaycast: true, geometry: { type: "box", args: [3.7, 0.5, 0.7] }, material: { kind: "standard", color: "#3a3d42", roughness: 0.8, transparent: t, opacity } },
+          { node: "mesh", position: [0, 13.35, 0], geometry: { type: "cylinder", args: [1.8, 1.8, 6.5, 36], detail: "splines" }, material: { ...metal, flatShading: true } },
+          { node: "mesh", position: [0, 16.6, 0], noRaycast: true, geometry: { type: "box", args: [3.45, 0.035, 0.45] }, material: { kind: "standard", color: "#3a3d42", roughness: 0.8, transparent: t, opacity } },
           // anti-rotation pin beside the nut
           { node: "mesh", position: [0, 6.9, -4.1], geometry: { type: "box", args: [1, 1.8, 0.8] }, material: metal },
         ],
@@ -322,7 +332,7 @@ function headerModule(part: ResolvedPart, state: ItemState, v: Spec<"header-modu
       group(
         [boardCenterX, OLED.height, center[2]],
         [
-          { node: "mesh", geometry: { type: "box", args: [OLED.boardX, 1.6, OLED.boardZ] }, pulse: true, material: { kind: "standard", color: v.board.color, emissive: "#ffffff", roughness: 0.5, transparent: t, opacity } },
+          { node: "mesh", geometry: { type: "roundedBox", args: [OLED.boardX, 1.6, OLED.boardZ, 0.23] }, pulse: true, material: { kind: "standard", color: v.board.color, emissive: "#ffffff", roughness: 0.5, transparent: t, opacity } },
           // plated mounting holes in the four corners
           ...(v.holes === false ? [] : ([[-1, -1], [-1, 1], [1, -1], [1, 1]] as const)).flatMap(([x, z]): ShapeNode[] => [
             { node: "mesh", position: [x * (OLED.boardX / 2 - 2.2), 0.81, z * (OLED.boardZ / 2 - 2.2)], noRaycast: true, geometry: { type: "cylinder", args: [1.35, 1.35, 0.05, 20] }, material: { kind: "standard", color: "#cfd3d8", metalness: 0.85, roughness: 0.3, transparent: t, opacity } },
@@ -331,13 +341,13 @@ function headerModule(part: ResolvedPart, state: ItemState, v: Spec<"header-modu
           // soldered header pins: a gold pad and the pin's tip on top of the board
           ...pts.flatMap((p): ShapeNode[] => [
             { node: "mesh", position: [p[0] - boardCenterX, 0.82, p[2] - center[2]], noRaycast: true, geometry: { type: "cylinder", args: [0.9, 0.9, 0.06, 18] }, material: std("#d8ae3c", opacity, METAL) },
-            { node: "mesh", position: [p[0] - boardCenterX, 1.1, p[2] - center[2]], noRaycast: true, geometry: { type: "cylinder", args: [0.3, 0.45, 0.6, 10] }, material: std(TIN, opacity, METAL) },
+            { node: "mesh", position: [p[0] - boardCenterX, 1.1, p[2] - center[2]], noRaycast: true, geometry: { type: "lathe", args: [16], points: [[0.76, -0.26], [0.48, -0.18], [0.32, -0.05], [0.29, 0.26], [0.24, 0.3], [0, 0.3]] }, material: std(TIN, opacity, METAL) },
           ]),
           ...(v.screen
             ? [
                 // the display's flat cable, folded over the board edge opposite the pins
                 { node: "mesh", position: [(-2 - OLED.glassX / 2 - OLED.boardX / 2) / 2, 0.9, 0], noRaycast: true, geometry: { type: "box", args: [OLED.boardX / 2 - 2 - OLED.glassX / 2 + 0.3, 0.2, Math.min(12, OLED.glassZ * 0.45)] }, material: std("#b5732a", opacity, { roughness: 0.5 }) } as ShapeNode,
-                { node: "mesh", position: [-2, 1.1, 0], geometry: { type: "box", args: [OLED.glassX, 0.6, OLED.glassZ] }, material: { kind: "standard", color: "#05070d", roughness: 0.15, metalness: 0.3, transparent: t, opacity } } as ShapeNode,
+                { node: "mesh", position: [-2, 1.1, 0], geometry: { type: "roundedBox", args: [OLED.glassX, 0.6, OLED.glassZ, 0.21] }, material: { kind: "standard", color: "#05070d", roughness: 0.15, metalness: 0.3, transparent: t, opacity } } as ShapeNode,
                 // "lit" pixels, so the screen side is obvious
                 {
                   node: "mesh",
@@ -393,6 +403,12 @@ function slideSwitch(part: ResolvedPart, state: ItemState, v: Spec<"slide-switch
         [center[0], base, center[2]],
         [
           { node: "mesh", position: [0, tall / 2, 0], geometry: { type: "roundedBox", args: [wide, tall, long, 0.3] }, pulse: true, material: std(v.body, opacity, { emissive: "#ffffff", roughness: 0.55 }) },
+          // Folded steel cover with an open centre for the slider.
+          ...[-1, 1].flatMap((side): ShapeNode[] => [
+            { node: "mesh", position: [side * wide * 0.375, tall - 0.13, 0], noRaycast: true, geometry: { type: "box", args: [wide * 0.25, 0.62, long] }, material: std(TIN, opacity, METAL) },
+            { node: "mesh", position: [0, tall - 0.13, side * long * 0.415], noRaycast: true, geometry: { type: "box", args: [wide * 0.5, 0.62, long * 0.17] }, material: std(TIN, opacity, METAL) },
+            { node: "mesh", position: [0, tall + 0.19, side * long * 0.415], noRaycast: true, geometry: { type: "cylinder", args: [0.35, 0.42, 0.09, 16] }, material: std("#596371", opacity, METAL) },
+          ]),
           // the slot the slider moves in
           { node: "mesh", position: [0, tall + 0.02, 0], noRaycast: true, geometry: { type: "box", args: [wide * 0.5, 0.06, long * 0.66] }, material: std("#08090b", opacity, { roughness: 0.9 }) },
           // slider knob with its grip ridges
@@ -440,8 +456,8 @@ function uprightModule(part: ResolvedPart, state: ItemState, v: Spec<"upright-mo
             ? [
                 { node: "mesh", position: [front + face * (v.buzzer.height / 2), tall * 0.62, 0], rotation: [0, 0, Math.PI / 2], geometry: { type: "cylinder", args: [v.buzzer.radius, v.buzzer.radius, v.buzzer.height, 40] }, material: std(v.buzzer.color, opacity, { roughness: 0.45 }) } as ShapeNode,
                 // the raised ring and the sound hole on the buzzer's face
-                { node: "mesh", position: [front + face * (v.buzzer.height + 0.1), tall * 0.62, 0], rotation: [0, 0, Math.PI / 2], noRaycast: true, geometry: { type: "cylinder", args: [v.buzzer.radius * 0.8, v.buzzer.radius * 0.86, 0.2, 40] }, material: std(v.buzzer.color, opacity, { roughness: 0.35 }) } as ShapeNode,
-                { node: "mesh", position: [front + face * (v.buzzer.height + 0.22), tall * 0.62, 0], rotation: [0, 0, Math.PI / 2], noRaycast: true, geometry: { type: "cylinder", args: [1.1, 1.1, 0.06, 20] }, material: std("#050506", opacity, { roughness: 0.9 }) } as ShapeNode,
+                { node: "mesh", position: [front + face * (v.buzzer.height + 0.1), tall * 0.62, 0], rotation: [0, 0, -face * Math.PI / 2], noRaycast: true, geometry: { type: "lathe", args: [40], points: [[v.buzzer.radius * 0.97, -0.12], [v.buzzer.radius * 0.94, 0.14], [v.buzzer.radius * 0.86, 0.14], [v.buzzer.radius * 0.82, 0.03], [1.4, 0.03], [1.15, 0.16], [1.04, 0.12], [1.04, -0.11]] }, material: std(v.buzzer.color, opacity, { roughness: 0.35 }) } as ShapeNode,
+                { node: "mesh", position: [front + face * (v.buzzer.height + 0.025), tall * 0.62, 0], rotation: [0, 0, Math.PI / 2], noRaycast: true, geometry: { type: "cylinder", args: [1.1, 1.1, 0.06, 20] }, material: std("#050506", opacity, { roughness: 0.9 }) } as ShapeNode,
               ]
             : []),
           ...(v.features
@@ -504,12 +520,18 @@ function gridSensor(part: ResolvedPart, state: ItemState, v: Spec<"grid-sensor">
         [center[0], bottom, center[2]],
         [
           { node: "mesh", position: [bodyX, tall / 2, 0], geometry: { type: "roundedBox", args: [thick, tall, wide, 0.4] }, pulse: true, material: std(v.body.color, opacity, { emissive: "#ffffff", roughness: 0.45 }) },
-          // the grid of openings on the front
-          ...Array.from({ length: cols * rows }, (_, i): ShapeNode => {
-            const c = i % cols;
-            const r = Math.floor(i / cols);
-            return { node: "mesh", position: [frontX - 0.02, 1.2 + cell[1] * (r + 0.5), (c - (cols - 1) / 2) * cell[0]], noRaycast: true, geometry: { type: "box", args: [0.1, cell[1] * 0.62, cell[0] * 0.7] }, material: dark };
-          }),
+          // Narrow raised webs give the vents depth at grazing angles.
+          ...Array.from({ length: cols + 1 }, (_, i): ShapeNode => ({
+            node: "mesh", position: [frontX - 0.13, tall / 2, (i - cols / 2) * cell[0]], noRaycast: true,
+            geometry: { type: "box", args: [0.32, tall - 2.4, cell[0] * 0.28] }, material: std(v.body.color, opacity),
+          })),
+          ...Array.from({ length: rows + 1 }, (_, i): ShapeNode => ({
+            node: "mesh", position: [frontX - 0.12, 1.2 + i * cell[1], 0], noRaycast: true,
+            geometry: { type: "box", args: [0.3, cell[1] * 0.36, wide - 1.6] }, material: std(v.body.color, opacity),
+          })),
+          // One dark backplate serves all the openings.
+          { node: "mesh", position: [frontX - 0.01, tall / 2, 0], noRaycast: true,
+            geometry: { type: "box", args: [0.06, tall - 2.4, wide - 1.6] }, material: dark },
           // mounting tab with its hole, on top at the back
           { node: "mesh", position: [bodyX + thick / 2 - 0.8, tall + 1.4, 0], geometry: { type: "roundedBox", args: [1.6, 3.4, 5, 0.3] }, material: std(v.body.color, opacity, { roughness: 0.45 }) },
           { node: "mesh", position: [bodyX + thick / 2 - 0.8, tall + 1.6, 0], rotation: [0, 0, Math.PI / 2], noRaycast: true, geometry: { type: "cylinder", args: [1, 1, 1.66, 18] }, material: dark },
@@ -656,7 +678,14 @@ function moduleFeature(f: ModuleFeature, m: Face): ShapeNode[] {
       return [
         back(f.radius * 1.1, 2, 0, "#1d1f23", { roughness: 0.6 }),
         back(f.radius, 3.2, 1, "#d5d8dc", METAL),
-        { node: "mesh", position: [-front - face * 4.4, y, u], noRaycast: true, geometry: { type: "box", args: [0.4, 4, f.radius * 2.2] }, material: std("#c3c8cf", opacity, METAL) },
+        // Rolled cell rim, retaining strap and stamped polarity mark on the exposed face.
+        { node: "mesh", position: [-front - face * 4.2, y, u], rotation: [0, 0, face * Math.PI / 2], noRaycast: true,
+          geometry: { type: "lathe", args: [40], points: [[f.radius, -0.05], [f.radius - 0.22, 0.16], [f.radius - 0.6, 0.16], [f.radius - 0.8, -0.03]] }, material: std("#adb5bf", opacity, METAL) },
+        { node: "mesh", position: [-front - face * 4.4, y, u], noRaycast: true, geometry: { type: "roundedBox", args: [0.4, 3.6, f.radius * 2.2, 0.16] }, material: std("#c3c8cf", opacity, METAL) },
+        ...[0, 1].map((axis): ShapeNode => ({
+          node: "mesh", position: [-front - face * (4.22 + axis * 0.01), y + f.radius * 0.56, u], noRaycast: true,
+          geometry: { type: "box", args: [0.05, axis ? 3.4 : 0.5, axis ? 0.5 : 3.4] }, material: std("#58616b", opacity),
+        })),
       ];
     }
   }

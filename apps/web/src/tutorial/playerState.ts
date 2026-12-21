@@ -108,7 +108,7 @@ export function tableBuild(c: CourseModel, t: TutorialState) {
   const l = lm(c, t);
   const page = t.intro ? undefined : l.lesson.pages[t.page];
   if (!page) return undefined;
-  if (page.kind === "tour") return chapterBuild(tourChapter(l, page));
+  if (page.kind === "tour") return chapterBuild(tourChapter(l, page, c.course.board));
   const name = circuitOf(l, page);
   return name ? l.builds[name] : undefined;
 }
@@ -142,7 +142,7 @@ export function target(c: CourseModel, t: TutorialState, tg: Target): TutorialSt
     return { ...t, feedback, passed: feedback.ok };
   }
   if (!t.pending) return { ...t, pending: tg, attempt: null, feedback: { ok: false, message: "Good. Now click where the other end of the wire goes." } };
-  const r = checkWire(tourChapter(l, page as TourPage), expect, t.pending, tg);
+  const r = checkWire(tourChapter(l, page as TourPage, c.course.board), expect, t.pending, tg);
   const blocked = !!expect.mustFail || !r.ok;
   return { ...t, pending: null, feedback: r, passed: r.ok, attempt: { wire: r.wire, dsl: r.dsl, ok: r.ok, blocked } };
 }

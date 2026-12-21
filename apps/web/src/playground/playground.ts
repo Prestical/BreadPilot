@@ -261,21 +261,21 @@ const LESSON_OF: Record<string, string> = {
   E003: "01-led",
   E004: "01-led",
   W009: "01-led",
-  W003: "03-button",
-  E008: "04-knob",
-  E015: "06-oled",
-  E014: "06-oled",
-  W012: "07-dht11",
+  W003: "04-button",
+  E008: "06-knob",
+  E015: "09-oled",
+  E014: "09-oled",
+  W012: "10-dht11",
 };
 /** Otherwise (a part not connected, a part in a wrong place): the lesson that brings in the part. */
 const LESSON_OF_PART: Record<string, string> = {
   "led-5mm": "01-led",
   resistor: "01-led",
-  "button-6mm": "03-button",
-  potentiometer: "04-knob",
-  "passive-buzzer": "05-pwm",
-  "oled-sh1106-i2c": "06-oled",
-  dht11: "07-dht11",
+  "button-6mm": "04-button",
+  potentiometer: "06-knob",
+  "passive-buzzer": "08-pwm",
+  "oled-sh1106-i2c": "09-oled",
+  dht11: "10-dht11",
 };
 
 export function lessonFor(issue: Issue, build: Build): string | undefined {

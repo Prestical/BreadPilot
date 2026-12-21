@@ -90,6 +90,29 @@ describe("the lesson linter", () => {
     expect(errors(await lint([read()], { circuits: { c1: LED, bad: { ...NO_RESISTOR, broken: "E001" } } })).join()).toMatch(/marked broken with E001.*finds E004/);
   });
 
+  it("a \"what's wrong here?\" circuit may fail with a warning, and a read page shows it on the table", async () => {
+    // The LED turned round: safe, but dark (W009, a warning).
+    const BACKWARDS: Circuit = { ...LED, parts: [LED.parts[0]!, { ref: "LED1", type: "led-5mm", legs: { anode: "31g", cathode: "30g" } }], wires: ["#21(GP16) -> #26j(R1.a)", "#33(GND) -> #31j(LED1.anode)"] };
+    const page = read({ where: "table", circuit: "bad", show: ["LED1"] });
+    expect(parseLesson(lesson([page], { circuits: { c1: LED, bad: { ...BACKWARDS, broken: "W009" } } })).pages[0]).toMatchObject({ circuit: "bad", where: "table" });
+    expect(errors(await lint([page], { circuits: { c1: LED, bad: { ...BACKWARDS, broken: "W009" } } }))).toEqual([]);
+    expect(errors(await lint([page], { circuits: { c1: LED, bad: { ...BACKWARDS, broken: "W003" } } })).join()).toMatch(/marked broken with W003.*finds W009/);
+    expect(errors(await lint([read({ circuit: "nope" })])).join()).toMatch(/no circuit "nope"/);
+  });
+
+  it("reads troubleshooting lines on a real page and checks their text", async () => {
+    const real = (troubleshoot: string[]) => ({ kind: "real", circuit: "c1", expect: ["The LED lights."], troubleshoot });
+    expect(parseLesson(lesson([real(["Dark? Turn the LED round."])])).pages[0]).toMatchObject({ troubleshoot: ["Dark? Turn the LED round."] });
+    expect(errors(await lint([real(["Check **this"])])).join()).toMatch(/\*\*/);
+  });
+
+  it("warns when more than five reading pages follow each other", async () => {
+    const meet = { kind: "meet", part: "led-5mm" };
+    expect(warnings(await lint([read(), read(), meet, read(), read()]))).toEqual([]);
+    expect(warnings(await lint([read(), read(), meet, read(), read(), read(), { kind: "build", circuit: "c1" }])).join()).toMatch(/6 reading pages in a row/);
+    expect(warnings(await lint([read(), read(), read(), { kind: "build", circuit: "c1" }, read(), read(), read()]))).toEqual([]);
+  });
+
   it("checks references between pages", async () => {
     const e = errors(
       await lint([

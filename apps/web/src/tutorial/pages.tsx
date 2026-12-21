@@ -411,6 +411,12 @@ function RealView({ p, c }: { p: RealPage; c: Ctx }) {
       </ul>
       <p className="small muted">On the real board:</p>
       <Points points={p.expect} />
+      {p.troubleshoot && (
+        <>
+          <p className="small muted">If it doesn't work:</p>
+          <Points points={p.troubleshoot} />
+        </>
+      )}
       {c.compact && code && isArduinoBoard(build.boardId) && <UnoTry code={code.source} build={build} title={c.lm.lesson.title} program={programOf(c, p.code!)} only="send" />}
       {c.compact && code && !isArduinoBoard(build.boardId) && <PicoBuild title={`${c.lm.lesson.title}`} code={code.source} drivers={drivers} blocked={null} />}
     </>

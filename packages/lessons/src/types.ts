@@ -46,7 +46,7 @@ export interface Circuit {
   /** Connection DSL lines, e.g. "#33(GND) -> #31j(LED1.cathode)". */
   wires: string[];
   gpioModes?: Record<string, GpioMode>;
-  /** A circuit that is wrong on purpose ("what's wrong here?"): it must fail with exactly this check code. */
+  /** A circuit that is wrong on purpose ("what's wrong here?"): the validator must find exactly this check code (an error, or a warning such as W009 for an LED in backwards). */
   broken?: string;
 }
 
@@ -114,6 +114,8 @@ export interface ReadPage extends PageBase {
   why?: string;
   /** Details behind a "more" fold. */
   more?: string[];
+  /** A circuit shown on the learning table with the page (e.g. a "what's wrong here?" circuit). */
+  circuit?: string;
 }
 
 export interface MeetPage extends PageBase {
@@ -217,6 +219,8 @@ export interface RealPage extends PageBase {
   code?: string;
   /** What the learner should see on the real board. */
   expect: string[];
+  /** If it doesn't work: what to check, one line each. */
+  troubleshoot?: string[];
 }
 
 export interface PdfPage extends PageBase {

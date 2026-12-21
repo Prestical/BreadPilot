@@ -135,11 +135,9 @@ describe("realistic part shapes (user, 11/11/2026)", () => {
     expect(nodes(tree, "rod").length).toBe(4);
     const m = meshes(tree);
     const body = m.find((x) => x.geometry === "roundedBox" && x.args[1] === 15.5)!;
-    const grid = m.filter((x) => x.geometry === "box" && x.args[0] === 0.1);
-    expect(grid.length).toBe(24);
-    // all openings are on one face, in front of the body
-    expect(new Set(grid.map((x) => x.pos[0].toFixed(3))).size).toBe(1);
-    expect(grid[0]!.pos[0]).toBeLessThan(body.pos[0]);
+    const ribs = m.filter((x) => x.geometry === "box" && x.color === body.color && x.pos[0] < body.pos[0] - body.args[0]! / 2);
+    expect(new Set(ribs.filter((x) => x.args[1]! > x.args[2]!).map((x) => x.pos[2])).size).toBe(5);
+    expect(new Set(ribs.filter((x) => x.args[2]! > x.args[1]!).map((x) => x.pos[1])).size).toBe(7);
   });
 
   it("ghost parts (not placed yet) are see-through in every shape", () => {
@@ -251,9 +249,10 @@ describe("models of the phase 17.1 parts (PLAN 17.1), now in their packs", () =>
   });
 
   it("DHT22: a white case with its own grid; the DHT11 keeps its 4 x 6 grid", () => {
-    const grid = meshes(tree("dht22")).filter((x) => x.geometry === "box" && x.args[0] === 0.1);
-    expect(grid.length).toBe(40);
-    expect(grid[0]!.color).toBe("#4a4d53");
+    const grid = meshes(tree("dht22")).filter((x) => x.geometry === "box");
+    expect(grid.filter((x) => x.args[1]! > 10 && x.args[2]! < 1)).toHaveLength(6);
+    expect(grid.filter((x) => x.args[2]! > 10 && x.args[1]! < 1)).toHaveLength(9);
+    expect(grid.some((x) => x.color === "#4a4d53")).toBe(true);
   });
 
   it("the previews of today's parts keep their framing", () => {
@@ -278,7 +277,7 @@ describe("models of the I2C parts (PLAN 17.3)", () => {
     for (const id of ["bme280", "mpu6050", "light-sensor-bh1750"]) {
       const v = model(id).view as Extract<ViewSpec, { shape: "header-module" }>;
       const m = meshes(tree(id));
-      const board = m.find((x) => x.geometry === "box" && x.args[0] === v.board.size[0] && x.args[2] === v.board.size[1])!;
+      const board = m.find((x) => x.geometry === "roundedBox" && x.args[0] === v.board.size[0] && x.args[2] === v.board.size[1])!;
       // the feature meshes are the ones in the turned group: the walker adds its offset, and their own
       // x offset is how far they stand off the face, so check the two values the turn doesn't change
       for (const f of v.features!) {

@@ -95,7 +95,8 @@ Stored exactly as built, so a text that names a hole always matches the board:
   a breadboard hole.
 - `wires` are connection lines: `#<pin>(<name>) -> #<row><column>(<part>.<leg>)`.
 - Every circuit must pass the safety validator. A circuit that is wrong on purpose (for a "what's
-  wrong here?" page) says so: `"broken": "E004"`; it must then fail with exactly that check.
+  wrong here?" page) says so: `"broken": "E004"`; the validator must then find exactly that check.
+  It may be an error (`E004`, no resistor) or a warning (`W009`, an LED in backwards).
 
 ### Code
 
@@ -129,7 +130,7 @@ Every page has a `kind`. All pages may also have:
 
 | Kind | Fields | Use |
 |---|---|---|
-| `read` | `title`, `points` (2-4 short points), `image`, `why`, `more` | Key ideas on the whiteboard. |
+| `read` | `title`, `points` (2-4 short points), `image`, `why`, `more`, `circuit` | Key ideas on the whiteboard. With `circuit` and `"where": "table"` the circuit is shown on the table: a "what's wrong here?" page. |
 | `meet` | `part`, `title`, `points`, `image`, `symbol` | Meet a part: picture and schematic symbol. |
 | `predict` | `question`, `choices`, `answer`; optional `reasons` + `reasonAnswer`, `sure`, `shownBy` | Commit to a prediction before seeing the result. |
 | `build` | `circuit`; optional `notes` (`{ "step": 3, "text": … }`), `tasks` | Guided build. The numbered steps are made by BreadPilot from the circuit. |
@@ -139,7 +140,7 @@ Every page has a `kind`. All pages may also have:
 | `measure` | `circuit`, `quantity` (`voltage`, `current`, `resistance`), `probes` or `through`, `question`, `tolerance` | Measure with the virtual multimeter. |
 | `yourTurn` | `circuit`, `goal`, `hints`, `checks` | Wire it alone, with hints. |
 | `challenge` | `goal`, `parts`, `hints`, `checks` | A new goal; no answer shown. |
-| `real` | `circuit`, `code`, `expect` | Build it on a real Pico: what to expect. |
+| `real` | `circuit`, `code`, `expect`, `troubleshoot` | Build it on the real board: what to expect, and what to check if it doesn't work. |
 | `pdf` | `file` (in `files/`), `pages`, `circuit` | Pages of your own PDF on the whiteboard. |
 | `tour` | `id`, `title`, `summary`, `circuit`, `steps` | Step-by-step tour of the board (Lesson 0). |
 
@@ -188,7 +189,8 @@ matches the simulator and the board:
 lesson's only one).
 
 Read pages read best with 2-4 points of up to about 140 characters and a one-line `why`; the linter
-warns past that, details go in `more`.
+warns past that, details go in `more`. At most 5 reading pages (`read`, `meet`) in a row: put
+something to do between them.
 
 ## What the linter checks
 

@@ -1,6 +1,6 @@
 // Tutorial engine: pure functions, unit-tested in apps/web/test/tutorial.test.ts.
 
-import { formatWire, parseConnections, PICO_2_W, resolveBuild, validateBuild, type Board, type Build, type Endpoint, type Issue, type Wire } from "@breadpilot/circuit-core";
+import { formatWire, getBoard, parseConnections, PICO_2_W, resolveBuild, validateBuild, type Board, type Build, type Endpoint, type Issue, type Wire } from "@breadpilot/circuit-core";
 import { parseTargetKey, targetKey, targetMatches, type Target } from "../scene/targets";
 import type { Chapter, Expectation } from "./chapters";
 
@@ -10,7 +10,7 @@ export interface Feedback {
   issue?: Issue;
 }
 
-export function chapterBuild(chapter: Chapter, extraWires: Wire[] = [], boardId: string = PICO_2_W.id): Build {
+export function chapterBuild(chapter: Chapter, extraWires: Wire[] = [], boardId: string = chapter.board ?? PICO_2_W.id): Build {
   const parsed = parseConnections((chapter.wires ?? []).join("\n"));
   if (parsed.errors.length) throw new Error(`Tutorial chapter ${chapter.id}: ${parsed.errors[0]!.message}`);
   return { boardId, parts: chapter.parts ?? [], wires: [...parsed.wires, ...extraWires], gpioModes: chapter.gpioModes ?? {} };
@@ -35,7 +35,8 @@ export function checkClick(expect: Extract<Expectation, { type: "click" }>, t: T
 
 /** Checks a two-click wire. Runs the real validator, so tutorial feedback = real safety rules. */
 export function checkWire(chapter: Chapter, expect: Extract<Expectation, { type: "wire" }>, a: Target, b: Target): Feedback & { wire: Wire; dsl: string } {
-  const wire: Wire = { from: targetToEndpoint(a), to: targetToEndpoint(b) };
+  const board = getBoard(chapter.board ?? PICO_2_W.id) ?? PICO_2_W;
+  const wire: Wire = { from: targetToEndpoint(a, board), to: targetToEndpoint(b, board) };
   const dsl = formatWire(wire);
   const placed = (matchesAny(a, expect.from) && matchesAny(b, expect.to)) || (matchesAny(b, expect.from) && matchesAny(a, expect.to));
   if (!placed) return { ok: false, message: `That wire went to a different place. ${expect.hint}`, wire, dsl };

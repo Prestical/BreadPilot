@@ -169,8 +169,8 @@ function page(v: unknown, path: string): Page {
     });
   switch (kind) {
     case "read": {
-      const o = obj(v, path, [...BASE, "title", "points", "image?", "why?", "more?"]);
-      return clean({ kind, ...base(o), title: text(o.title, `${path}.title`), points: texts(o.points, `${path}.points`, 1, 6), image: opt(o, "image", image, path), why: opt(o, "why", text, path), more: opt(o, "more", (x, p) => texts(x, p, 1), path) });
+      const o = obj(v, path, [...BASE, "title", "points", "image?", "why?", "more?", "circuit?"]);
+      return clean({ kind, ...base(o), title: text(o.title, `${path}.title`), points: texts(o.points, `${path}.points`, 1, 6), image: opt(o, "image", image, path), why: opt(o, "why", text, path), more: opt(o, "more", (x, p) => texts(x, p, 1), path), circuit: opt(o, "circuit", ref, path) });
     }
     case "meet": {
       const o = obj(v, path, [...BASE, "part", "title?", "points?", "image?", "symbol?"]);
@@ -225,8 +225,8 @@ function page(v: unknown, path: string): Page {
       return clean({ kind, ...base(o), goal: text(o.goal, `${path}.goal`), parts: list(o.parts, `${path}.parts`, (x, p) => str(x, p, { pattern: ID }), 1), hints: texts(o.hints, `${path}.hints`, 1, 5), checks: checks(o.checks, `${path}.checks`) });
     }
     case "real": {
-      const o = obj(v, path, [...BASE, "circuit", "code?", "expect"]);
-      return clean({ kind, ...base(o), circuit: ref(o.circuit, `${path}.circuit`), code: opt(o, "code", ref, path), expect: texts(o.expect, `${path}.expect`, 1) });
+      const o = obj(v, path, [...BASE, "circuit", "code?", "expect", "troubleshoot?"]);
+      return clean({ kind, ...base(o), circuit: ref(o.circuit, `${path}.circuit`), code: opt(o, "code", ref, path), expect: texts(o.expect, `${path}.expect`, 1), troubleshoot: opt(o, "troubleshoot", (x, p) => texts(x, p, 1), path) });
     }
     case "pdf": {
       const o = obj(v, path, [...BASE, "file", "pages", "circuit?"]);

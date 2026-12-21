@@ -14,5 +14,7 @@ export interface Chapter {
   /** Connection DSL lines. */
   wires?: string[];
   gpioModes?: Record<string, GpioMode>;
+  /** The board on the table (a course's board; the Pico when missing). */
+  board?: string;
   steps: TutorialStep[];
 }

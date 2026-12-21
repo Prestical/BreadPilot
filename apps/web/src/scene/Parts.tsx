@@ -1,3 +1,4 @@
+import { detailedCylinder } from "./detail";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { AdditiveBlending, CanvasTexture, NormalBlending, CurvePath, DataTexture, LatheGeometry, LineCurve3, NearestFilter, QuadraticBezierCurve3, RGBAFormat, SRGBColorSpace, TubeGeometry, Vector2, Vector3, type Curve, type MeshStandardMaterial, type Texture } from "three";
@@ -169,6 +170,7 @@ function GeometryView({ g }: { g: Geometry }) {
     case "lathe":
       return <Lathe points={g.points} segments={g.args[0]} />;
     case "cylinder":
+      if (g.detail) return <DetailedCylinder args={g.args} detail={g.detail} />;
       return g.arc ? <cylinderGeometry args={[...g.args, 1, false, g.arc[0], g.arc[1]]} /> : <cylinderGeometry args={g.args} />;
     case "sphere":
       return <sphereGeometry args={g.args} />;
@@ -184,6 +186,12 @@ function MaterialView({ m, pulse }: { m: Material; pulse?: React.Ref<MeshStandar
   if (m.kind === "basic") return <meshBasicMaterial map={map} transparent={m.transparent} opacity={m.opacity} />;
   const { kind: _, map: __, ...props } = m;
   return <meshStandardMaterial ref={pulse} {...defined(props)} />;
+}
+
+function DetailedCylinder({ args: [a, b, h, sides], detail }: { args: [number, number, number, number]; detail: "flat" | "splines" }) {
+  const geometry = useMemo(() => detailedCylinder(a, b, h, sides, detail), [a, b, h, sides, detail]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <primitive object={geometry} attach="geometry" />;
 }
 
 function RoundedBox({ args: [w, h, d, r] }: { args: [number, number, number, number] }) {
