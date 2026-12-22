@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { Worker } from "node:worker_threads";
 import { describe, expect, it, vi } from "vitest";
 import { endWorker } from "../src/endWorker";
+import { keepEngine } from "../src/run";
 
 const worker = (code: string) => {
   const w = new Worker(code, { eval: true });
@@ -35,5 +36,17 @@ describe("ending a run's thread", () => {
     endWorker(w, true);
     await gone;
     expect(stop).toHaveBeenCalledOnce();
+  });
+});
+
+// V8 can crash while it frees WebAssembly code that several threads use (vitest.wasm.ts, src/run.ts).
+describe("the simulator's compiled code", () => {
+  it("is compiled once and kept", () => {
+    expect(String(keepEngine())).toBe("[object WebAssembly.Module]");
+    expect(keepEngine()).toBe(keepEngine());
+  });
+
+  it("test processes run without V8's WebAssembly code cleanup", () => {
+    expect(process.execArgv).toContain("--no-wasm-code-gc");
   });
 });

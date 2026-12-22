@@ -84,6 +84,16 @@ const pythonFiles = () =>
   ]));
 const wasmPath = () => join(dirname(createRequire(import.meta.url).resolve(ENGINE.package)), ENGINE.wasm);
 
+/**
+ * MicroPython, compiled once and kept while the process lives. V8 shares the compiled code between
+ * threads as long as someone holds it; without this, runs kept compiling and freeing it, and V8 can
+ * crash the whole process while it frees WebAssembly code ("jit_page_->allocations_.erase", seen on
+ * Windows CI).
+ */
+const { WebAssembly: Wasm } = globalThis as unknown as { WebAssembly: { Module: new (bytes: Uint8Array) => object } }; // no DOM types here
+let engine: object | undefined;
+export const keepEngine = (): object => (engine ??= new Wasm.Module(readFileSync(wasmPath())));
+
 
 
 export function runProgram(opts: RunOptions): Promise<SimResult> {
@@ -93,6 +103,7 @@ export function runProgram(opts: RunOptions): Promise<SimResult> {
   const reads = new Map<string, Set<number>>();
   let progressT = 0;
   let progressWall = performance.now();
+  keepEngine();
   const worker = new Worker(join(here, "worker.mjs"), {
     workerData: {
       wasm: wasmPath(),
