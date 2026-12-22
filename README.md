@@ -45,12 +45,27 @@ own computer with a local AI model; the lessons and the Playground need no AI at
 
 ---
 
+## Projects using BreadPilot
+
+<table>
+  <tr>
+    <th>Project</th>
+    <th>What it is</th>
+  </tr>
+  <tr>
+    <td nowrap width="220"><a href="https://electronicsimulator.com/"><img src="docs/media/projects/electronicsimulator.svg" alt="" width="24" align="absmiddle"></a>&nbsp; <a href="https://electronicsimulator.com/"><strong>ElectronicSimulator</strong></a></td>
+    <td>A circuit simulator in the browser, with a breadboard, schematic editor, oscilloscope and PCB editor. Its 3D breadboard workbench is based on BreadPilot (<a href="https://electronicsimulator.com/credits">credits</a>).</td>
+  </tr>
+</table>
+
+---
+
 ## What it does
 
 | | |
 |---|---|
 | **Three modes, one 3D room** | **Build** (the AI builder, where the app opens), **Learn** (lessons) and **Playground** (build by hand). Switching turns the camera to the other table. |
-| **Lessons** | Course 1: eight lessons from the first LED to a small weather station. Each one reads, predicts, builds step by step, runs the code, explains what happened and changes the code. The last lesson has no build steps: you build it yourself and BreadPilot checks it. The Arduino Uno R3 has its own eight lessons. Click any part, wire, pin or code line to see why it's there. |
+| **Lessons** | Eleven lessons for the Pico, from the first LED to a small weather station, and nine for the Arduino Uno R3. Each one shows the idea, builds the circuit step by step, runs the code and changes it. A "What's wrong here?" page puts a typical mistake on the table, and "If it doesn't work" helps with the real board. The last lesson has no build steps: you build it yourself and BreadPilot checks it. Click any part, wire, pin or code line to see why it's there. |
 | **Playground** (Beta) | Place parts from a tray, draw wires with two clicks, then write code and run it. The circuit is checked after every change, each problem links to the lesson that explains it, and nothing runs until the circuit and the code are safe. |
 | **Idea → plan** | Type an idea. Clear ideas are planned at once; vague ones get a short plan for you to approve or change. |
 | **Checked wiring** | Code picks the pins, places the parts and draws every wire, then a validator checks for shorts, missing resistors, 5 V on a GPIO and more. |
